@@ -11,10 +11,13 @@ Publicリポジトリには暗号文が保存されますが、誰でもダウ�
 
 ### Cloudflare Worker の初回設定
 
-1. CloudflareアカウントでWranglerにログイン: `npx wrangler login`
-2. リポジトリのルートからWorkerをデプロイ: `npx wrangler deploy --config cloudflare/wrangler.toml`
-3. Gemini APIキーをWorker Secretとして登録: `npx wrangler secret put GEMINI_API_KEY --config cloudflare/wrangler.toml`
-4. 発行された `https://story-bank-ai.<account>.workers.dev` のURLをサイト内AI Chatの **Cloudflare Worker URL** に入力（この端末に保存されます）
+1. Wrangler実行に必要なNode.js/npmをインストール（macOS + Homebrew）: `brew install node`
+2. `node --version`、`npm --version`、`npx --version` でインストールを確認
+3. CloudflareアカウントでWranglerにログイン: `npx wrangler login`
+4. このリポジトリをローカルに用意し、そのルートディレクトリへ移動（すでにclone済みならそのフォルダを使う）
+5. リポジトリのルートからWorkerをデプロイ: `npx wrangler deploy --config cloudflare/wrangler.toml`
+6. Gemini APIキーをWorker Secretとして登録: `npx wrangler secret put GEMINI_API_KEY --config cloudflare/wrangler.toml`
+7. 発行された `https://story-bank-ai.<account>.workers.dev` のURLをサイト内AI Chatの **Cloudflare Worker URL** に入力（この端末に保存されます）
 
 WorkerはStory BankのGitHub Pages originのみブラウザーから許可し、IP単位で毎分10リクエストに制限します。Origin制限はブラウザー向けの制約であり、単独の認証ではありません。念のためGoogle側でAPI利用量・課金アラートも設定してください。チャットと選択したストーリーはGemini APIに送信されます。GeminiアプリのサブスクリプションとGemini APIの利用枠・課金が別の場合があります。
 
