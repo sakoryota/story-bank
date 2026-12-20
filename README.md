@@ -7,9 +7,18 @@ Publicリポジトリには暗号文が保存されますが、誰でもダウ�
 
 ## AI Story Coach
 
-ロック解除後、**AI Chat** からOpenAI APIを使ってSTAR回答の下書きを作成できます。利用には各自のOpenAI APIキーと利用可能なAPIモデルが必要です。APIキーは入力後、開いているタブのメモリ内だけで使われ、保存されません。チャットを閉じるかアプリをロックすると消去されるため、再度開くときは入力し直してください。
+ロック解除後、**AI Chat** からCloudflare Worker経由でGoogle Gemini APIを使ってSTAR回答の下書きを作成できます。Gemini APIキーはWorker側のSecretにのみ保存し、サイトには入力しません。Worker URLはこのブラウザーの `localStorage` に保存されます（APIキーは保存されません）。
 
-送信したチャット内容と選択したストーリーの内容はOpenAIに送信されます。AIの下書きは選択したストーリーの編集欄に反映されますが、自動保存はされません。内容と事実関係を確認してから **Save Changes** を押してください。API利用料やデータの取り扱いはOpenAIのアカウント・設定に従います。APIキーを共有したり、公開リポジトリに書き込んだりしないでください。
+### Cloudflare Worker の初回設定
+
+1. CloudflareアカウントでWranglerにログイン: `npx wrangler login`
+2. リポジトリのルートからWorkerをデプロイ: `npx wrangler deploy --config cloudflare/wrangler.toml`
+3. Gemini APIキーをWorker Secretとして登録: `npx wrangler secret put GEMINI_API_KEY --config cloudflare/wrangler.toml`
+4. 発行された `https://story-bank-ai.<account>.workers.dev` のURLをサイト内AI Chatの **Cloudflare Worker URL** に入力（この端末に保存されます）
+
+WorkerはStory BankのGitHub Pages originのみブラウザーから許可し、IP単位で毎分10リクエストに制限します。Origin制限はブラウザー向けの制約であり、単独の認証ではありません。念のためGoogle側でAPI利用量・課金アラートも設定してください。チャットと選択したストーリーはGemini APIに送信されます。GeminiアプリのサブスクリプションとGemini APIの利用枠・課金が別の場合があります。
+
+AIの下書きは選択したストーリーの編集欄に反映されますが、自動保存はされません。内容と事実関係を確認してから **Save Changes** を押してください。APIキーをサイトや公開リポジトリに書き込まないでください。
 
 ## 3分で公開する手順（GitHub Pages）
 

@@ -1,0 +1,12 @@
+name = "story-bank-ai"
+main = "worker.js"
+compatibility_date = "2026-12-20"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://sakoryota.github.io"
+
+[[ratelimits]]
+name = "AI_LIMITER"
+namespace_id = "20261220"
+simple = { limit = 10, period = 60 }

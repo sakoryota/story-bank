@@ -741,21 +741,17 @@
       </header>
 
       <div class="space-y-3 border-b p-4" style="border-color: var(--border);">
-        <label class="block text-[11px] font-semibold ink-secondary">
-          OpenAI API key (this session only)
-          <input id="ai-api-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" class="input-calm mt-1 w-full rounded-xl px-3 py-2 text-xs" />
-        </label>
         <div class="grid gap-3 sm:grid-cols-2">
           <label class="block text-[11px] font-semibold ink-secondary">
-            Model
-            <input id="ai-model" type="text" value="gpt-4.1-mini" class="input-calm mt-1 w-full rounded-xl px-3 py-2 text-xs" />
+            Cloudflare Worker URL (set once on this device)
+            <input id="ai-worker-url" type="url" autocomplete="url" placeholder="https://story-bank-ai.your-account.workers.dev" class="input-calm mt-1 w-full rounded-xl px-3 py-2 text-xs" />
           </label>
           <label class="block text-[11px] font-semibold ink-secondary">
             Story to update
             <select id="ai-target-story" class="input-calm mt-1 w-full rounded-xl px-3 py-2 text-xs"></select>
           </label>
         </div>
-        <p class="text-[10px] leading-relaxed ink-muted">送信した会話と選択中ストーリーの内容はOpenAIに送られます。APIキーはこのタブのメモリ内だけで使い、閉じるかロックすると消去します。ここで生成した内容は、適用後に編集画面で確認して保存してください。</p>
+        <p class="text-[10px] leading-relaxed ink-muted">会話と選択中ストーリーはCloudflare Worker経由でGoogle Gemini APIに送信されます。Gemini APIキーはWorker側のSecretにのみ保存し、このサイトには入力・保存しません。ここで生成した内容は、適用後に編集画面で確認して保存してください。</p>
       </div>
 
       <div id="ai-chat-messages" class="min-h-40 flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-live="polite"></div>
@@ -1940,12 +1936,12 @@
     document.getElementById('data-modal-close').addEventListener('click', closeDataModal);
     document.getElementById('data-modal-backdrop').addEventListener('click', closeDataModal);
 
-    let aiApiKey = '';
     let aiChatHistory = [];
     let latestAiDraft = null;
     let latestAiDraftStoryId = null;
     let aiRequestController = null;
     let aiChatRequestId = 0;
+    const AI_WORKER_URL_KEY = 'story_bank_ai_worker_url_v1';
 
     function renderAiChatMessage(role, text) {
       const row = document.createElement('div');
@@ -1962,11 +1958,9 @@
       aiChatRequestId += 1;
       if (aiRequestController) aiRequestController.abort();
       aiRequestController = null;
-      aiApiKey = '';
       aiChatHistory = [];
       latestAiDraft = null;
       latestAiDraftStoryId = null;
-      document.getElementById('ai-api-key').value = '';
       document.getElementById('ai-chat-input').value = '';
       document.getElementById('ai-chat-messages').replaceChildren();
       document.getElementById('ai-chat-status').textContent = '';
@@ -1977,6 +1971,11 @@
     function openAiChat() {
       const targetSelect = document.getElementById('ai-target-story');
       const selectedId = state.drawerStoryId || '';
+      try {
+        document.getElementById('ai-worker-url').value = localStorage.getItem(AI_WORKER_URL_KEY) || '';
+      } catch (err) {
+        document.getElementById('ai-chat-status').textContent = `Worker URLを読み込めませんでした: ${err.message || 'ブラウザーのストレージ設定を確認してください。'}`;
+      }
       targetSelect.replaceChildren();
       const noTarget = document.createElement('option');
       noTarget.value = '';
@@ -2007,6 +2006,28 @@
     document.getElementById('ai-chat-btn').addEventListener('click', openAiChat);
     document.getElementById('ai-chat-close').addEventListener('click', closeAiChat);
     document.getElementById('ai-chat-backdrop').addEventListener('click', closeAiChat);
+    document.getElementById('ai-worker-url').addEventListener('change', (e) => {
+      const input = e.target;
+      const value = input.value.trim().replace(/\/+$/, '');
+      if (!value) {
+        try {
+          localStorage.removeItem(AI_WORKER_URL_KEY);
+        } catch (err) {
+          document.getElementById('ai-chat-status').textContent = `保存済みWorker URLを削除できませんでした: ${err.message || 'ブラウザーのストレージ設定を確認してください。'}`;
+        }
+        return;
+      }
+      try {
+        const parsed = new URL(value);
+        if (parsed.protocol !== 'https:' || parsed.pathname !== '/' || parsed.search || parsed.hash) {
+          throw new Error('Worker URL must be an HTTPS origin without a path.');
+        }
+        localStorage.setItem(AI_WORKER_URL_KEY, value);
+        input.value = value;
+      } catch (err) {
+        document.getElementById('ai-chat-status').textContent = err.message || '有効なHTTPS Worker URLを入力してください。';
+      }
+    });
     document.getElementById('ai-chat-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const input = document.getElementById('ai-chat-input');
@@ -2015,18 +2036,20 @@
       const userMessage = input.value.trim();
       if (!userMessage) return;
 
-      const enteredKey = document.getElementById('ai-api-key').value.trim();
-      if (enteredKey) aiApiKey = enteredKey;
-      if (!aiApiKey) {
-        status.textContent = 'OpenAI API keyを入力してください。キーは保存されません。';
-        document.getElementById('ai-api-key').focus();
+      const workerUrl = document.getElementById('ai-worker-url').value.trim().replace(/\/+$/, '');
+      if (!workerUrl) {
+        status.textContent = '先にCloudflare Workerを設定し、そのURLを入力してください。READMEの手順を参照してください。';
+        document.getElementById('ai-worker-url').focus();
         return;
       }
-
-      const model = document.getElementById('ai-model').value.trim();
-      if (!model) {
-        status.textContent = 'モデル名を入力してください。';
-        document.getElementById('ai-model').focus();
+      try {
+        const parsedWorkerUrl = new URL(workerUrl);
+        if (parsedWorkerUrl.protocol !== 'https:' || parsedWorkerUrl.pathname !== '/' || parsedWorkerUrl.search || parsedWorkerUrl.hash) {
+          status.textContent = '有効なHTTPS Worker URLを入力してください。';
+          return;
+        }
+      } catch (err) {
+        status.textContent = '有効なHTTPS Worker URLを入力してください。';
         return;
       }
 
@@ -2038,11 +2061,10 @@
         'When enough facts are available, draft a polished English STAR answer with fields: title, metric, hook, context, beats (exactly three short strings), close, and script containing open, st, action, result (all strings). Preserve the user’s facts. Keep the requested timing if provided.',
         'Do not produce a draft until the user has supplied enough information to avoid guessing. Do not alter unrelated LP angles, probes, or memo fields.'
       ].join(' ');
-      const messages = [{ role: 'system', content: systemPrompt }];
-      if (targetStory) {
-        messages.push({ role: 'system', content: `Selected Story Bank story to update (its details will be sent to OpenAI): ${JSON.stringify(targetStory)}` });
-      }
-      messages.push(...aiChatHistory.slice(-12), { role: 'user', content: userMessage });
+      const systemContent = targetStory
+        ? `${systemPrompt} Selected Story Bank story to update (its details will be sent to the AI provider): ${JSON.stringify(targetStory)}`
+        : systemPrompt;
+      const conversation = aiChatHistory.slice(-12);
 
       renderAiChatMessage('user', userMessage);
       aiChatHistory.push({ role: 'user', content: userMessage });
@@ -2051,30 +2073,35 @@
       latestAiDraftStoryId = null;
       document.getElementById('ai-apply-draft-btn').disabled = true;
       sendButton.disabled = true;
-      status.textContent = 'OpenAIに問い合わせています…';
+      status.textContent = 'Geminiに問い合わせています…';
       const requestId = ++aiChatRequestId;
       const controller = new AbortController();
       aiRequestController = controller;
 
       try {
-        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        const response = await fetch(`${workerUrl}/chat`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${aiApiKey}` },
+          headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
           body: JSON.stringify({
-            model,
-            messages,
-            response_format: { type: 'json_object' }
+            systemInstruction: { parts: [{ text: systemContent }] },
+            contents: [
+              ...conversation.map(message => ({
+                role: message.role === 'assistant' ? 'model' : 'user',
+                parts: [{ text: message.content }]
+              })),
+              { role: 'user', parts: [{ text: userMessage }] }
+            ]
           })
         });
         if (requestId !== aiChatRequestId) return;
         const result = await response.json();
         if (!response.ok) {
           const detail = result.error && result.error.message ? result.error.message : `HTTP ${response.status}`;
-          throw new Error(`OpenAI API error: ${detail}`);
+          throw new Error(`AI Worker error: ${detail}`);
         }
-        const content = result.choices?.[0]?.message?.content;
-        if (!content) throw new Error('OpenAI returned an empty response.');
+        const content = result.text;
+        if (!content) throw new Error('Gemini returned an empty response.');
         const parsed = JSON.parse(content);
         if (typeof parsed.message !== 'string') throw new Error('OpenAI response did not include a message.');
 
