@@ -223,6 +223,9 @@
         <button id="theme-toggle-btn" type="button" class="btn-ghost rounded-lg px-2.5 py-1.5 text-xs font-medium transition" title="Switch Warm Paper Light / Soft Charcoal Dark">
           <span id="theme-label">Paper</span>
         </button>
+        <button id="ai-chat-btn" type="button" class="btn-ghost rounded-lg px-2.5 py-1.5 text-xs font-medium transition">
+          AI Chat
+        </button>
         <button id="data-modal-btn" type="button" class="btn-ghost rounded-lg px-2.5 py-1.5 text-xs font-medium transition">
           Backup
         </button>
@@ -723,6 +726,52 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- ==================== AI STORY COACH ==================== -->
+  <div id="ai-chat-modal" class="fixed inset-0 z-[60] hidden items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="ai-chat-title">
+    <div id="ai-chat-backdrop" class="fixed inset-0 backdrop-blur-[2px]" style="background-color: var(--backdrop);"></div>
+    <section class="surface relative z-10 flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl border shadow-2xl">
+      <header class="flex items-center justify-between border-b p-4" style="border-color: var(--border);">
+        <div>
+          <h2 id="ai-chat-title" class="text-sm font-bold ink-primary">AI Story Coach</h2>
+          <p class="mt-1 text-[11px] ink-secondary">事実を足さずにSTAR回答を整え、選んだストーリーの編集欄へ下書きを反映します。</p>
+        </div>
+        <button id="ai-chat-close" type="button" class="btn-ghost rounded-lg px-2 py-0.5 text-xs" aria-label="Close AI chat">✕</button>
+      </header>
+
+      <div class="space-y-3 border-b p-4" style="border-color: var(--border);">
+        <label class="block text-[11px] font-semibold ink-secondary">
+          OpenAI API key (this session only)
+          <input id="ai-api-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" class="input-calm mt-1 w-full rounded-xl px-3 py-2 text-xs" />
+        </label>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label class="block text-[11px] font-semibold ink-secondary">
+            Model
+            <input id="ai-model" type="text" value="gpt-4.1-mini" class="input-calm mt-1 w-full rounded-xl px-3 py-2 text-xs" />
+          </label>
+          <label class="block text-[11px] font-semibold ink-secondary">
+            Story to update
+            <select id="ai-target-story" class="input-calm mt-1 w-full rounded-xl px-3 py-2 text-xs"></select>
+          </label>
+        </div>
+        <p class="text-[10px] leading-relaxed ink-muted">送信した会話と選択中ストーリーの内容はOpenAIに送られます。APIキーはこのタブのメモリ内だけで使い、閉じるかロックすると消去します。ここで生成した内容は、適用後に編集画面で確認して保存してください。</p>
+      </div>
+
+      <div id="ai-chat-messages" class="min-h-40 flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-live="polite"></div>
+
+      <div class="space-y-3 border-t p-4" style="border-color: var(--border);">
+        <p id="ai-chat-status" class="min-h-4 text-xs ink-secondary" role="status"></p>
+        <form id="ai-chat-form" class="space-y-2">
+          <label for="ai-chat-input" class="sr-only">Message the AI story coach</label>
+          <textarea id="ai-chat-input" rows="3" class="input-calm w-full rounded-xl p-3 text-sm leading-relaxed" placeholder="改善したい内容や経験を入力してください。事実の追加が必要ならAIが質問します。"></textarea>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button id="ai-apply-draft-btn" type="button" class="btn-ghost rounded-xl px-3 py-2 text-xs font-semibold" disabled>編集欄へ下書きを反映</button>
+            <button id="ai-chat-send" type="submit" class="btn-primary rounded-xl px-4 py-2 text-xs font-semibold">Send</button>
+          </div>
+        </form>
+      </div>
+    </section>
   </div>
 
   <!-- Quiet Toast -->
@@ -1891,6 +1940,217 @@
     document.getElementById('data-modal-close').addEventListener('click', closeDataModal);
     document.getElementById('data-modal-backdrop').addEventListener('click', closeDataModal);
 
+    let aiApiKey = '';
+    let aiChatHistory = [];
+    let latestAiDraft = null;
+    let latestAiDraftStoryId = null;
+    let aiRequestController = null;
+    let aiChatRequestId = 0;
+
+    function renderAiChatMessage(role, text) {
+      const row = document.createElement('div');
+      row.className = role === 'user' ? 'flex justify-end' : 'flex justify-start';
+      const bubble = document.createElement('div');
+      bubble.className = `max-w-[90%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${role === 'user' ? 'btn-primary' : 'surface-subtle ink-primary'}`;
+      bubble.textContent = text;
+      row.appendChild(bubble);
+      document.getElementById('ai-chat-messages').appendChild(row);
+      document.getElementById('ai-chat-messages').scrollTop = document.getElementById('ai-chat-messages').scrollHeight;
+    }
+
+    function clearAiChat() {
+      aiChatRequestId += 1;
+      if (aiRequestController) aiRequestController.abort();
+      aiRequestController = null;
+      aiApiKey = '';
+      aiChatHistory = [];
+      latestAiDraft = null;
+      latestAiDraftStoryId = null;
+      document.getElementById('ai-api-key').value = '';
+      document.getElementById('ai-chat-input').value = '';
+      document.getElementById('ai-chat-messages').replaceChildren();
+      document.getElementById('ai-chat-status').textContent = '';
+      document.getElementById('ai-apply-draft-btn').disabled = true;
+      document.getElementById('ai-chat-send').disabled = false;
+    }
+
+    function openAiChat() {
+      const targetSelect = document.getElementById('ai-target-story');
+      const selectedId = state.drawerStoryId || '';
+      targetSelect.replaceChildren();
+      const noTarget = document.createElement('option');
+      noTarget.value = '';
+      noTarget.textContent = 'Draft only — no story selected';
+      targetSelect.appendChild(noTarget);
+      state.stories.forEach(story => {
+        const option = document.createElement('option');
+        option.value = story.id;
+        option.textContent = `${story.num} · ${story.title}`;
+        targetSelect.appendChild(option);
+      });
+      targetSelect.value = selectedId;
+      document.getElementById('ai-chat-modal').classList.remove('hidden');
+      document.getElementById('ai-chat-modal').classList.add('flex');
+      document.getElementById('ai-chat-input').focus();
+      if (!aiChatHistory.length) {
+        renderAiChatMessage('assistant', '改善したいストーリーや面接で伝えたい経験を入力してください。情報が足りなければ質問し、事実を作らずにSTAR形式の下書きを作ります。');
+      }
+    }
+
+    function closeAiChat() {
+      const modal = document.getElementById('ai-chat-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      clearAiChat();
+    }
+
+    document.getElementById('ai-chat-btn').addEventListener('click', openAiChat);
+    document.getElementById('ai-chat-close').addEventListener('click', closeAiChat);
+    document.getElementById('ai-chat-backdrop').addEventListener('click', closeAiChat);
+    document.getElementById('ai-chat-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('ai-chat-input');
+      const sendButton = document.getElementById('ai-chat-send');
+      const status = document.getElementById('ai-chat-status');
+      const userMessage = input.value.trim();
+      if (!userMessage) return;
+
+      const enteredKey = document.getElementById('ai-api-key').value.trim();
+      if (enteredKey) aiApiKey = enteredKey;
+      if (!aiApiKey) {
+        status.textContent = 'OpenAI API keyを入力してください。キーは保存されません。';
+        document.getElementById('ai-api-key').focus();
+        return;
+      }
+
+      const model = document.getElementById('ai-model').value.trim();
+      if (!model) {
+        status.textContent = 'モデル名を入力してください。';
+        document.getElementById('ai-model').focus();
+        return;
+      }
+
+      const targetId = document.getElementById('ai-target-story').value;
+      const targetStory = targetId ? getStoryById(targetId) : null;
+      const systemPrompt = [
+        'You are a concise behavioral interview coach. Converse naturally in the user’s language. Do not invent facts, metrics, names, or outcomes; ask a clarifying question when needed.',
+        'Return exactly one JSON object with keys "message" (string) and "draft" (object or null).',
+        'When enough facts are available, draft a polished English STAR answer with fields: title, metric, hook, context, beats (exactly three short strings), close, and script containing open, st, action, result (all strings). Preserve the user’s facts. Keep the requested timing if provided.',
+        'Do not produce a draft until the user has supplied enough information to avoid guessing. Do not alter unrelated LP angles, probes, or memo fields.'
+      ].join(' ');
+      const messages = [{ role: 'system', content: systemPrompt }];
+      if (targetStory) {
+        messages.push({ role: 'system', content: `Selected Story Bank story to update (its details will be sent to OpenAI): ${JSON.stringify(targetStory)}` });
+      }
+      messages.push(...aiChatHistory.slice(-12), { role: 'user', content: userMessage });
+
+      renderAiChatMessage('user', userMessage);
+      aiChatHistory.push({ role: 'user', content: userMessage });
+      input.value = '';
+      latestAiDraft = null;
+      latestAiDraftStoryId = null;
+      document.getElementById('ai-apply-draft-btn').disabled = true;
+      sendButton.disabled = true;
+      status.textContent = 'OpenAIに問い合わせています…';
+      const requestId = ++aiChatRequestId;
+      const controller = new AbortController();
+      aiRequestController = controller;
+
+      try {
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${aiApiKey}` },
+          signal: controller.signal,
+          body: JSON.stringify({
+            model,
+            messages,
+            response_format: { type: 'json_object' }
+          })
+        });
+        if (requestId !== aiChatRequestId) return;
+        const result = await response.json();
+        if (!response.ok) {
+          const detail = result.error && result.error.message ? result.error.message : `HTTP ${response.status}`;
+          throw new Error(`OpenAI API error: ${detail}`);
+        }
+        const content = result.choices?.[0]?.message?.content;
+        if (!content) throw new Error('OpenAI returned an empty response.');
+        const parsed = JSON.parse(content);
+        if (typeof parsed.message !== 'string') throw new Error('OpenAI response did not include a message.');
+
+        renderAiChatMessage('assistant', parsed.message);
+        aiChatHistory.push({ role: 'assistant', content });
+        if (parsed.draft && typeof parsed.draft === 'object') {
+          const draft = parsed.draft;
+          const script = draft.script;
+          if (typeof draft.title !== 'string' || typeof draft.metric !== 'string' ||
+              typeof draft.hook !== 'string' || typeof draft.context !== 'string' ||
+              !Array.isArray(draft.beats) || draft.beats.length !== 3 || draft.beats.some(beat => typeof beat !== 'string') ||
+              typeof draft.close !== 'string' || !script ||
+              ['open', 'st', 'action', 'result'].some(key => typeof script[key] !== 'string')) {
+            throw new Error('AI draft has an unexpected format; please ask the coach to regenerate it.');
+          }
+          latestAiDraft = draft;
+          latestAiDraftStoryId = targetId || null;
+          document.getElementById('ai-apply-draft-btn').disabled = !targetId;
+          if (!targetId) status.textContent = '下書きができました。ストーリーを選択すると編集欄に反映できます。';
+          else status.textContent = '下書きができました。内容を確認して編集欄へ反映できます。';
+        } else {
+          status.textContent = 'AIから確認の質問があります。回答を続けてください。';
+        }
+      } catch (err) {
+        if (requestId !== aiChatRequestId || (err && err.name === 'AbortError')) return;
+        const message = err && err.message ? err.message : 'Unknown error';
+        renderAiChatMessage('assistant', `エラー: ${message}`);
+        status.textContent = 'AIチャットに失敗しました。APIキー、モデル名、通信状況を確認してください。';
+      } finally {
+        if (requestId === aiChatRequestId) {
+          aiRequestController = null;
+          sendButton.disabled = false;
+          input.focus();
+        }
+      }
+    });
+
+    document.getElementById('ai-target-story').addEventListener('change', () => {
+      const selectedId = document.getElementById('ai-target-story').value;
+      if (latestAiDraft && !latestAiDraftStoryId && selectedId) latestAiDraftStoryId = selectedId;
+      const canApply = Boolean(latestAiDraft && latestAiDraftStoryId && selectedId === latestAiDraftStoryId);
+      document.getElementById('ai-apply-draft-btn').disabled = !canApply;
+      if (latestAiDraft && selectedId !== latestAiDraftStoryId) {
+        document.getElementById('ai-chat-status').textContent = '下書きの対象ストーリーと選択が異なります。対象を戻すか、新しい回答を依頼してください。';
+      } else if (latestAiDraft && canApply) {
+        document.getElementById('ai-chat-status').textContent = '下書きができました。内容を確認して編集欄へ反映できます。';
+      }
+    });
+
+    document.getElementById('ai-apply-draft-btn').addEventListener('click', () => {
+      if (!latestAiDraft || !latestAiDraftStoryId) return;
+      const targetId = document.getElementById('ai-target-story').value;
+      const story = getStoryById(targetId);
+      if (!story || targetId !== latestAiDraftStoryId) {
+        document.getElementById('ai-chat-status').textContent = '下書き対象のストーリーを選択し直してください。';
+        return;
+      }
+      const draft = latestAiDraft;
+      closeAiChat();
+      const preferredLp = story.lps && story.lps[0] ? story.lps[0].lp : null;
+      openDrawer(story.id, preferredLp, 'edit');
+      document.getElementById('edit-title').value = draft.title;
+      document.getElementById('edit-metric').value = draft.metric;
+      document.getElementById('edit-hook').value = draft.hook;
+      document.getElementById('edit-context').value = draft.context;
+      draft.beats.forEach((beat, index) => {
+        document.getElementById(`edit-beat-${index}`).value = beat;
+      });
+      document.getElementById('edit-close').value = draft.close;
+      document.getElementById('edit-script-open').value = draft.script.open;
+      document.getElementById('edit-script-st').value = draft.script.st;
+      document.getElementById('edit-script-action').value = draft.script.action;
+      document.getElementById('edit-script-result').value = draft.script.result;
+      showToast('AI draft added to editor — review and save');
+    });
+
     document.getElementById('export-json-btn').addEventListener('click', () => {
       const payload = JSON.stringify({
         schemaVersion: 5, theme: state.theme, stories: state.stories, tmay: state.tmay,
@@ -1944,9 +2204,12 @@
 
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!document.getElementById('ai-chat-modal').classList.contains('hidden')) closeAiChat();
+        closeDrawer(); closeDataModal(); return;
+      }
       const tag = (document.activeElement && document.activeElement.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key === 'Escape') { closeDrawer(); closeDataModal(); return; }
 
       if (state.drawerStoryId) {
         if (e.key === 'ArrowLeft') stepDrawer(-1);
@@ -2002,6 +2265,7 @@
     }
 
     document.getElementById('lock-now-btn').addEventListener('click', () => {
+      closeAiChat();
       try { localStorage.removeItem(VAULT_REMEMBER_KEY); } catch (e) {}
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('lock-screen').classList.remove('hidden');
