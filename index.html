@@ -215,6 +215,29 @@
     .lp-sent-editable:hover {
       background-color: var(--bg-hover);
     }
+    .lp-sent-playable {
+      cursor: pointer;
+    }
+    .lp-sent-playable:hover {
+      background-color: color-mix(in srgb, var(--bg-hover) 70%, transparent);
+    }
+    .lp-sent-speaking {
+      background-color: color-mix(in srgb, var(--p-indigo-bar) 18%, transparent) !important;
+      box-shadow: inset 0 -2px 0 var(--p-indigo-bar);
+      border-radius: 4px;
+    }
+    @keyframes recPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.85); }
+    }
+    .rec-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background-color: #DC2626;
+      animation: recPulse 1.1s ease-in-out infinite;
+    }
     .lp-u-indigo { text-decoration-color: color-mix(in srgb, var(--p-indigo-bar) 78%, transparent); }
     .lp-u-teal { text-decoration-color: color-mix(in srgb, var(--p-teal-bar) 78%, transparent); }
     .lp-u-terra { text-decoration-color: color-mix(in srgb, var(--p-terra-bar) 78%, transparent); }
@@ -462,9 +485,23 @@
             <button id="drill-main-btn" type="button" class="btn-primary rounded-xl px-5 py-2.5 text-sm font-semibold shadow-sm transition">
               Start Speaking (2:00)
             </button>
+            <button id="drill-record-btn" type="button" class="btn-ghost rounded-xl px-4 py-2.5 text-xs font-semibold transition">
+              🎙️ 録音してAI採点
+            </button>
             <button id="drill-reveal-now-btn" type="button" class="btn-ghost rounded-xl px-4 py-2.5 text-xs font-semibold transition">
               Reveal Story Now
             </button>
+          </div>
+          <div id="drill-recording-bar" class="surface-subtle mt-3 hidden flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs">
+            <div class="flex items-center gap-2 font-semibold ink-primary">
+              <span class="rec-dot"></span>
+              <span>録音中…</span>
+              <span id="drill-rec-timer" class="tabular ink-secondary">0:00</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="drill-rec-cancel-btn" type="button" class="btn-ghost rounded-lg px-2.5 py-1 text-[11px] font-semibold">キャンセル</button>
+              <button id="drill-rec-stop-btn" type="button" class="btn-primary rounded-lg px-3 py-1 text-[11px] font-semibold">■ 終了してAI採点</button>
+            </div>
           </div>
 
           <!-- REVEAL SECTION -->
@@ -519,6 +556,9 @@
               </button>
               <div id="reveal-script-body" class="surface-subtle script-prose mt-2 hidden space-y-3 rounded-xl border p-4 text-sm ink-primary"></div>
             </div>
+
+            <!-- AI Speech Coach Result in Drill -->
+            <div id="drill-speech-panel" class="space-y-2.5"></div>
 
             <!-- Self-Rating -->
             <div class="border-t pt-4" style="border-color: var(--border);">
@@ -691,13 +731,16 @@
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
               <button id="drawer-script-toggle" type="button" class="btn-ghost flex flex-1 items-center justify-between rounded-xl px-4 py-2.5 text-xs font-semibold">
-                <span>Full English Script (~2 min reference)</span>
+                <span>Full English Script (~2 min · 見本音声つき)</span>
                 <span id="drawer-script-toggle-label">Expand</span>
               </button>
               <button id="copy-script-btn" type="button" class="btn-ghost rounded-xl px-3 py-2.5 text-xs font-semibold">Copy</button>
             </div>
             <div id="drawer-script-blocks" class="surface-subtle script-prose hidden space-y-3.5 rounded-2xl border p-4 text-sm ink-primary"></div>
           </div>
+
+          <!-- LAYER 4: AI SPEAKING PRACTICE & CONSISTENT SCORING -->
+          <div id="drawer-speech-coach" class="surface-subtle space-y-3 rounded-2xl border p-4"></div>
 
           <!-- Memo Preview -->
           <div id="drawer-memo-preview" class="surface-subtle hidden rounded-xl border p-3.5 text-xs ink-secondary"></div>
@@ -767,7 +810,18 @@
           </div>
 
           <div class="space-y-2.5 border-t pt-4" style="border-color: var(--border);">
-            <div class="text-xs font-semibold uppercase tracking-wider ink-muted">Full English Script</div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-semibold uppercase tracking-wider ink-muted">Full English Script</div>
+              <button id="quick-paste-toggle-btn" type="button" class="btn-ghost rounded-lg px-2.5 py-1 text-[11px] font-semibold">📋 スクリプト一括貼り付け</button>
+            </div>
+            <div id="quick-paste-box" class="surface-subtle hidden space-y-2 rounded-xl border p-3">
+              <p class="text-[11px] ink-secondary">Opening / Situation &amp; Task / Actions / Result &amp; Closing をまとめて貼り付けると、下の4欄へ自動分割します。</p>
+              <textarea id="quick-paste-input" rows="5" placeholder="ここにSTAR原稿をそのまま貼り付け..." class="input-calm w-full rounded-xl p-2.5 text-xs leading-relaxed"></textarea>
+              <div class="flex justify-end gap-2">
+                <button id="quick-paste-cancel-btn" type="button" class="btn-ghost rounded-lg px-2.5 py-1 text-[11px] font-semibold">閉じる</button>
+                <button id="quick-paste-apply-btn" type="button" class="btn-primary rounded-lg px-3 py-1 text-[11px] font-semibold">4欄に反映</button>
+              </div>
+            </div>
             <textarea id="edit-script-open" rows="2" placeholder="Opening (10s)" class="input-calm w-full rounded-xl p-2.5 text-sm leading-relaxed"></textarea>
             <textarea id="edit-script-st" rows="2" placeholder="Situation & Task (20s)" class="input-calm w-full rounded-xl p-2.5 text-sm leading-relaxed"></textarea>
             <textarea id="edit-script-action" rows="4" placeholder="Actions (70s)" class="input-calm w-full rounded-xl p-2.5 text-sm leading-relaxed"></textarea>
@@ -1135,7 +1189,8 @@
         showLines = true,
         focusMode = 'all',
         editMode = false,
-        allowEdit = false
+        allowEdit = false,
+        containerId = 'drawer-script-blocks'
       } = options;
       const lps = story.lps || [];
       const { parsed, assigned } = computeStoryScriptLpTags(story);
@@ -1145,6 +1200,16 @@
         { key: 'action', label: 'Actions (70s)' },
         { key: 'result', label: 'Result & Closing (25s)' }
       ];
+      const isPlayingHere = scriptTts.active && scriptTts.containerId === containerId && scriptTts.storyId === story.id;
+      const ttsBarHtml = `
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5" style="border-color: var(--border);">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-script-tts-toggle class="${isPlayingHere ? 'btn-primary' : 'btn-ghost'} rounded-lg px-2.5 py-1 text-[11px] font-semibold transition">${isPlayingHere ? '■ 見本音声を停止' : '▶ 見本音声（英語）'}</button>
+            <button type="button" data-script-tts-rate class="btn-ghost tabular rounded-lg px-2 py-1 text-[11px] font-semibold" title="再生速度を切替">${state.ttsRate.toFixed(2).replace(/0$/, '')}x</button>
+          </div>
+          <span class="text-[10px] ink-muted">${editMode ? '文をタップしてLPラインを調整' : (isPlayingHere ? '再生中 · 別の文をタップで移動 / 同じ文で停止' : '文をタップするとそこから再生')}</span>
+        </div>
+      `;
 
       const legendHtml = lps.length > 0 ? `
         <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5" style="border-color: var(--border);">
@@ -1164,7 +1229,7 @@
           </div>
           <div class="flex items-center gap-1.5 text-[10px] font-semibold">
             <button type="button" data-script-toggle-lines class="btn-ghost rounded-lg px-2 py-0.5">${showLines ? 'LP線: ON' : 'LP線: OFF'}</button>
-            ${allowEdit && showLines ? `<button type="button" data-script-toggle-edit class="${editMode ? 'btn-primary' : 'btn-ghost'} rounded-lg px-2 py-0.5">${editMode ? '調整中 (文をタップ)' : '線を手動調整'}</button>` : ''}
+            ${allowEdit && showLines ? `<button type="button" data-script-toggle-edit class="${editMode ? 'btn-primary' : 'btn-ghost'} rounded-lg px-2 py-0.5">${editMode ? '調整中 (完了)' : '線を手動調整'}</button>` : ''}
           </div>
         </div>
         ${allowEdit && editMode && showLines ? `<p class="text-[11px] ink-secondary">原稿内の文をタップすると、その文に紐づく LP ラインを切り替えられます（自動保存）。</p>` : ''}
@@ -1181,6 +1246,7 @@
           const visibleTag = showLines && lp && (focusMode === 'all' || !focusLp || focusLp === lp);
           const isFocus = visibleTag && focusLp && focusLp === lp;
           const isDim = visibleTag && focusMode === 'all' && focusLp && focusLp !== lp;
+          const isSpeaking = isPlayingHere && scriptTts.currentKey === mapKey;
           const classes = ['lp-sent'];
           if (visibleTag) {
             classes.push('lp-sent-marked', `lp-u-${col}`);
@@ -1188,17 +1254,619 @@
             if (isDim) classes.push('lp-sent-dim');
           }
           if (allowEdit && editMode && showLines) classes.push('lp-sent-editable');
+          else classes.push('lp-sent-playable');
+          if (isSpeaking) classes.push('lp-sent-speaking');
           const tagHtml = visibleTag
             ? `<span class="lp-inline-tag pillar-${col}-chip"><span class="pillar-${col}-dot h-1.5 w-1.5 rounded-full"></span>${escapeHtml(shortName)}</span>`
             : '';
-          const dataAttr = (allowEdit && editMode && showLines) ? ` data-edit-sent-key="${escapeHtml(mapKey)}"` : '';
-          const titleAttr = visibleTag ? ` title="${escapeHtml(lp)}"` : '';
-          return `<span class="${classes.join(' ')}"${dataAttr}${titleAttr}>${escapeHtml(sent.text)}${tagHtml}</span>${escapeHtml(sent.trail).replace(/\n/g, '<br>')}`;
+          const dataAttr = (allowEdit && editMode && showLines)
+            ? ` data-edit-sent-key="${escapeHtml(mapKey)}"`
+            : ` data-play-sent-key="${escapeHtml(mapKey)}"`;
+          const titleAttr = (allowEdit && editMode && showLines)
+            ? ' title="タップでLPライン切替"'
+            : ` title="${escapeHtml(lp ? `${lp} · タップでこの文から見本音声を再生` : 'タップでこの文から見本音声を再生')}"`;
+          return `<span class="${classes.join(' ')}" data-sent-key="${escapeHtml(mapKey)}"${dataAttr}${titleAttr}>${escapeHtml(sent.text)}${tagHtml}</span>${escapeHtml(sent.trail).replace(/\n/g, '<br>')}`;
         }).join('');
         return `<div><div class="text-[10px] font-semibold uppercase tracking-wider ink-muted">${sec.label}</div><p class="mt-0.5">${sentHtml}</p></div>`;
       }).join('');
 
-      return legendHtml + bodyHtml;
+      return ttsBarHtml + legendHtml + bodyHtml;
+    }
+
+    // ==================== MODEL ENGLISH AUDIO (CLICK ANY SENTENCE TO PLAY) ====================
+    const TTS_RATES = [0.85, 0.95, 1.0, 1.1];
+    const scriptTts = {
+      active: false,
+      runId: 0,
+      storyId: null,
+      containerId: null,
+      currentKey: null,
+      queue: [],
+      index: 0
+    };
+
+    function getBestEnglishVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return null;
+      const preferred = ['Samantha', 'Ava', 'Aaron', 'Alex', 'Nicky', 'Allison', 'Google US English', 'Daniel'];
+      for (const name of preferred) {
+        const match = voices.find(v => v.name && v.name.includes(name) && /^en/i.test(v.lang || ''));
+        if (match) return match;
+      }
+      return voices.find(v => /^en-US/i.test(v.lang || '')) || voices.find(v => /^en/i.test(v.lang || '')) || null;
+    }
+
+    function getFlatPlayableSentences(story) {
+      const sections = ['open', 'st', 'action', 'result'];
+      const list = [];
+      sections.forEach(secKey => {
+        const sents = splitScriptSentences(story.script ? story.script[secKey] : '');
+        sents.forEach((sent, idx) => {
+          if (sent.text && sent.text.trim()) {
+            list.push({ mapKey: `${secKey}:${idx}`, text: sent.text.trim() });
+          }
+        });
+      });
+      return list;
+    }
+
+    function refreshScriptTtsDom() {
+      document.querySelectorAll('.lp-sent-speaking').forEach(el => el.classList.remove('lp-sent-speaking'));
+      if (scriptTts.active && scriptTts.containerId && scriptTts.currentKey) {
+        const container = document.getElementById(scriptTts.containerId);
+        if (container) {
+          const el = container.querySelector(`[data-sent-key="${CSS.escape(scriptTts.currentKey)}"]`);
+          if (el) el.classList.add('lp-sent-speaking');
+        }
+      }
+      if (state.drawerStoryId && state.drawerScriptExpanded) renderDrawer();
+      if (state.view === 'practice' && state.practiceMode === 'drill' && state.drillPhase === 'reveal' && state.drillScriptVisible) renderDrill();
+    }
+
+    function stopScriptTts(skipRender = false) {
+      scriptTts.runId += 1;
+      const wasActive = scriptTts.active;
+      scriptTts.active = false;
+      scriptTts.currentKey = null;
+      scriptTts.storyId = null;
+      scriptTts.containerId = null;
+      scriptTts.queue = [];
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      } catch (e) {}
+      if (wasActive && !skipRender) refreshScriptTtsDom();
+    }
+
+    function speakScriptQueueItem(runId) {
+      if (!scriptTts.active || scriptTts.runId !== runId) return;
+      if (scriptTts.index >= scriptTts.queue.length) {
+        stopScriptTts();
+        return;
+      }
+      const item = scriptTts.queue[scriptTts.index];
+      scriptTts.currentKey = item.mapKey;
+      const container = document.getElementById(scriptTts.containerId);
+      if (container) {
+        container.querySelectorAll('.lp-sent-speaking').forEach(el => el.classList.remove('lp-sent-speaking'));
+        const el = container.querySelector(`[data-sent-key="${CSS.escape(item.mapKey)}"]`);
+        if (el) {
+          el.classList.add('lp-sent-speaking');
+          try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+        }
+      }
+      const utter = new SpeechSynthesisUtterance(item.text);
+      utter.lang = 'en-US';
+      utter.rate = state.ttsRate;
+      const voice = getBestEnglishVoice();
+      if (voice) utter.voice = voice;
+      utter.onend = () => {
+        if (!scriptTts.active || scriptTts.runId !== runId) return;
+        scriptTts.index += 1;
+        speakScriptQueueItem(runId);
+      };
+      utter.onerror = () => {
+        if (!scriptTts.active || scriptTts.runId !== runId) return;
+        stopScriptTts();
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function startScriptTts(story, startKey, containerId) {
+      if (!('speechSynthesis' in window)) {
+        showToast('このブラウザは音声読み上げに未対応です');
+        return;
+      }
+      if (scriptTts.active && scriptTts.storyId === story.id && scriptTts.containerId === containerId && startKey && scriptTts.currentKey === startKey) {
+        stopScriptTts();
+        return;
+      }
+      const queue = getFlatPlayableSentences(story);
+      if (!queue.length) {
+        showToast('再生する原稿がありません');
+        return;
+      }
+      let startIdx = 0;
+      if (startKey) {
+        const found = queue.findIndex(item => item.mapKey === startKey);
+        if (found !== -1) startIdx = found;
+      }
+      stopScriptTts(true);
+      const runId = ++scriptTts.runId;
+      scriptTts.active = true;
+      scriptTts.storyId = story.id;
+      scriptTts.containerId = containerId;
+      scriptTts.queue = queue;
+      scriptTts.index = startIdx;
+      scriptTts.currentKey = queue[startIdx].mapKey;
+      refreshScriptTtsDom();
+      speakScriptQueueItem(runId);
+    }
+
+    // ==================== AI SPEAKING COACH (RECORD -> GEMINI AUDIO SCORING) ====================
+    const speechCoach = {
+      recording: false,
+      evaluating: false,
+      mode: null, // 'drawer' | 'drill'
+      storyId: null,
+      targetLp: '',
+      question: '',
+      recorder: null,
+      stream: null,
+      chunks: [],
+      mimeType: 'audio/webm',
+      startMs: 0,
+      elapsedSec: 0,
+      timerId: null,
+      lastAudioUrl: null,
+      lastResultByKey: {},
+      errorByKey: {},
+      evalRequestId: 0
+    };
+
+    function getWorkerUrlOrDefault() {
+      try {
+        return (localStorage.getItem(AI_WORKER_URL_KEY) || DEFAULT_AI_WORKER_URL).trim().replace(/\/+$/, '');
+      } catch (e) {
+        return DEFAULT_AI_WORKER_URL;
+      }
+    }
+
+    function pickRecorderMimeType() {
+      if (typeof MediaRecorder === 'undefined') return '';
+      const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac', 'audio/ogg;codecs=opus'];
+      for (const mime of candidates) {
+        try {
+          if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mime)) return mime;
+        } catch (e) {}
+      }
+      return '';
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const str = String(reader.result || '');
+          const comma = str.indexOf(',');
+          resolve(comma !== -1 ? str.slice(comma + 1) : str);
+        };
+        reader.onerror = () => reject(new Error('音声の読み込みに失敗しました。'));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function cleanupRecorderStream() {
+      if (speechCoach.timerId) { clearInterval(speechCoach.timerId); speechCoach.timerId = null; }
+      if (speechCoach.stream) {
+        speechCoach.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+        speechCoach.stream = null;
+      }
+      speechCoach.recorder = null;
+      speechCoach.recording = false;
+    }
+
+    function updateRecordingUi() {
+      const drillBar = document.getElementById('drill-recording-bar');
+      const drillTimer = document.getElementById('drill-rec-timer');
+      if (drillBar) {
+        const showDrillRec = speechCoach.recording && speechCoach.mode === 'drill';
+        drillBar.classList.toggle('hidden', !showDrillRec);
+        drillBar.classList.toggle('flex', showDrillRec);
+        if (drillTimer) drillTimer.textContent = formatClock(speechCoach.elapsedSec);
+      }
+      if (state.drawerStoryId && state.drawerTab === 'memorize') renderDrawerSpeechCoach();
+      if (state.view === 'practice' && state.practiceMode === 'drill' && state.drillPhase === 'reveal') renderDrillSpeechCoach();
+    }
+
+    async function startSpeechRecording(mode, story, targetLp, question = '') {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        showToast('このブラウザはマイク録音に対応していません');
+        return;
+      }
+      stopScriptTts();
+      if (speechCoach.recording) cancelSpeechRecording();
+
+      const key = `${mode}:${story.id}`;
+      speechCoach.errorByKey[key] = '';
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const preferredMime = pickRecorderMimeType();
+        let recorder;
+        try {
+          const opts = preferredMime ? { mimeType: preferredMime, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 };
+          recorder = new MediaRecorder(stream, opts);
+        } catch (err) {
+          recorder = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
+        }
+
+        speechCoach.stream = stream;
+        speechCoach.recorder = recorder;
+        speechCoach.chunks = [];
+        speechCoach.mimeType = recorder.mimeType || preferredMime || 'audio/webm';
+        speechCoach.mode = mode;
+        speechCoach.storyId = story.id;
+        speechCoach.targetLp = targetLp || (story.lps && story.lps[0] ? story.lps[0].lp : '');
+        speechCoach.question = question || '';
+        speechCoach.startMs = Date.now();
+        speechCoach.elapsedSec = 0;
+        speechCoach.recording = true;
+
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) speechCoach.chunks.push(ev.data);
+        };
+        recorder.start(500);
+
+        if (mode === 'drill') {
+          state.drillPhase = 'speak';
+          state.pacerElapsed = 0;
+          startPacer();
+          renderDrill();
+        }
+
+        speechCoach.timerId = setInterval(() => {
+          speechCoach.elapsedSec = Math.floor((Date.now() - speechCoach.startMs) / 1000);
+          if (speechCoach.elapsedSec >= 180) {
+            stopAndEvaluateRecording();
+            return;
+          }
+          updateRecordingUi();
+        }, 500);
+        updateRecordingUi();
+      } catch (err) {
+        cleanupRecorderStream();
+        const msg = err && err.name === 'NotAllowedError'
+          ? 'マイクの使用が許可されませんでした。ブラウザの設定でマイクを許可してください。'
+          : `録音を開始できませんでした: ${err && err.message ? err.message : 'Unknown error'}`;
+        speechCoach.errorByKey[key] = msg;
+        showToast('マイクの許可を確認してください');
+        updateRecordingUi();
+      }
+    }
+
+    function cancelSpeechRecording() {
+      const rec = speechCoach.recorder;
+      const mode = speechCoach.mode;
+      speechCoach.chunks = [];
+      if (rec && rec.state !== 'inactive') {
+        rec.onstop = null;
+        try { rec.stop(); } catch (e) {}
+      }
+      cleanupRecorderStream();
+      if (mode === 'drill') {
+        stopPacer();
+        state.drillPhase = 'prompt';
+        state.pacerElapsed = 0;
+        renderDrill();
+      }
+      updateRecordingUi();
+      showToast('録音をキャンセルしました');
+    }
+
+    function stopAndEvaluateRecording() {
+      if (!speechCoach.recording || !speechCoach.recorder) return;
+      const rec = speechCoach.recorder;
+      const mode = speechCoach.mode;
+      const storyId = speechCoach.storyId;
+      const targetLp = speechCoach.targetLp;
+      const question = speechCoach.question;
+      const durationSec = Math.max(1, Math.round((Date.now() - speechCoach.startMs) / 1000));
+      const mimeType = speechCoach.mimeType;
+
+      rec.onstop = async () => {
+        const chunks = speechCoach.chunks.slice();
+        cleanupRecorderStream();
+        if (mode === 'drill') {
+          stopPacer();
+          state.drillPhase = 'reveal';
+          renderDrill();
+        }
+        const blob = new Blob(chunks, { type: mimeType || 'audio/webm' });
+        if (speechCoach.lastAudioUrl) {
+          try { URL.revokeObjectURL(speechCoach.lastAudioUrl); } catch (e) {}
+        }
+        speechCoach.lastAudioUrl = URL.createObjectURL(blob);
+        await runSpeechEvaluation(blob, mimeType, durationSec, mode, storyId, targetLp, question);
+      };
+
+      try {
+        rec.stop();
+      } catch (e) {
+        cleanupRecorderStream();
+        updateRecordingUi();
+      }
+    }
+
+    async function runSpeechEvaluation(blob, mimeType, durationSec, mode, storyId, targetLp, question) {
+      const story = getStoryById(storyId);
+      const key = `${mode}:${storyId}`;
+      if (!story) return;
+
+      const reqId = ++speechCoach.evalRequestId;
+      speechCoach.evaluating = true;
+      speechCoach.errorByKey[key] = '';
+      updateRecordingUi();
+
+      try {
+        const audioBase64 = await blobToBase64(blob);
+        const workerUrl = getWorkerUrlOrDefault();
+        const angleObj = (story.lps || []).find(x => x.lp === targetLp) || (story.lps && story.lps[0]) || null;
+
+        const response = await fetch(`${workerUrl}/evaluate-speech`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            audioBase64,
+            mimeType: (mimeType || blob.type || 'audio/webm').split(';')[0],
+            durationSec,
+            targetLp,
+            question,
+            story: {
+              title: story.title,
+              metric: story.metric,
+              beats: story.beats,
+              angle: angleObj ? { lp: angleObj.lp, jp: angleObj.jp, leadEn: angleObj.leadEn, closeEn: angleObj.closeEn } : null,
+              script: story.script
+            }
+          })
+        });
+        if (reqId !== speechCoach.evalRequestId) return;
+        const result = await response.json();
+        if (!response.ok) {
+          const detail = result && result.error && result.error.message ? result.error.message : `HTTP ${response.status}`;
+          throw new Error(detail);
+        }
+        const parsed = JSON.parse(result.text);
+        if (typeof parsed.totalScore !== 'number' || !parsed.scores) {
+          throw new Error('採点結果の形式が正しくありませんでした。');
+        }
+
+        const prevHistory = Array.isArray(story.practiceHistory) ? story.practiceHistory : [];
+        const prevScore = prevHistory.length ? prevHistory[prevHistory.length - 1].totalScore : null;
+        const record = {
+          ts: Date.now(),
+          lp: targetLp,
+          durationSec,
+          totalScore: Math.max(0, Math.min(100, Math.round(parsed.totalScore))),
+          verdict: parsed.verdict || '',
+          scores: parsed.scores
+        };
+        if (!Array.isArray(story.practiceHistory)) story.practiceHistory = [];
+        story.practiceHistory.push(record);
+        if (story.practiceHistory.length > 15) story.practiceHistory = story.practiceHistory.slice(-15);
+        savePersisted();
+
+        speechCoach.lastResultByKey[key] = {
+          evalData: parsed,
+          durationSec,
+          targetLp,
+          prevScore,
+          audioUrl: speechCoach.lastAudioUrl
+        };
+        showToast(`採点完了: ${record.totalScore} / 100`);
+      } catch (err) {
+        if (reqId !== speechCoach.evalRequestId) return;
+        speechCoach.errorByKey[key] = `採点エラー: ${err && err.message ? err.message : '通信状況を確認してください。'}`;
+      } finally {
+        if (reqId === speechCoach.evalRequestId) {
+          speechCoach.evaluating = false;
+          updateRecordingUi();
+        }
+      }
+    }
+
+    function renderSpeechCoachInto(containerId, story, mode, targetLp) {
+      const el = document.getElementById(containerId);
+      if (!el || !story) return;
+      const key = `${mode}:${story.id}`;
+      const isRecHere = speechCoach.recording && speechCoach.mode === mode && speechCoach.storyId === story.id;
+      const isEvalHere = speechCoach.evaluating && speechCoach.mode === mode && speechCoach.storyId === story.id;
+      const last = speechCoach.lastResultByKey[key];
+      const errMsg = speechCoach.errorByKey[key];
+      const history = Array.isArray(story.practiceHistory) ? story.practiceHistory : [];
+      const bestScore = history.length ? Math.max(...history.map(h => h.totalScore)) : null;
+      const meta = getClusterMeta(story.cluster);
+
+      const scoreBarRow = (label, val) => {
+        const n = Math.max(0, Math.min(20, Math.round(Number(val) || 0)));
+        const pct = Math.round((n / 20) * 100);
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="ink-secondary">${escapeHtml(label)}</span>
+              <span class="tabular font-semibold ink-primary">${n} / 20</span>
+            </div>
+            <div class="h-1.5 w-full overflow-hidden rounded-full" style="background-color: var(--pacer-track);">
+              <div class="h-full rounded-full" style="width: ${pct}%; background-color: var(--p-${meta.color}-bar);"></div>
+            </div>
+          </div>
+        `;
+      };
+
+      const headerHtml = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider ink-muted">AI Speaking Coach · 発音 &amp; 面接採点</span>
+              ${bestScore !== null ? `<span class="pillar-${meta.color}-chip tabular rounded-full border px-2 py-0.5 text-[10px] font-semibold">Best ${bestScore}/100 · ${history.length}回</span>` : ''}
+            </div>
+            <p class="mt-0.5 text-[11px] ink-secondary">録音した実際の英語音声を Gemini が直接聞き、<strong>${escapeHtml(targetLp || '対象LP')}</strong> 基準で100点満点採点・発音アドバイスします。</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            ${isRecHere ? `
+              <span class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold ink-primary"><span class="rec-dot"></span><span class="tabular">${formatClock(speechCoach.elapsedSec)}</span></span>
+              <button type="button" data-coach-cancel class="btn-ghost rounded-xl px-2.5 py-1.5 text-xs font-semibold">キャンセル</button>
+              <button type="button" data-coach-stop class="btn-primary rounded-xl px-3.5 py-1.5 text-xs font-semibold">■ 終了して採点</button>
+            ` : `
+              <button type="button" data-coach-start="${mode}" class="btn-primary rounded-xl px-3.5 py-2 text-xs font-semibold transition" ${isEvalHere ? 'disabled' : ''}>${isEvalHere ? '音声を解析中…' : '🎙️ 録音して採点'}</button>
+            `}
+          </div>
+        </div>
+      `;
+
+      const statusHtml = isEvalHere
+        ? `<div class="surface rounded-xl border px-3.5 py-3 text-xs ink-secondary">録音音声を Gemini に送信し、発音・STAR構成・LP適合度を採点しています…（5〜10秒ほど）</div>`
+        : (errMsg ? `<div class="rounded-xl border px-3.5 py-2.5 text-xs font-medium" style="border-color: var(--p-terra-border); background-color: var(--p-terra-bg); color: var(--p-terra-ink);">${escapeHtml(errMsg)}</div>` : '');
+
+      let resultHtml = '';
+      if (last && last.evalData) {
+        const ev = last.evalData;
+        const sc = ev.scores || {};
+        const delta = last.prevScore !== null ? Math.round(ev.totalScore) - last.prevScore : null;
+        const deltaHtml = delta !== null
+          ? `<span class="tabular ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold" style="background-color: var(--bg-subtle); color: ${delta >= 0 ? 'var(--ready)' : 'var(--p-terra-ink)'};">${delta >= 0 ? '+' : ''}${delta}</span>`
+          : '';
+        const fixes = Array.isArray(ev.pronunciationFixes) ? ev.pronunciationFixes.filter(f => f && f.phrase) : [];
+        const goods = Array.isArray(ev.goodPoints) ? ev.goodPoints.filter(Boolean) : [];
+        const gaps = Array.isArray(ev.contentGaps) ? ev.contentGaps.filter(Boolean) : [];
+
+        resultHtml = `
+          <div class="surface space-y-4 rounded-xl border p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3" style="border-color: var(--border);">
+              <div>
+                <div class="flex items-baseline gap-1.5">
+                  <span class="tabular text-2xl font-bold ink-primary">${Math.round(ev.totalScore)}</span>
+                  <span class="tabular text-xs font-semibold ink-muted">/ 100</span>
+                  ${deltaHtml}
+                </div>
+                <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span class="pillar-${meta.color}-chip rounded-full border px-2 py-0.5 font-semibold">${escapeHtml(ev.verdict || 'Evaluated')}</span>
+                  <span class="ink-muted">· ${escapeHtml(last.targetLp)} · ${formatClock(last.durationSec)}</span>
+                </div>
+              </div>
+              ${last.audioUrl ? `<audio controls src="${last.audioUrl}" class="h-8 max-w-[220px]"></audio>` : ''}
+            </div>
+
+            <p class="text-xs leading-relaxed ink-primary">${escapeHtml(ev.summaryJa || '')}</p>
+
+            <div class="grid gap-2.5 sm:grid-cols-2">
+              ${scoreBarRow('LP適合度 (LP Alignment)', sc.lpAlignment)}
+              ${scoreBarRow('STAR構成 (Structure)', sc.starStructure)}
+              ${scoreBarRow('発音・流暢さ (Pronunciation)', sc.pronunciationFluency)}
+              ${scoreBarRow('ペース・時間 (Pacing)', sc.pacingTiming)}
+              ${scoreBarRow('具体性・成果 (Impact)', sc.impactSpecificity)}
+            </div>
+
+            ${ev.nextAction ? `
+              <div class="pillar-${meta.color}-chip rounded-xl border px-3.5 py-2.5 text-xs">
+                <div class="text-[10px] font-bold uppercase tracking-wider opacity-80">Next-Try 1 Action（次の1回で意識すること）</div>
+                <p class="mt-0.5 font-medium ink-primary">${escapeHtml(ev.nextAction)}</p>
+              </div>
+            ` : ''}
+
+            ${fixes.length ? `
+              <div class="space-y-1.5">
+                <div class="text-[10px] font-bold uppercase tracking-wider ink-muted">発音・デリバリー改善ポイント</div>
+                <div class="space-y-1.5">
+                  ${fixes.map(f => `
+                    <div class="surface-subtle rounded-lg border px-3 py-2 text-xs">
+                      <div class="font-semibold ink-primary">"${escapeHtml(f.phrase)}" <span class="font-normal ink-secondary">— ${escapeHtml(f.issue || '')}</span></div>
+                      ${f.tip ? `<div class="mt-0.5 text-[11px] ink-secondary">コツ: ${escapeHtml(f.tip)}</div>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="grid gap-3 sm:grid-cols-2 text-xs">
+              ${goods.length ? `
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--ready);">Good Points</div>
+                  <ul class="mt-1 space-y-1 ink-primary">${goods.map(g => `<li>• ${escapeHtml(g)}</li>`).join('')}</ul>
+                </div>
+              ` : ''}
+              ${gaps.length ? `
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--p-terra-ink);">Content &amp; LP Gaps</div>
+                  <ul class="mt-1 space-y-1 ink-primary">${gaps.map(g => `<li>• ${escapeHtml(g)}</li>`).join('')}</ul>
+                </div>
+              ` : ''}
+            </div>
+
+            ${ev.transcript ? `
+              <details class="border-t pt-2.5 text-xs" style="border-color: var(--border);">
+                <summary class="cursor-pointer font-semibold ink-secondary hover:underline">あなたの発話文字起こしを見る</summary>
+                <p class="surface-subtle mt-2 whitespace-pre-wrap rounded-lg border p-3 leading-relaxed ink-primary">${escapeHtml(ev.transcript)}</p>
+              </details>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      const historyHtml = history.length > 0 ? `
+        <div class="flex flex-wrap items-center gap-1.5 pt-1 text-[10px] ink-muted">
+          <span>直近スコア推移:</span>
+          ${history.slice(-6).map((h, i, arr) => `<span class="tabular rounded-md border px-1.5 py-0.5 font-semibold ${i === arr.length - 1 ? 'ink-primary' : ''}" style="border-color: var(--border); background-color: var(--bg-surface);">${h.totalScore}</span>`).join('<span>→</span>')}
+        </div>
+      ` : '';
+
+      el.innerHTML = headerHtml + statusHtml + resultHtml + historyHtml;
+    }
+
+    function renderDrawerSpeechCoach() {
+      const story = getStoryById(state.drawerStoryId);
+      if (!story) return;
+      renderSpeechCoachInto('drawer-speech-coach', story, 'drawer', state.drawerActiveLp || (story.lps[0] && story.lps[0].lp) || '');
+    }
+
+    function renderDrillSpeechCoach() {
+      const prompt = getPromptById(state.currentPromptId);
+      const story = prompt ? getStoryById(prompt.lead) : null;
+      if (!story) return;
+      const el = document.getElementById('drill-speech-panel');
+      if (el) el.className = 'surface-subtle space-y-3 rounded-xl border p-4';
+      renderSpeechCoachInto('drill-speech-panel', story, 'drill', prompt.lp);
+    }
+
+    function parseStarScriptBlob(raw) {
+      const text = String(raw || '').replace(/\r\n/g, '\n').trim();
+      if (!text) return null;
+      const cleanQuotes = (s) => s.trim().replace(/^[""「『]+|[""」』]+$/g, '').trim();
+      const headingRe = /^(?:\*\*)?(Opening|Situation\s*(?:&|and)\s*Task|Actions?|Result\s*(?:&|and)\s*Closing|Result)(?:\s*\([^)]*\))?(?:\*\*)?\s*:?\s*(.*)$/i;
+      const buckets = { open: [], st: [], action: [], result: [] };
+      let current = 'open';
+      let sawHeading = false;
+      for (const line of text.split('\n')) {
+        const m = line.trim().match(headingRe);
+        if (m) {
+          sawHeading = true;
+          const h = m[1].toLowerCase();
+          if (h.startsWith('open')) current = 'open';
+          else if (h.startsWith('sit')) current = 'st';
+          else if (h.startsWith('act')) current = 'action';
+          else current = 'result';
+          if (m[2] && m[2].trim()) buckets[current].push(m[2].trim());
+        } else {
+          buckets[current].push(line);
+        }
+      }
+      if (!sawHeading) return null;
+      return {
+        open: cleanQuotes(buckets.open.join('\n')),
+        st: cleanQuotes(buckets.st.join('\n')),
+        action: cleanQuotes(buckets.action.join('\n')),
+        result: cleanQuotes(buckets.result.join('\n'))
+      };
     }
 
     const CLUSTERS = [
@@ -1373,6 +2041,7 @@
       scriptShowLines: true,
       scriptFocusMode: 'all',
       scriptEditLines: false,
+      ttsRate: 0.95,
       // Drill
       drillPhase: 'prompt',
       drillWeakOnly: false,
@@ -1743,6 +2412,8 @@
     }
 
     function advancePrompt(requeueCurrent) {
+      stopScriptTts();
+      if (speechCoach.recording && speechCoach.mode === 'drill') cancelSpeechRecording();
       stopPacer();
       stopProbeSprint();
       const idx = state.drillQueue.indexOf(state.currentPromptId);
@@ -1794,11 +2465,14 @@
       if (state.drillPhase === 'prompt') {
         actionsRow.classList.remove('hidden');
         mainBtn.textContent = 'Start Speaking (2:00)';
+        document.getElementById('drill-record-btn').classList.remove('hidden');
         revNowBtn.classList.remove('hidden');
         revealPanel.classList.add('hidden');
       } else if (state.drillPhase === 'speak') {
-        actionsRow.classList.remove('hidden');
+        const recDrill = speechCoach.recording && speechCoach.mode === 'drill';
+        actionsRow.classList.toggle('hidden', recDrill);
         mainBtn.textContent = "I'm Done — Reveal";
+        document.getElementById('drill-record-btn').classList.add('hidden');
         revNowBtn.classList.add('hidden');
         revealPanel.classList.add('hidden');
       } else {
@@ -1863,12 +2537,14 @@
               showLines: state.scriptShowLines,
               focusMode: state.scriptFocusMode,
               editMode: false,
-              allowEdit: false
+              allowEdit: false,
+              containerId: 'reveal-script-body'
             });
           } else {
             scriptBody.classList.add('hidden');
             scriptArrow.textContent = 'Show (S)';
           }
+          renderDrillSpeechCoach();
 
           const fb = document.getElementById('reveal-elapsed-feedback');
           fb.textContent = state.pacerElapsed === 0 ? '' : (state.pacerElapsed <= 135 ? `Spoke ${formatClock(state.pacerElapsed)} — on target` : `Spoke ${formatClock(state.pacerElapsed)} — tighten S/T`);
@@ -1902,6 +2578,8 @@
     function openDrawer(storyId, preferredLp = null, tab = 'memorize') {
       const story = getStoryById(storyId);
       if (!story) return;
+      stopScriptTts(true);
+      if (speechCoach.recording && speechCoach.mode === 'drawer') cancelSpeechRecording();
       state.drawerStoryId = storyId;
       const matched = preferredLp && story.lps.find(x => x.lp === preferredLp);
       state.drawerActiveLp = matched ? matched.lp : (story.lps[0] ? story.lps[0].lp : null);
@@ -1917,6 +2595,8 @@
     }
 
     function closeDrawer() {
+      stopScriptTts(true);
+      if (speechCoach.recording && speechCoach.mode === 'drawer') cancelSpeechRecording();
       document.getElementById('story-drawer').classList.add('hidden');
       document.getElementById('story-drawer').setAttribute('aria-hidden', 'true');
       state.drawerStoryId = null;
@@ -2041,11 +2721,13 @@
             showLines: state.scriptShowLines,
             focusMode: state.scriptFocusMode,
             editMode: state.scriptEditLines,
-            allowEdit: true
+            allowEdit: true,
+            containerId: 'drawer-script-blocks'
           });
         } else {
           scriptBox.classList.add('hidden');
         }
+        renderDrawerSpeechCoach();
 
         const mp = document.getElementById('drawer-memo-preview');
         if (story.memo && story.memo.trim()) {
@@ -2085,6 +2767,7 @@
 
     // ==================== VIEW SWITCHING ====================
     function switchView(view) {
+      stopScriptTts(true);
       state.view = view;
       document.getElementById('view-memorize').classList.toggle('hidden', view !== 'memorize');
       document.getElementById('view-practice').classList.toggle('hidden', view !== 'practice');
@@ -2217,6 +2900,13 @@
     }
 
     document.getElementById('drill-main-btn').addEventListener('click', handleDrillPrimaryAction);
+    document.getElementById('drill-record-btn').addEventListener('click', () => {
+      const p = getPromptById(state.currentPromptId);
+      const story = p ? getStoryById(p.lead) : null;
+      if (story) startSpeechRecording('drill', story, p.lp, p.q);
+    });
+    document.getElementById('drill-rec-stop-btn').addEventListener('click', stopAndEvaluateRecording);
+    document.getElementById('drill-rec-cancel-btn').addEventListener('click', cancelSpeechRecording);
     document.getElementById('drill-reveal-now-btn').addEventListener('click', () => { stopPacer(); state.drillPhase = 'reveal'; renderDrill(); });
     document.getElementById('drill-hint-btn').addEventListener('click', () => { state.drillHintVisible = !state.drillHintVisible; renderDrill(); });
     document.getElementById('drill-skip-btn').addEventListener('click', () => advancePrompt(false));
@@ -2248,6 +2938,33 @@
     });
     document.getElementById('drill-reveal-panel').addEventListener('click', (e) => {
       if (e.target.closest('.probe-sprint-btn')) { startProbeSprint(); return; }
+      const p = getPromptById(state.currentPromptId);
+      const story = p ? getStoryById(p.lead) : null;
+      if (e.target.closest('[data-script-tts-toggle]') && story) {
+        if (scriptTts.active && scriptTts.containerId === 'reveal-script-body') stopScriptTts();
+        else startScriptTts(story, null, 'reveal-script-body');
+        return;
+      }
+      if (e.target.closest('[data-script-tts-rate]')) {
+        state.ttsRate = TTS_RATES[(TTS_RATES.indexOf(state.ttsRate) + 1) % TTS_RATES.length];
+        if (scriptTts.active && story && scriptTts.containerId === 'reveal-script-body') {
+          startScriptTts(story, scriptTts.currentKey, 'reveal-script-body');
+        } else {
+          renderDrill();
+        }
+        return;
+      }
+      const playSent = e.target.closest('[data-play-sent-key]');
+      if (playSent && story) {
+        startScriptTts(story, playSent.dataset.playSentKey, 'reveal-script-body');
+        return;
+      }
+      if (e.target.closest('[data-coach-start]') && story) {
+        startSpeechRecording('drill', story, p.lp, p.q);
+        return;
+      }
+      if (e.target.closest('[data-coach-stop]')) { stopAndEvaluateRecording(); return; }
+      if (e.target.closest('[data-coach-cancel]')) { cancelSpeechRecording(); return; }
       if (e.target.closest('[data-script-toggle-lines]')) {
         state.scriptShowLines = !state.scriptShowLines;
         renderDrill();
@@ -2256,7 +2973,6 @@
       const lpChip = e.target.closest('[data-script-lp-chip]');
       if (lpChip) {
         const clickedLp = lpChip.dataset.scriptLpChip;
-        const p = getPromptById(state.currentPromptId);
         const curFocus = state.drillScriptFocusLp || p.lp;
         if (!state.scriptShowLines) {
           state.scriptShowLines = true;
@@ -2315,6 +3031,20 @@
     document.getElementById('drawer-script-blocks').addEventListener('click', (e) => {
       const story = getStoryById(state.drawerStoryId);
       if (!story) return;
+      if (e.target.closest('[data-script-tts-toggle]')) {
+        if (scriptTts.active && scriptTts.containerId === 'drawer-script-blocks') stopScriptTts();
+        else startScriptTts(story, null, 'drawer-script-blocks');
+        return;
+      }
+      if (e.target.closest('[data-script-tts-rate]')) {
+        state.ttsRate = TTS_RATES[(TTS_RATES.indexOf(state.ttsRate) + 1) % TTS_RATES.length];
+        if (scriptTts.active && scriptTts.containerId === 'drawer-script-blocks') {
+          startScriptTts(story, scriptTts.currentKey, 'drawer-script-blocks');
+        } else {
+          renderDrawer();
+        }
+        return;
+      }
       if (e.target.closest('[data-script-toggle-lines]')) {
         state.scriptShowLines = !state.scriptShowLines;
         if (!state.scriptShowLines) state.scriptEditLines = false;
@@ -2323,6 +3053,7 @@
       }
       if (e.target.closest('[data-script-toggle-edit]')) {
         state.scriptEditLines = !state.scriptEditLines;
+        if (state.scriptEditLines) stopScriptTts(true);
         renderDrawer();
         return;
       }
@@ -2342,6 +3073,11 @@
         renderDrawer();
         return;
       }
+      const playSent = e.target.closest('[data-play-sent-key]');
+      if (playSent && !state.scriptEditLines) {
+        startScriptTts(story, playSent.dataset.playSentKey, 'drawer-script-blocks');
+        return;
+      }
       const sentEl = e.target.closest('[data-edit-sent-key]');
       if (sentEl && state.scriptEditLines) {
         const mapKey = sentEl.dataset.editSentKey;
@@ -2355,6 +3091,40 @@
         renderDrawer();
         showToast(nextLp ? `Line: ${(LP_GUIDE[nextLp] && LP_GUIDE[nextLp].short) || nextLp}` : 'Line cleared');
       }
+    });
+    document.getElementById('drawer-speech-coach').addEventListener('click', (e) => {
+      const story = getStoryById(state.drawerStoryId);
+      if (!story) return;
+      if (e.target.closest('[data-coach-start]')) {
+        const lp = state.drawerActiveLp || (story.lps[0] && story.lps[0].lp) || '';
+        startSpeechRecording('drawer', story, lp, '');
+        return;
+      }
+      if (e.target.closest('[data-coach-stop]')) { stopAndEvaluateRecording(); return; }
+      if (e.target.closest('[data-coach-cancel]')) { cancelSpeechRecording(); return; }
+    });
+    document.getElementById('quick-paste-toggle-btn').addEventListener('click', () => {
+      const box = document.getElementById('quick-paste-box');
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) document.getElementById('quick-paste-input').focus();
+    });
+    document.getElementById('quick-paste-cancel-btn').addEventListener('click', () => {
+      document.getElementById('quick-paste-box').classList.add('hidden');
+    });
+    document.getElementById('quick-paste-apply-btn').addEventListener('click', () => {
+      const raw = document.getElementById('quick-paste-input').value;
+      const parsed = parseStarScriptBlob(raw);
+      if (!parsed) {
+        showToast('Situation & Task / Actions / Result 等の見出しが見つかりませんでした');
+        return;
+      }
+      if (parsed.open) document.getElementById('edit-script-open').value = parsed.open;
+      if (parsed.st) document.getElementById('edit-script-st').value = parsed.st;
+      if (parsed.action) document.getElementById('edit-script-action').value = parsed.action;
+      if (parsed.result) document.getElementById('edit-script-result').value = parsed.result;
+      document.getElementById('quick-paste-input').value = '';
+      document.getElementById('quick-paste-box').classList.add('hidden');
+      showToast('4欄に反映しました。確認して Save Changes を押してください');
     });
     document.getElementById('drawer-blur-toggle').addEventListener('click', () => { state.drawerSpineBlurred = !state.drawerSpineBlurred; renderDrawer(); });
     document.getElementById('drawer-script-toggle').addEventListener('click', () => { state.drawerScriptExpanded = !state.drawerScriptExpanded; renderDrawer(); });
@@ -2819,6 +3589,8 @@
     }
 
     document.getElementById('lock-now-btn').addEventListener('click', () => {
+      stopScriptTts(true);
+      if (speechCoach.recording) cancelSpeechRecording();
       closeAiChat();
       try { localStorage.removeItem(VAULT_REMEMBER_KEY); } catch (e) {}
       document.getElementById('app-shell').classList.add('hidden');
