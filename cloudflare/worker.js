@@ -15,7 +15,7 @@ const ALLOWED_TTS_VOICES = new Set([
   'Zephyr',
   'Umbriel'
 ]);
-const MAX_TTS_TEXT_CHARS = 1500;
+const MAX_TTS_TEXT_CHARS = 4000;
 const MAX_BODY_CHARS = 32000;
 const MAX_AUDIO_BODY_CHARS = 5000000;
 const MAX_AUDIO_BASE64_CHARS = 4500000;
@@ -23,6 +23,7 @@ const MIN_AUDIO_BASE64_CHARS = 100;
 const MAX_TEXT_CHARS = 28000;
 const MAX_MESSAGES = 24;
 const UPSTREAM_TIMEOUT_MS = 35000;
+const TTS_TIMEOUT_MS = 55000;
 
 const MIME_NORMALIZE_MAP = {
   'audio/webm': 'audio/webm',
@@ -324,7 +325,7 @@ export default {
             body: JSON.stringify(ttsBody)
           };
           if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-            fetchOpts.signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
+            fetchOpts.signal = AbortSignal.timeout(TTS_TIMEOUT_MS);
           }
           ttsUpstream = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
@@ -332,7 +333,9 @@ export default {
           );
         } catch (error) {
           if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
-            return messageResponse('Gemini TTS timed out. Please retry.', 504, corsHeaders);
+            lastErrMsg = 'Gemini TTS timed out. Please retry.';
+            lastErrStatus = 504;
+            continue;
           }
           return messageResponse('Could not connect to Gemini TTS.', 502, corsHeaders);
         }
@@ -350,8 +353,13 @@ export default {
           const msg = ttsResult?.error?.message || `Gemini TTS returned HTTP ${ttsUpstream.status}.`;
           lastErrMsg = msg;
           lastErrStatus = ttsUpstream.status === 429 ? 429 : 502;
-          // Try next candidate model if this model name is unavailable/deprecated
-          if (ttsUpstream.status === 404 || (ttsUpstream.status === 400 && /not found|not supported|deprecated|no longer available/i.test(msg))) {
+          // Try next candidate model if rate-limited, unavailable, or deprecated
+          if (
+            ttsUpstream.status === 429 ||
+            ttsUpstream.status === 404 ||
+            ttsUpstream.status === 503 ||
+            (ttsUpstream.status === 400 && /not found|not supported|deprecated|no longer available/i.test(msg))
+          ) {
             continue;
           }
           return messageResponse(msg, lastErrStatus, corsHeaders);
