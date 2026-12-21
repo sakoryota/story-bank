@@ -1,4 +1,4 @@
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const MAX_BODY_CHARS = 32000;
 const MAX_TEXT_CHARS = 28000;
 const MAX_MESSAGES = 24;

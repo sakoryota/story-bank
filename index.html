@@ -56,6 +56,11 @@
       --p-olive-bg: #F7FEE7;
       --p-olive-border: #D9F99D;
       --p-olive-bar: #65A30D;
+      /* 5. Extra subtle LP accent -> Muted Plum */
+      --p-plum-ink: #6B21A8;
+      --p-plum-bg: #FAF5FF;
+      --p-plum-border: #E9D5FF;
+      --p-plum-bar: #9333EA;
 
       /* Readiness micro-dots */
       --ready: #047857;
@@ -104,6 +109,11 @@
       --p-olive-border: rgba(163, 230, 53, 0.28);
       --p-olive-bar: #A3E635;
 
+      --p-plum-ink: #E9D5FF;
+      --p-plum-bg: rgba(192, 132, 252, 0.13);
+      --p-plum-border: rgba(192, 132, 252, 0.30);
+      --p-plum-bar: #C084FC;
+
       --ready: #34D399;
       --amber: #FBBF24;
       --amber-soft: rgba(251, 191, 36, 0.12);
@@ -151,6 +161,8 @@
     .pillar-indigo-dot { background-color: var(--p-indigo-bar); }
     .pillar-terra-dot { background-color: var(--p-terra-bar); }
     .pillar-olive-dot { background-color: var(--p-olive-bar); }
+    .pillar-plum-chip { background-color: var(--p-plum-bg); color: var(--p-plum-ink); border-color: var(--p-plum-border); }
+    .pillar-plum-dot { background-color: var(--p-plum-bar); }
 
     .story-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
     .story-card.card-used { opacity: 0.54; }
@@ -158,7 +170,81 @@
 
     .pacer-fill { background-color: var(--pacer-fill); transition: width 0.25s linear, background-color 1.2s ease; }
     .pacer-overtime { background-color: var(--pacer-over); }
-    .script-prose { max-width: 65ch; line-height: 1.68; }
+    .script-prose { max-width: 65ch; line-height: 1.78; }
+
+    /* Quiet LP Info Trigger & Inline Note */
+    .lp-info-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-strong);
+      color: var(--ink-muted);
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .lp-info-btn:hover, .lp-info-btn[aria-expanded="true"] {
+      background-color: var(--bg-hover);
+      color: var(--ink-primary);
+      border-color: var(--ink-secondary);
+    }
+
+    /* Subtle Script LP Underline Mapping (Low-Noise Visual Memory Cue) */
+    .lp-sent {
+      border-radius: 3px;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .lp-sent-marked {
+      text-decoration-line: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
+      text-decoration-skip-ink: auto;
+    }
+    .lp-sent-dim {
+      text-decoration-thickness: 1.5px;
+      opacity: 0.72;
+    }
+    .lp-sent-editable {
+      cursor: pointer;
+      padding: 1px 2px;
+    }
+    .lp-sent-editable:hover {
+      background-color: var(--bg-hover);
+    }
+    .lp-u-indigo { text-decoration-color: color-mix(in srgb, var(--p-indigo-bar) 78%, transparent); }
+    .lp-u-teal { text-decoration-color: color-mix(in srgb, var(--p-teal-bar) 78%, transparent); }
+    .lp-u-terra { text-decoration-color: color-mix(in srgb, var(--p-terra-bar) 78%, transparent); }
+    .lp-u-olive { text-decoration-color: color-mix(in srgb, var(--p-olive-bar) 78%, transparent); }
+    .lp-u-plum { text-decoration-color: color-mix(in srgb, var(--p-plum-bar) 78%, transparent); }
+
+    .lp-u-indigo.lp-sent-focus { background-color: color-mix(in srgb, var(--p-indigo-bg) 72%, transparent); }
+    .lp-u-teal.lp-sent-focus { background-color: color-mix(in srgb, var(--p-teal-bg) 72%, transparent); }
+    .lp-u-terra.lp-sent-focus { background-color: color-mix(in srgb, var(--p-terra-bg) 72%, transparent); }
+    .lp-u-olive.lp-sent-focus { background-color: color-mix(in srgb, var(--p-olive-bg) 72%, transparent); }
+    .lp-u-plum.lp-sent-focus { background-color: color-mix(in srgb, var(--p-plum-bg) 72%, transparent); }
+
+    .lp-inline-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-left: 4px;
+      padding: 0 5px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      font-size: 9.5px;
+      font-weight: 600;
+      line-height: 1.55;
+      vertical-align: 1px;
+      text-decoration: none !important;
+      white-space: nowrap;
+      opacity: 0.86;
+      user-select: none;
+    }
+    .lp-sent-dim .lp-inline-tag { opacity: 0.45; }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -481,7 +567,7 @@
     <section id="view-matrix" class="hidden space-y-4">
       <div>
         <h2 class="text-base font-bold ink-primary">16 Leadership Principles Map</h2>
-        <p class="text-xs ink-secondary">ストーリーをクリックすると、<strong>そのLP向けの「言い方ツイーク」が開いた状態</strong>でカードが立ち上がります。</p>
+        <p class="text-xs ink-secondary">LP名の <span class="lp-info-btn align-middle">i</span> を押すと意味をサッと確認できます。ストーリーを押すと<strong>そのLP向けの「言い方ツイーク」が開いた状態</strong>でカードが立ち上がります。</p>
       </div>
 
       <div class="surface overflow-x-auto rounded-2xl border shadow-sm">
@@ -558,9 +644,13 @@
             <!-- Dynamic Angle Tweak Card (Tinted in Story's Pillar Color) -->
             <div id="drawer-angle-card" class="rounded-2xl border p-4 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
-                <span id="angle-active-lp" class="text-xs font-bold"></span>
+                <div class="flex items-center gap-1.5">
+                  <span id="angle-active-lp" class="text-xs font-bold"></span>
+                  <button id="drawer-lp-guide-btn" type="button" class="lp-info-btn" aria-label="LPの意味を表示" aria-expanded="false" title="このLPの意味を見る">i</button>
+                </div>
                 <span id="angle-active-role" class="rounded-full px-2 py-0.5 text-[10px] font-semibold" style="background-color: var(--bg-surface); color: var(--ink-secondary);"></span>
               </div>
+              <div id="drawer-lp-guide-box" class="hidden rounded-lg border px-3 py-2 text-[11px] leading-relaxed" style="background-color: var(--bg-surface); border-color: var(--border); color: var(--ink-primary);"></div>
               <div id="angle-jp-note" class="rounded-lg px-3 py-1.5 text-xs font-medium" style="background-color: color-mix(in srgb, var(--bg-surface) 75%, transparent); color: var(--ink-primary);"></div>
               <div class="grid gap-2.5 pt-0.5 sm:grid-cols-2">
                 <div>
@@ -801,6 +891,316 @@
       'Success and Scale Bring Broad Responsibility'
     ];
 
+    const LP_GUIDE = {
+      'Bias for Action': {
+        short: 'Bias for Action',
+        ja: 'スピード重視。可逆的な判断（やり直せる判断）は完璧を待たず、リスクを見極めて素早く動く。',
+        cue: '見る点: 情報不足でも即断した動き・待ち姿勢を取らなかった実行速度',
+        keywords: ['bias for action', 'rather than waiting', 'without waiting', 'stepped in', 'stepped up', 'immediately', 'fast', 'faster', 'quick', 'quickly', 'speed', 'rapid', 'accelerated', 'urgent', 'two-way door', 'in half', 'half the time', 'shipped', 'decisive', 'acted']
+      },
+      'Customer Obsession': {
+        short: 'Customer Obsession',
+        ja: '競合ではなく顧客起点で考え、現場のペインから逆算して信頼を勝ち取る。',
+        cue: '見る点: 顧客の本当の課題への執着・短期の都合より顧客体験を優先した行動',
+        keywords: ['customer', 'user', 'rider', 'passenger', 'operator', 'driver', 'client', 'pain point', 'feedback', 'interview', 'field', 'usability', 'experience', 'retention', 'adoption', 'satisfaction', 'nps', 'obsess', 'onboarding', 'ux']
+      },
+      'Deliver Results': {
+        short: 'Deliver Results',
+        ja: '逆境や障害があっても言い訳せず、重要な指標に集中して期待以上の成果を出し切る。',
+        cue: '見る点: 高い目標と定量的インパクト・制約やトラブルを乗り越えた完遂力',
+        keywords: ['as a result', 'delivered', 'completed', 'released', 'launched', 'achieved', 'exceeded', 'on time', 'ahead of schedule', 'deadline', 'target', 'kpi', 'revenue', 'growth', 'impact', 'outcome', 'reduced', 'increased', 'cut', 'saved', '%', 'roi']
+      },
+      'Dive Deep': {
+        short: 'Dive Deep',
+        ja: '細部まで自ら把握し、一次データと現場の違和感から根本原因（真因）を突き止める。',
+        cue: '見る点: 表面で止めずログ・データ・現場を掘り下げて原因を特定した姿勢',
+        keywords: ['root cause', 'dive deep', 'deep dive', 'data', 'metric', 'metrics', 'log', 'logs', 'analy', 'audit', 'diagnos', 'investigat', 'detail', 'details', 'funnel', 'telemetry', 'granul', 'measured', 'bottleneck', 'anomaly', 'traced', 'dug into']
+      },
+      'Earn Trust': {
+        short: 'Earn Trust',
+        ja: '傾聴し率直に話し、敬意を払う。過ちも誠実に認めて周囲や関係者の信頼を築く。',
+        cue: '見る点: 透明性・自己批判力・利害の異なる相手との信頼構築と合意形成',
+        keywords: ['trust', 'transparent', 'transparency', 'honest', 'candid', 'listen', 'aligned', 'alignment', 'cross-team', 'stakeholder', 'partner', 'credib', 'empathy', 'apolog', 'mistake', 'owned up', 'shared', 'sync', 'collaborat']
+      },
+      'Learn and Be Curious': {
+        short: 'Learn & Curious',
+        ja: '現状に満足せず学び続け、新しい領域やツールを進んで試して可能性を広げる。',
+        cue: '見る点: 自発的な学習・未知の領域への挑戦と実務への応用',
+        keywords: ['learned', 'learning', 'curious', 'studied', 'experiment', 'prototype', 'explored', 'research', 'genai', 'claude', 'llm', 'new tool', 'new tech', 'adapted', 'skill', 'taught me', 'looking back', 'self-taught']
+      },
+      'Ownership': {
+        short: 'Ownership',
+        ja: '長期視点で会社全体のために考え、「担当外」と言わずオーナーとして責任を背負う。',
+        cue: '見る点: 役割の境界を超えた主体性・短期の楽さより長期価値を選ぶ責任感',
+        keywords: ['ownership', 'owned', 'owning', 'acting', 'stepped up', 'stepped in', 'vacuum', 'formal delegation', 'end-to-end', 'long-term', 'accountab', 'responsibility', 'took charge', 'drove', 'led', 'leading', 'my team', 'outside my scope', 'beyond my role']
+      },
+      'Think Big': {
+        short: 'Think Big',
+        ja: '小さくまとまらず大胆なビジョンを描き、新しいスケールや方向性を切り拓く。',
+        cue: '見る点: 制約を外した大きな構想力・将来を見据えた設計やスケール実績',
+        keywords: ['vision', 'scale', 'scaling', 'platform', 'roadmap', 'strategy', 'bold', 'transform', 'rethink', 'rethinking', 'expand', 'expansion', 'multi-year', 'architecture', 'version 2', 'v2', 'rebuild', 'business growth', 'future', 'ecosystem']
+      },
+      'Are Right, A Lot': {
+        short: 'Are Right, A Lot',
+        ja: '強い判断力を持ちつつ多様な視点を取り入れ、自分の仮説も疑って正しい決断を下す。',
+        cue: '見る点: 不確実な状況での意思決定の質・反証を探して軌道修正した経験',
+        keywords: ['judgment', 'decision', 'decided', 'hypothesis', 'tradeoff', 'trade-off', 'perspective', 'disconfirm', 'validated', 'right call', 'bet', 'priorit', 'evaluated', 'compared', 'option', 'criteria', 'forecast', 'predicted']
+      },
+      'Frugality': {
+        short: 'Frugality',
+        ja: '少ないリソースでより大きな成果を出す。制約を言い訳にせず工夫と仕組みで突破する。',
+        cue: '見る点: 人員や予算を増やさず工夫・自動化でレバレッジをかけた実績',
+        keywords: ['budget', 'cost', 'small team', 'six-person', 'lean', 'without hiring', 'resource', 'constraint', 'short-handed', 'down two', 'multiply', 'reus', 'frugal', 'limited', 'headcount', 'zero extra', 'cheaper', 'efficiency']
+      },
+      'Have Backbone; Disagree and Commit': {
+        short: 'Disagree & Commit',
+        ja: '納得できない判断には敬意を持ってデータで異議を唱え、決まったら全力でコミットする。',
+        cue: '見る点: 同調圧力に流されず主張した勇気・決定後の切り替えと全力実行',
+        keywords: ['disagree', 'backbone', 'pushback', 'pushed back', 'challenged', 'escalat', 'convinc', 'commit', 'committed', 'compromise', 'debate', 'respectful', 'skeptic', 'opposed', 'conflict', 'objection', 'stood firm', 'spoke up']
+      },
+      'Invent and Simplify': {
+        short: 'Invent & Simplify',
+        ja: '革新とシンプル化を求め、複雑なプロセスや無駄を削ぎ落として新しい解を作る。',
+        cue: '見る点: 既存の前提を壊すシンプル化・自動化・仕組み化による効率化',
+        keywords: ['invent', 'simplif', 'automat', 'eliminat', 'abolished', 'standardized', 'template', 'single source of truth', 'workflow', 'streamlin', 'back-and-forth', 'manual', 'bottleneck', 'genai', 'claude', 'redesign', 'mechanism', 'self-serve']
+      },
+      'Insist on the Highest Standards': {
+        short: 'Highest Standards',
+        ja: '妥協せず高い基準を掲げ続け、欠陥を下流に流さず根本から品質を引き上げる。',
+        cue: '見る点: 「これで十分」に流されず基準を引き上げ、仕組みで品質を守った点',
+        keywords: ['standard', 'standards', 'quality', 'bar', 'defect', 'bug', 'code review', 'test generation', 'testing', 'rigor', 'reliability', 'safety', 'zero', 'refused', 'polish', 'sla', 'latency', 'accuracy', 'without dropping']
+      },
+      "Strive to Be Earth's Best Employer": {
+        short: 'Best Employer',
+        ja: '安全で生産的かつ公正な環境をつくり、メンバーが成長・活躍できるチームを育てる。',
+        cue: '見る点: 心理的安全性・働きやすさ・チーム全体の持続的な成功への配慮',
+        keywords: ['employer', 'burnout', 'morale', 'inclusive', 'culture', 'wellbeing', 'parental', 'support', 'psychological', 'safe', 'empower', 'team health', 'retention', 'workload', 'sustainable', 'work-life']
+      },
+      'Hire and Develop the Best': {
+        short: 'Hire & Develop',
+        ja: '採用・昇進のたびに基準を引き上げ、優秀な人材を見極めて育成・抜擢する。',
+        cue: '見る点: 採用基準の引き上げ・メンバー育成・率直なフィードバックと成長支援',
+        keywords: ['hire', 'hired', 'hiring', 'recruit', 'mentor', 'coach', 'rubric', 'onboarding', 'promoted', 'junior', 'talent', 'interview', 'grow', 'develop', 'career', '1-on-1', '1:1', 'delegat', 'upskill']
+      },
+      'Success and Scale Bring Broad Responsibility': {
+        short: 'Broad Responsibility',
+        ja: '規模が大きいからこそ社会・地域・安全への影響に責任を持ち、より良い未来を残す。',
+        cue: '見る点: 事業利益だけでなく社会・安全・倫理・長期影響まで見据えた判断',
+        keywords: ['society', 'public', 'municip', 'local government', 'regulat', 'compliance', 'ethics', 'privacy', 'community', 'sustainability', 'safety', 'broad responsibility', 'autonomous', 'citizen', 'trust', 'long-term impact']
+      }
+    };
+
+    const SCRIPT_LP_COLORS = ['indigo', 'teal', 'terra', 'olive', 'plum'];
+
+    function getStoryLpColor(story, lpName) {
+      const idx = (story.lps || []).findIndex(x => x.lp === lpName);
+      if (idx === -1) return 'indigo';
+      const baseColor = getClusterMeta(story.cluster).color;
+      const ordered = [baseColor, ...SCRIPT_LP_COLORS.filter(c => c !== baseColor)];
+      return ordered[idx % ordered.length];
+    }
+
+    function splitScriptSentences(text) {
+      const src = String(text || '');
+      if (!src.trim()) return [];
+      const abbrevMask = /\b(e\.g|i\.e|vs|etc|Mr|Mrs|Ms|Dr|Sr|Jr|U\.S|No|v\d+)\./gi;
+      const placeholders = [];
+      const masked = src
+        .replace(abbrevMask, (m) => { placeholders.push(m); return `__ABBR${placeholders.length - 1}__`; })
+        .replace(/(\d)\.(\d)/g, '$1__DEC__$2');
+      const rawParts = masked.match(/[^.!?\n]+(?:[.!?]+["”’)]*)?|\n+/g) || [masked];
+      const out = [];
+      for (const part of rawParts) {
+        const restored = part
+          .replace(/__DEC__/g, '.')
+          .replace(/__ABBR(\d+)__/g, (_, i) => placeholders[Number(i)]);
+        if (/^\s+$/.test(restored)) {
+          if (out.length) out[out.length - 1].trail += restored;
+          else out.push({ text: '', trail: restored, isBreak: true });
+        } else {
+          const m = restored.match(/^(\s*)([\s\S]*?)(\s*)$/);
+          if (m[1] && out.length) out[out.length - 1].trail += m[1];
+          out.push({ text: m[2], trail: m[3], isBreak: false });
+        }
+      }
+      return out.filter(s => s.text || s.trail);
+    }
+
+    function extractContentTokens(str) {
+      const stop = new Set(['the','and','that','this','with','from','into','for','was','were','are','have','had','our','their','they','them','about','when','what','where','which','while','just','more','than','very','also','only','into','over','then','been','being','would','could','should','there','here','your','want','will','make','made','good','example','story','team','work','working','time','year','years','month','months','project','company']);
+      return new Set(
+        String(str || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9\s-]/g, ' ')
+          .split(/\s+/)
+          .filter(w => w.length >= 4 && !stop.has(w))
+      );
+    }
+
+    function computeStoryScriptLpTags(story) {
+      const lps = story.lps || [];
+      const sections = ['open', 'st', 'action', 'result'];
+      const manual = story.scriptLpMap || {};
+      const parsed = {};
+      const lpAngleTokens = {};
+      lps.forEach(item => {
+        lpAngleTokens[item.lp] = extractContentTokens(`${item.leadEn || ''} ${item.closeEn || ''}`);
+      });
+
+      const allEntries = [];
+      sections.forEach(secKey => {
+        const sents = splitScriptSentences(story.script ? story.script[secKey] : '');
+        parsed[secKey] = sents;
+        sents.forEach((sent, idx) => {
+          if (!sent.text) return;
+          const mapKey = `${secKey}:${idx}`;
+          const lower = sent.text.toLowerCase();
+          const sentTokens = extractContentTokens(sent.text);
+          const scores = {};
+          lps.forEach((item, lpIdx) => {
+            const guide = LP_GUIDE[item.lp];
+            let score = 0;
+            if (guide && guide.keywords) {
+              for (const kw of guide.keywords) {
+                if (lower.includes(kw)) score += kw.includes(' ') ? 3.2 : 1.8;
+              }
+            }
+            const angToks = lpAngleTokens[item.lp];
+            if (angToks && angToks.size) {
+              let overlap = 0;
+              sentTokens.forEach(tok => { if (angToks.has(tok)) overlap += 1; });
+              score += Math.min(overlap * 1.1, 3.3);
+            }
+            if (secKey === 'open' && lpIdx === 0) score += 0.4;
+            if (secKey === 'result' && item.lp === 'Deliver Results') score += 0.8;
+            if (secKey === 'result' && (lower.includes('taught me') || lower.includes('looking back') || lower.includes('lesson'))) {
+              score += lpIdx === 0 ? 0.6 : 0.3;
+            }
+            scores[item.lp] = score;
+          });
+          allEntries.push({ secKey, idx, mapKey, scores });
+        });
+      });
+
+      const assigned = {};
+      const usedLps = new Set();
+      allEntries.forEach(entry => {
+        if (Object.prototype.hasOwnProperty.call(manual, entry.mapKey)) {
+          const val = manual[entry.mapKey];
+          if (val && lps.some(x => x.lp === val)) {
+            assigned[entry.mapKey] = val;
+            usedLps.add(val);
+          } else {
+            assigned[entry.mapKey] = '';
+          }
+          return;
+        }
+        let bestLp = '';
+        let bestScore = 0;
+        lps.forEach(item => {
+          const sc = entry.scores[item.lp] || 0;
+          if (sc > bestScore) { bestScore = sc; bestLp = item.lp; }
+        });
+        if (bestScore >= 1.8) {
+          assigned[entry.mapKey] = bestLp;
+          usedLps.add(bestLp);
+        } else {
+          assigned[entry.mapKey] = '';
+        }
+      });
+
+      // Ensure each LP attached to the story highlights at least its strongest matching sentence (if any match > 0)
+      lps.forEach(item => {
+        if (usedLps.has(item.lp)) return;
+        let bestEntry = null;
+        let bestScore = 0.7;
+        allEntries.forEach(entry => {
+          if (Object.prototype.hasOwnProperty.call(manual, entry.mapKey)) return;
+          if (assigned[entry.mapKey]) return;
+          const sc = entry.scores[item.lp] || 0;
+          if (sc > bestScore) { bestScore = sc; bestEntry = entry; }
+        });
+        if (bestEntry) {
+          assigned[bestEntry.mapKey] = item.lp;
+          usedLps.add(item.lp);
+        }
+      });
+
+      return { parsed, assigned };
+    }
+
+    function renderAnnotatedScriptHtml(story, options = {}) {
+      const {
+        focusLp = null,
+        showLines = true,
+        focusMode = 'all',
+        editMode = false,
+        allowEdit = false
+      } = options;
+      const lps = story.lps || [];
+      const { parsed, assigned } = computeStoryScriptLpTags(story);
+      const secMeta = [
+        { key: 'open', label: 'Opening (10s)' },
+        { key: 'st', label: 'Situation & Task (20s)' },
+        { key: 'action', label: 'Actions (70s)' },
+        { key: 'result', label: 'Result & Closing (25s)' }
+      ];
+
+      const legendHtml = lps.length > 0 ? `
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5" style="border-color: var(--border);">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${lps.map(item => {
+              const col = getStoryLpColor(story, item.lp);
+              const shortName = (LP_GUIDE[item.lp] && LP_GUIDE[item.lp].short) || item.lp;
+              const isFocus = showLines && focusMode === 'active' && focusLp === item.lp;
+              const isMuted = !showLines || (focusMode === 'active' && focusLp && focusLp !== item.lp);
+              return `
+                <button type="button" data-script-lp-chip="${escapeHtml(item.lp)}" class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ${isFocus ? `pillar-${col}-chip` : 'btn-ghost'}" style="opacity: ${isMuted ? '0.45' : '1'};" title="クリックで「${escapeHtml(item.lp)}」だけ強調 / 全表示を切替">
+                  <span class="pillar-${col}-dot h-1.5 w-1.5 rounded-full"></span>
+                  <span>${escapeHtml(shortName)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          <div class="flex items-center gap-1.5 text-[10px] font-semibold">
+            <button type="button" data-script-toggle-lines class="btn-ghost rounded-lg px-2 py-0.5">${showLines ? 'LP線: ON' : 'LP線: OFF'}</button>
+            ${allowEdit && showLines ? `<button type="button" data-script-toggle-edit class="${editMode ? 'btn-primary' : 'btn-ghost'} rounded-lg px-2 py-0.5">${editMode ? '調整中 (文をタップ)' : '線を手動調整'}</button>` : ''}
+          </div>
+        </div>
+        ${allowEdit && editMode && showLines ? `<p class="text-[11px] ink-secondary">原稿内の文をタップすると、その文に紐づく LP ラインを切り替えられます（自動保存）。</p>` : ''}
+      ` : '';
+
+      const bodyHtml = secMeta.map(sec => {
+        const sents = parsed[sec.key] || [];
+        const sentHtml = sents.map((sent, idx) => {
+          if (!sent.text) return escapeHtml(sent.trail).replace(/\n/g, '<br>');
+          const mapKey = `${sec.key}:${idx}`;
+          const lp = assigned[mapKey] || '';
+          const col = lp ? getStoryLpColor(story, lp) : '';
+          const shortName = lp ? ((LP_GUIDE[lp] && LP_GUIDE[lp].short) || lp) : '';
+          const visibleTag = showLines && lp && (focusMode === 'all' || !focusLp || focusLp === lp);
+          const isFocus = visibleTag && focusLp && focusLp === lp;
+          const isDim = visibleTag && focusMode === 'all' && focusLp && focusLp !== lp;
+          const classes = ['lp-sent'];
+          if (visibleTag) {
+            classes.push('lp-sent-marked', `lp-u-${col}`);
+            if (isFocus) classes.push('lp-sent-focus');
+            if (isDim) classes.push('lp-sent-dim');
+          }
+          if (allowEdit && editMode && showLines) classes.push('lp-sent-editable');
+          const tagHtml = visibleTag
+            ? `<span class="lp-inline-tag pillar-${col}-chip"><span class="pillar-${col}-dot h-1.5 w-1.5 rounded-full"></span>${escapeHtml(shortName)}</span>`
+            : '';
+          const dataAttr = (allowEdit && editMode && showLines) ? ` data-edit-sent-key="${escapeHtml(mapKey)}"` : '';
+          const titleAttr = visibleTag ? ` title="${escapeHtml(lp)}"` : '';
+          return `<span class="${classes.join(' ')}"${dataAttr}${titleAttr}>${escapeHtml(sent.text)}${tagHtml}</span>${escapeHtml(sent.trail).replace(/\n/g, '<br>')}`;
+        }).join('');
+        return `<div><div class="text-[10px] font-semibold uppercase tracking-wider ink-muted">${sec.label}</div><p class="mt-0.5">${sentHtml}</p></div>`;
+      }).join('');
+
+      return legendHtml + bodyHtml;
+    }
+
     const CLUSTERS = [
       { key: 'Customer & Product', short: 'Customer', label: '01 · Customer & Product Simplification', jp: '現場観察とシンプル化', color: 'teal' },
       { key: 'Scale & Architecture', short: 'Scale & Tech', label: '02 · Scale, Architecture & Ambiguity', jp: '大規模化・設計・曖昧さ突破', color: 'indigo' },
@@ -968,6 +1368,11 @@
       drawerTab: 'memorize',
       drawerSpineBlurred: false,
       drawerScriptExpanded: false,
+      drawerLpGuideOpen: false,
+      matrixOpenLp: null,
+      scriptShowLines: true,
+      scriptFocusMode: 'all',
+      scriptEditLines: false,
       // Drill
       drillPhase: 'prompt',
       drillWeakOnly: false,
@@ -977,6 +1382,7 @@
       currentPromptId: 'P1',
       drillHintVisible: false,
       drillScriptVisible: false,
+      drillScriptFocusLp: null,
       pacerElapsed: 0,
       pacerRunning: false,
       pacerInterval: null,
@@ -1099,9 +1505,13 @@
 
       const banner = document.getElementById('active-filter-banner');
       if (state.selectedLp) {
+        const g = LP_GUIDE[state.selectedLp];
         banner.classList.remove('hidden');
         banner.classList.add('flex');
-        document.getElementById('active-filter-text').innerHTML = `Showing <strong>${list.length}</strong> ${list.length === 1 ? 'story' : 'stories'} for <strong>${escapeHtml(state.selectedLp)}</strong> — click any card to see its exact angle tweak.`;
+        document.getElementById('active-filter-text').innerHTML = `
+          <div>Showing <strong>${list.length}</strong> ${list.length === 1 ? 'story' : 'stories'} for <strong>${escapeHtml(state.selectedLp)}</strong> — click any card to see its exact angle tweak.</div>
+          ${g ? `<div class="mt-1 text-[11px] opacity-90">${escapeHtml(g.ja)}</div>` : ''}
+        `;
       } else {
         banner.classList.add('hidden');
         banner.classList.remove('flex');
@@ -1186,6 +1596,8 @@
     function renderMatrix() {
       const tbody = document.getElementById('matrix-tbody');
       tbody.innerHTML = LP_ORDER.map(lp => {
+        const guide = LP_GUIDE[lp];
+        const isOpen = state.matrixOpenLp === lp;
         const findRole = (role) => state.stories.filter(s => s.lps.some(x => x.lp === lp && x.role === role));
         const renderCell = (arr, isPrimary) => {
           if (arr.length === 0) return '<span class="ink-muted">—</span>';
@@ -1202,13 +1614,32 @@
             `;
           }).join('');
         };
+        const guideRow = isOpen && guide ? `
+          <tr class="surface-subtle">
+            <td colspan="4" class="px-4 py-2.5 text-xs leading-relaxed">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <div class="space-y-0.5">
+                  <div class="font-semibold ink-primary">${escapeHtml(guide.ja)}</div>
+                  <div class="text-[11px] ink-secondary">${escapeHtml(guide.cue)}</div>
+                </div>
+                <button type="button" data-toggle-lp-guide="${escapeHtml(lp)}" class="text-[11px] font-medium ink-muted hover:underline">閉じる</button>
+              </div>
+            </td>
+          </tr>
+        ` : '';
         return `
           <tr>
-            <td class="px-4 py-3 font-semibold ink-primary">${escapeHtml(lp)}</td>
+            <td class="px-4 py-3 font-semibold ink-primary">
+              <button type="button" data-toggle-lp-guide="${escapeHtml(lp)}" class="group inline-flex items-center gap-1.5 text-left hover:underline" aria-expanded="${isOpen ? 'true' : 'false'}">
+                <span>${escapeHtml(lp)}</span>
+                <span class="lp-info-btn shrink-0" aria-hidden="true">i</span>
+              </button>
+            </td>
             <td class="px-4 py-3">${renderCell(findRole('Primary'), true)}</td>
             <td class="px-4 py-3">${renderCell(findRole('Backup'), false)}</td>
             <td class="px-4 py-3">${renderCell(findRole('Special'), false)}</td>
           </tr>
+          ${guideRow}
         `;
       }).join('');
     }
@@ -1326,6 +1757,7 @@
       state.drillPhase = 'prompt';
       state.drillHintVisible = false;
       state.drillScriptVisible = false;
+      state.drillScriptFocusLp = null;
       state.pacerElapsed = 0;
       renderDrill();
     }
@@ -1426,12 +1858,13 @@
           if (state.drillScriptVisible) {
             scriptBody.classList.remove('hidden');
             scriptArrow.textContent = 'Hide (S)';
-            scriptBody.innerHTML = `
-              <div><div class="text-[10px] font-semibold uppercase tracking-wider ink-muted">Opening (10s)</div><p class="mt-0.5">${escapeHtml(story.script.open)}</p></div>
-              <div><div class="text-[10px] font-semibold uppercase tracking-wider ink-muted">Situation &amp; Task (20s)</div><p class="mt-0.5">${escapeHtml(story.script.st)}</p></div>
-              <div><div class="text-[10px] font-semibold uppercase tracking-wider ink-muted">Actions (70s)</div><p class="mt-0.5">${escapeHtml(story.script.action)}</p></div>
-              <div><div class="text-[10px] font-semibold uppercase tracking-wider ink-muted">Result &amp; Closing (25s)</div><p class="mt-0.5">${escapeHtml(story.script.result)}</p></div>
-            `;
+            scriptBody.innerHTML = renderAnnotatedScriptHtml(story, {
+              focusLp: state.drillScriptFocusLp || prompt.lp,
+              showLines: state.scriptShowLines,
+              focusMode: state.scriptFocusMode,
+              editMode: false,
+              allowEdit: false
+            });
           } else {
             scriptBody.classList.add('hidden');
             scriptArrow.textContent = 'Show (S)';
@@ -1475,6 +1908,8 @@
       state.drawerTab = tab;
       state.drawerSpineBlurred = false;
       state.drawerScriptExpanded = false;
+      state.drawerLpGuideOpen = false;
+      state.scriptEditLines = false;
       const drawer = document.getElementById('story-drawer');
       drawer.classList.remove('hidden');
       drawer.setAttribute('aria-hidden', 'false');
@@ -1550,12 +1985,23 @@
 
         const angleCard = document.getElementById('drawer-angle-card');
         angleCard.className = `pillar-${meta.color}-chip rounded-2xl border p-4 space-y-2.5`;
+        const guideBtn = document.getElementById('drawer-lp-guide-btn');
+        const guideBox = document.getElementById('drawer-lp-guide-box');
         if (activeObj) {
           document.getElementById('angle-active-lp').textContent = `${activeObj.lp}`;
           document.getElementById('angle-active-role').textContent = activeObj.role;
           document.getElementById('angle-jp-note').textContent = `狙い: ${activeObj.jp || 'このLPに合わせて冒頭と教訓を調整'}`;
           document.getElementById('angle-lead-en').textContent = activeObj.leadEn || story.script.open;
           document.getElementById('angle-close-en').textContent = activeObj.closeEn || story.close;
+          const g = LP_GUIDE[activeObj.lp];
+          if (g && state.drawerLpGuideOpen) {
+            guideBtn.setAttribute('aria-expanded', 'true');
+            guideBox.classList.remove('hidden');
+            guideBox.innerHTML = `<div class="font-semibold">${escapeHtml(g.ja)}</div><div class="mt-0.5 text-[10px] ink-secondary">${escapeHtml(g.cue)}</div>`;
+          } else {
+            guideBtn.setAttribute('aria-expanded', 'false');
+            guideBox.classList.add('hidden');
+          }
         }
 
         // 2. Core 3-Step Spine
@@ -1590,12 +2036,13 @@
         document.getElementById('drawer-script-toggle-label').textContent = state.drawerScriptExpanded ? 'Hide' : 'Expand';
         if (state.drawerScriptExpanded) {
           scriptBox.classList.remove('hidden');
-          scriptBox.innerHTML = `
-            <div><div class="text-[10px] font-semibold uppercase tracking-wider ink-muted">Opening (10s)</div><p class="mt-0.5">${escapeHtml(story.script.open)}</p></div>
-            <div><div class="text-[10px] font-semibold uppercase tracking-wider ink-muted">Situation &amp; Task (20s)</div><p class="mt-0.5">${escapeHtml(story.script.st)}</p></div>
-            <div><div class="text-[10px] font-semibold uppercase tracking-wider ink-muted">Actions (70s)</div><p class="mt-0.5">${escapeHtml(story.script.action)}</p></div>
-            <div><div class="text-[10px] font-semibold uppercase tracking-wider ink-muted">Result &amp; Closing (25s)</div><p class="mt-0.5">${escapeHtml(story.script.result)}</p></div>
-          `;
+          scriptBox.innerHTML = renderAnnotatedScriptHtml(story, {
+            focusLp: state.drawerActiveLp,
+            showLines: state.scriptShowLines,
+            focusMode: state.scriptFocusMode,
+            editMode: state.scriptEditLines,
+            allowEdit: true
+          });
         } else {
           scriptBox.classList.add('hidden');
         }
@@ -1744,6 +2191,13 @@
     });
 
     document.getElementById('matrix-tbody').addEventListener('click', (e) => {
+      const guideBtn = e.target.closest('[data-toggle-lp-guide]');
+      if (guideBtn) {
+        const lp = guideBtn.dataset.toggleLpGuide;
+        state.matrixOpenLp = state.matrixOpenLp === lp ? null : lp;
+        renderMatrix();
+        return;
+      }
       const btn = e.target.closest('[data-open-drawer]');
       if (btn) openDrawer(btn.dataset.openDrawer, btn.dataset.openLp || null, 'memorize');
     });
@@ -1794,6 +2248,30 @@
     });
     document.getElementById('drill-reveal-panel').addEventListener('click', (e) => {
       if (e.target.closest('.probe-sprint-btn')) { startProbeSprint(); return; }
+      if (e.target.closest('[data-script-toggle-lines]')) {
+        state.scriptShowLines = !state.scriptShowLines;
+        renderDrill();
+        return;
+      }
+      const lpChip = e.target.closest('[data-script-lp-chip]');
+      if (lpChip) {
+        const clickedLp = lpChip.dataset.scriptLpChip;
+        const p = getPromptById(state.currentPromptId);
+        const curFocus = state.drillScriptFocusLp || p.lp;
+        if (!state.scriptShowLines) {
+          state.scriptShowLines = true;
+          state.drillScriptFocusLp = clickedLp;
+          state.scriptFocusMode = 'active';
+        } else if (state.scriptFocusMode === 'active' && curFocus === clickedLp) {
+          state.scriptFocusMode = 'all';
+          state.drillScriptFocusLp = null;
+        } else {
+          state.drillScriptFocusLp = clickedLp;
+          state.scriptFocusMode = 'active';
+        }
+        renderDrill();
+        return;
+      }
       const btn = e.target.closest('[data-open-drawer]');
       if (btn) openDrawer(btn.dataset.openDrawer, btn.dataset.openLp || null, 'memorize');
     });
@@ -1829,6 +2307,54 @@
       if (!pill) return;
       state.drawerActiveLp = pill.dataset.selectAngle;
       renderDrawer();
+    });
+    document.getElementById('drawer-lp-guide-btn').addEventListener('click', () => {
+      state.drawerLpGuideOpen = !state.drawerLpGuideOpen;
+      renderDrawer();
+    });
+    document.getElementById('drawer-script-blocks').addEventListener('click', (e) => {
+      const story = getStoryById(state.drawerStoryId);
+      if (!story) return;
+      if (e.target.closest('[data-script-toggle-lines]')) {
+        state.scriptShowLines = !state.scriptShowLines;
+        if (!state.scriptShowLines) state.scriptEditLines = false;
+        renderDrawer();
+        return;
+      }
+      if (e.target.closest('[data-script-toggle-edit]')) {
+        state.scriptEditLines = !state.scriptEditLines;
+        renderDrawer();
+        return;
+      }
+      const lpChip = e.target.closest('[data-script-lp-chip]');
+      if (lpChip) {
+        const clickedLp = lpChip.dataset.scriptLpChip;
+        if (!state.scriptShowLines) {
+          state.scriptShowLines = true;
+          state.drawerActiveLp = clickedLp;
+          state.scriptFocusMode = 'active';
+        } else if (state.scriptFocusMode === 'active' && state.drawerActiveLp === clickedLp) {
+          state.scriptFocusMode = 'all';
+        } else {
+          state.drawerActiveLp = clickedLp;
+          state.scriptFocusMode = 'active';
+        }
+        renderDrawer();
+        return;
+      }
+      const sentEl = e.target.closest('[data-edit-sent-key]');
+      if (sentEl && state.scriptEditLines) {
+        const mapKey = sentEl.dataset.editSentKey;
+        const { assigned } = computeStoryScriptLpTags(story);
+        const curLp = assigned[mapKey] || '';
+        const options = ['', ...(story.lps || []).map(x => x.lp)];
+        const nextLp = options[(options.indexOf(curLp) + 1) % options.length];
+        if (!story.scriptLpMap) story.scriptLpMap = {};
+        story.scriptLpMap[mapKey] = nextLp;
+        savePersisted();
+        renderDrawer();
+        showToast(nextLp ? `Line: ${(LP_GUIDE[nextLp] && LP_GUIDE[nextLp].short) || nextLp}` : 'Line cleared');
+      }
     });
     document.getElementById('drawer-blur-toggle').addEventListener('click', () => { state.drawerSpineBlurred = !state.drawerSpineBlurred; renderDrawer(); });
     document.getElementById('drawer-script-toggle').addEventListener('click', () => { state.drawerScriptExpanded = !state.drawerScriptExpanded; renderDrawer(); });
@@ -1942,6 +2468,7 @@
     let aiRequestController = null;
     let aiChatRequestId = 0;
     const AI_WORKER_URL_KEY = 'story_bank_ai_worker_url_v1';
+    const DEFAULT_AI_WORKER_URL = 'https://story-bank-ai.ryotasako.workers.dev';
 
     function renderAiChatMessage(role, text) {
       const row = document.createElement('div');
@@ -1972,7 +2499,7 @@
       const targetSelect = document.getElementById('ai-target-story');
       const selectedId = state.drawerStoryId || '';
       try {
-        document.getElementById('ai-worker-url').value = localStorage.getItem(AI_WORKER_URL_KEY) || '';
+        document.getElementById('ai-worker-url').value = localStorage.getItem(AI_WORKER_URL_KEY) || DEFAULT_AI_WORKER_URL;
       } catch (err) {
         document.getElementById('ai-chat-status').textContent = `Worker URLを読み込めませんでした: ${err.message || 'ブラウザーのストレージ設定を確認してください。'}`;
       }
