@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Story Bank</title>
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <meta name="theme-color" content="#FAF8F5" />
@@ -206,7 +206,6 @@
     }
     .lp-sent-dim {
       text-decoration-thickness: 1.5px;
-      opacity: 0.72;
     }
     .lp-sent-editable {
       cursor: pointer;
@@ -243,6 +242,11 @@
     .lp-u-terra { text-decoration-color: color-mix(in srgb, var(--p-terra-bar) 78%, transparent); }
     .lp-u-olive { text-decoration-color: color-mix(in srgb, var(--p-olive-bar) 78%, transparent); }
     .lp-u-plum { text-decoration-color: color-mix(in srgb, var(--p-plum-bar) 78%, transparent); }
+    .lp-u-indigo.lp-sent-dim { text-decoration-color: color-mix(in srgb, var(--p-indigo-bar) 30%, transparent); }
+    .lp-u-teal.lp-sent-dim { text-decoration-color: color-mix(in srgb, var(--p-teal-bar) 30%, transparent); }
+    .lp-u-terra.lp-sent-dim { text-decoration-color: color-mix(in srgb, var(--p-terra-bar) 30%, transparent); }
+    .lp-u-olive.lp-sent-dim { text-decoration-color: color-mix(in srgb, var(--p-olive-bar) 30%, transparent); }
+    .lp-u-plum.lp-sent-dim { text-decoration-color: color-mix(in srgb, var(--p-plum-bar) 30%, transparent); }
 
     .lp-u-indigo.lp-sent-focus { background-color: color-mix(in srgb, var(--p-indigo-bg) 72%, transparent); }
     .lp-u-teal.lp-sent-focus { background-color: color-mix(in srgb, var(--p-teal-bg) 72%, transparent); }
@@ -262,12 +266,17 @@
       font-weight: 600;
       line-height: 1.55;
       vertical-align: 1px;
-      text-decoration: none !important;
+      text-decoration: none;
       white-space: nowrap;
       opacity: 0.86;
       user-select: none;
     }
-    .lp-sent-dim .lp-inline-tag { opacity: 0.45; }
+    .lp-inline-tag-dim { opacity: 0.45; }
+    .safe-top { padding-top: env(safe-area-inset-top); }
+    .safe-bottom { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+    @media (max-width: 640px) {
+      .input-calm { font-size: 16px; }
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -307,7 +316,7 @@
   <div id="app-shell" class="hidden">
 
   <!-- ==================== TOP BAR (MEMORIZE FIRST · BLIND DRILL · 16 LP MAP) ==================== -->
-  <header class="sticky top-0 z-30 border-b backdrop-blur" style="background-color: color-mix(in srgb, var(--bg-surface) 92%, transparent); border-color: var(--border);">
+  <header class="safe-top sticky top-0 z-30 border-b backdrop-blur" style="background-color: color-mix(in srgb, var(--bg-surface) 92%, transparent); border-color: var(--border);">
     <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
       <div class="flex items-center gap-2.5">
         <span class="text-sm font-bold tracking-tight ink-primary">Story Bank</span>
@@ -404,9 +413,9 @@
       </div>
 
       <!-- Active LP Context Banner -->
-      <div id="active-filter-banner" class="pillar-indigo-chip hidden items-center justify-between rounded-xl border px-4 py-2.5 text-xs sm:text-sm">
-        <div id="active-filter-text"></div>
-        <button id="banner-clear-btn" type="button" class="font-semibold hover:underline">Show all</button>
+      <div id="active-filter-banner" class="pillar-indigo-chip hidden items-start justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs sm:items-center sm:text-sm">
+        <div id="active-filter-text" class="min-w-0"></div>
+        <button id="banner-clear-btn" type="button" class="shrink-0 whitespace-nowrap font-semibold hover:underline">Show all</button>
       </div>
 
       <!-- 4-COLOR SPATIAL STORY MAP -->
@@ -521,6 +530,9 @@
               </div>
             </div>
 
+            <!-- AI Speech Coach Result in Drill (Top of Reveal so score/loading is immediately visible) -->
+            <div id="drill-speech-panel" class="space-y-2.5"></div>
+
             <!-- LP Angle Tweak for THIS Question -->
             <div id="reveal-angle-box" class="rounded-xl border p-3.5 text-xs space-y-1.5"></div>
 
@@ -556,9 +568,6 @@
               </button>
               <div id="reveal-script-body" class="surface-subtle script-prose mt-2 hidden space-y-3 rounded-xl border p-4 text-sm ink-primary"></div>
             </div>
-
-            <!-- AI Speech Coach Result in Drill -->
-            <div id="drill-speech-panel" class="space-y-2.5"></div>
 
             <!-- Self-Rating -->
             <div class="border-t pt-4" style="border-color: var(--border);">
@@ -610,7 +619,11 @@
         <p class="text-xs ink-secondary">LP名の <span class="lp-info-btn align-middle">i</span> を押すと意味をサッと確認できます。ストーリーを押すと<strong>そのLP向けの「言い方ツイーク」が開いた状態</strong>でカードが立ち上がります。</p>
       </div>
 
-      <div class="surface overflow-x-auto rounded-2xl border shadow-sm">
+      <!-- Mobile Stacked 16 LP Cards (No Horizontal Scroll) -->
+      <div id="matrix-mobile-cards" class="space-y-2.5 md:hidden"></div>
+
+      <!-- Desktop 16 LP Table -->
+      <div class="surface hidden overflow-x-auto rounded-2xl border shadow-sm md:block">
         <table class="min-w-full divide-y text-left text-xs sm:text-sm" style="border-color: var(--border);">
           <thead class="surface-subtle text-[11px] font-semibold uppercase tracking-wider ink-muted">
             <tr>
@@ -632,7 +645,7 @@
     <div id="drawer-backdrop" class="fixed inset-0 backdrop-blur-[2px]" style="background-color: var(--backdrop);"></div>
     <aside class="surface fixed inset-y-0 right-0 flex w-full max-w-2xl flex-col border-l shadow-2xl">
       <!-- Sticky Header with Pillar Color Strip -->
-      <div id="drawer-header-bar" class="flex items-start justify-between gap-3 border-b px-5 py-4 sm:px-6" style="border-color: var(--border);">
+      <div id="drawer-header-bar" class="safe-top flex items-start justify-between gap-3 border-b px-5 py-4 sm:px-6" style="border-color: var(--border);">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <span id="drawer-pillar-pill" class="rounded-full border px-2 py-0.5 text-[10px] font-semibold"></span>
@@ -667,8 +680,21 @@
         </div>
       </div>
 
+      <!-- Sticky Recording Bar inside Drawer -->
+      <div id="drawer-recording-bar" class="hidden flex-wrap items-center justify-between gap-2 border-b px-5 py-2 text-xs sm:px-6" style="border-color: var(--border); background-color: var(--p-terra-bg);">
+        <div class="flex items-center gap-2 font-semibold" style="color: var(--p-terra-ink);">
+          <span class="rec-dot"></span>
+          <span>録音中…</span>
+          <span id="drawer-rec-timer" class="tabular">0:00</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="drawer-rec-cancel-btn" type="button" class="btn-ghost rounded-lg px-2.5 py-1 text-[11px] font-semibold">キャンセル</button>
+          <button id="drawer-rec-stop-btn" type="button" class="btn-primary rounded-lg px-3 py-1 text-[11px] font-semibold">■ 終了して採点</button>
+        </div>
+      </div>
+
       <!-- Drawer Body -->
-      <div class="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+      <div class="safe-bottom flex-1 overflow-y-auto px-5 py-5 sm:px-6">
 
         <!-- TAB 1: MEMORIZE & LP ANGLE SWITCHER -->
         <div id="dpanel-memorize" class="space-y-6">
@@ -684,10 +710,10 @@
             <!-- Dynamic Angle Tweak Card (Tinted in Story's Pillar Color) -->
             <div id="drawer-angle-card" class="rounded-2xl border p-4 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5">
+                <button id="drawer-lp-guide-btn" type="button" class="-my-1 inline-flex items-center gap-1.5 py-1 text-left hover:underline" aria-label="LPの意味を表示" aria-expanded="false" title="このLPの意味を見る">
                   <span id="angle-active-lp" class="text-xs font-bold"></span>
-                  <button id="drawer-lp-guide-btn" type="button" class="lp-info-btn" aria-label="LPの意味を表示" aria-expanded="false" title="このLPの意味を見る">i</button>
-                </div>
+                  <span class="lp-info-btn shrink-0" aria-hidden="true">i</span>
+                </button>
                 <span id="angle-active-role" class="rounded-full px-2 py-0.5 text-[10px] font-semibold" style="background-color: var(--bg-surface); color: var(--ink-secondary);"></span>
               </div>
               <div id="drawer-lp-guide-box" class="hidden rounded-lg border px-3 py-2 text-[11px] leading-relaxed" style="background-color: var(--bg-surface); border-color: var(--border); color: var(--ink-primary);"></div>
@@ -1054,26 +1080,64 @@
       return ordered[idx % ordered.length];
     }
 
+    const LP_KEYWORD_PATTERNS = {};
+    function compileLpKeywordRegex(kw) {
+      const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (kw === '%') return /%/;
+      const prefixStems = new Set([
+        'analy', 'diagnos', 'investigat', 'granul', 'credib', 'apolog',
+        'collaborat', 'accountab', 'priorit', 'reus', 'escalat', 'convinc',
+        'simplif', 'automat', 'eliminat', 'streamlin', 'delegat', 'municip', 'regulat'
+      ]);
+      if (prefixStems.has(kw)) return new RegExp(`\\b${escaped}[a-z]*`, 'i');
+      if (kw.includes(' ')) return new RegExp(`\\b${escaped}\\b`, 'i');
+      return new RegExp(`\\b${escaped}\\b`, 'i');
+    }
+    Object.entries(LP_GUIDE).forEach(([lp, info]) => {
+      LP_KEYWORD_PATTERNS[lp] = (info.keywords || []).map(kw => ({
+        kw,
+        weight: kw.includes(' ') ? 3.2 : 1.8,
+        re: compileLpKeywordRegex(kw)
+      }));
+    });
+
     function splitScriptSentences(text) {
       const src = String(text || '');
       if (!src.trim()) return [];
-      const abbrevMask = /\b(e\.g|i\.e|vs|etc|Mr|Mrs|Ms|Dr|Sr|Jr|U\.S|No|v\d+)\./gi;
       const placeholders = [];
-      const masked = src
-        .replace(abbrevMask, (m) => { placeholders.push(m); return `__ABBR${placeholders.length - 1}__`; })
+      const mask = (m) => { placeholders.push(m); return `__MSK${placeholders.length - 1}__`; };
+      let masked = src
+        // Numbered list prefix at start of string or line (e.g. "1. First step.")
+        .replace(/(^|\n)(\s*\d+)\.(?=\s)/g, (_, p1, p2) => `${p1}${p2}__NUMDOT__`)
+        // Multi-dot abbreviations (e.g., i.e., Ph.D., U.S. when not followed by space+Capital sentence start)
+        .replace(/\b(?:e\.g\.|i\.e\.|Ph\.D\.)/gi, mask)
+        .replace(/\bU\.S\.(?!\s+[A-Z])/g, mask)
+        .replace(/\bU\.S\.(?=\s+[A-Z])/g, (m) => 'U__DOT__S.')
+        // Common single-dot abbreviations
+        .replace(/\b(?:vs|etc|Mr|Mrs|Ms|Dr|Sr|Jr|No|Inc|Ltd|Corp|Co|St|v\d+)\./gi, mask)
+        // Dotted tech names & domains (Node.js, React.js, example.com)
+        .replace(/\b[A-Za-z0-9_-]+\.(?:js|ts|py|go|io|ai|com|org|net|dev|app|gov)\b/gi, mask)
+        // Decimals & version numbers (1.5x, 99.9%, $2.5M, v2.1.3)
+        .replace(/(\d)\.(\d)/g, '$1__DEC__$2')
         .replace(/(\d)\.(\d)/g, '$1__DEC__$2');
-      const rawParts = masked.match(/[^.!?\n]+(?:[.!?]+["”’)]*)?|\n+/g) || [masked];
+
+      const rawParts = masked.match(/[^.!?。！？\n]+(?:[.!?。！？]+["'”’」』)]*)?|\n+/g) || [masked];
       const out = [];
       for (const part of rawParts) {
         const restored = part
+          .replace(/__NUMDOT__/g, '.')
+          .replace(/__DOT__/g, '.')
           .replace(/__DEC__/g, '.')
-          .replace(/__ABBR(\d+)__/g, (_, i) => placeholders[Number(i)]);
+          .replace(/__MSK(\d+)__/g, (_, i) => placeholders[Number(i)]);
         if (/^\s+$/.test(restored)) {
           if (out.length) out[out.length - 1].trail += restored;
           else out.push({ text: '', trail: restored, isBreak: true });
         } else {
           const m = restored.match(/^(\s*)([\s\S]*?)(\s*)$/);
-          if (m[1] && out.length) out[out.length - 1].trail += m[1];
+          if (m[1]) {
+            if (out.length) out[out.length - 1].trail += m[1];
+            else out.push({ text: '', trail: m[1], isBreak: true });
+          }
           out.push({ text: m[2], trail: m[3], isBreak: false });
         }
       }
@@ -1081,7 +1145,7 @@
     }
 
     function extractContentTokens(str) {
-      const stop = new Set(['the','and','that','this','with','from','into','for','was','were','are','have','had','our','their','they','them','about','when','what','where','which','while','just','more','than','very','also','only','into','over','then','been','being','would','could','should','there','here','your','want','will','make','made','good','example','story','team','work','working','time','year','years','month','months','project','company']);
+      const stop = new Set(['the','and','that','this','with','from','into','for','was','were','are','have','had','our','their','they','them','about','when','what','where','which','while','just','more','than','very','also','only','over','then','been','being','would','could','should','there','here','your','want','will','make','made','good','example','story','team','work','working','time','year','years','month','months','project','company']);
       return new Set(
         String(str || '')
           .toLowerCase()
@@ -1112,12 +1176,10 @@
           const sentTokens = extractContentTokens(sent.text);
           const scores = {};
           lps.forEach((item, lpIdx) => {
-            const guide = LP_GUIDE[item.lp];
+            const patterns = LP_KEYWORD_PATTERNS[item.lp] || [];
             let score = 0;
-            if (guide && guide.keywords) {
-              for (const kw of guide.keywords) {
-                if (lower.includes(kw)) score += kw.includes(' ') ? 3.2 : 1.8;
-              }
+            for (const p of patterns) {
+              if (p.re.test(sent.text)) score += p.weight;
             }
             const angToks = lpAngleTokens[item.lp];
             if (angToks && angToks.size) {
@@ -1137,17 +1199,22 @@
       });
 
       const assigned = {};
+      const explicitClear = new Set();
       const usedLps = new Set();
       allEntries.forEach(entry => {
         if (Object.prototype.hasOwnProperty.call(manual, entry.mapKey)) {
           const val = manual[entry.mapKey];
+          if (val === '') {
+            assigned[entry.mapKey] = '';
+            explicitClear.add(entry.mapKey);
+            return;
+          }
           if (val && lps.some(x => x.lp === val)) {
             assigned[entry.mapKey] = val;
             usedLps.add(val);
-          } else {
-            assigned[entry.mapKey] = '';
+            return;
           }
-          return;
+          // Stale/unknown LP name in manual map: fall through to auto-tagging
         }
         let bestLp = '';
         let bestScore = 0;
@@ -1163,14 +1230,13 @@
         }
       });
 
-      // Ensure each LP attached to the story highlights at least its strongest matching sentence (if any match > 0)
+      // Ensure each LP attached to the story highlights at least its strongest matching sentence (if any match > 0.7)
       lps.forEach(item => {
         if (usedLps.has(item.lp)) return;
         let bestEntry = null;
         let bestScore = 0.7;
         allEntries.forEach(entry => {
-          if (Object.prototype.hasOwnProperty.call(manual, entry.mapKey)) return;
-          if (assigned[entry.mapKey]) return;
+          if (explicitClear.has(entry.mapKey) || assigned[entry.mapKey]) return;
           const sc = entry.scores[item.lp] || 0;
           if (sc > bestScore) { bestScore = sc; bestEntry = entry; }
         });
@@ -1187,7 +1253,7 @@
       const {
         focusLp = null,
         showLines = true,
-        focusMode = 'all',
+        focusMode = 'active',
         editMode = false,
         allowEdit = false,
         containerId = 'drawer-script-blocks'
@@ -1201,13 +1267,14 @@
         { key: 'result', label: 'Result & Closing (25s)' }
       ];
       const isPlayingHere = scriptTts.active && scriptTts.containerId === containerId && scriptTts.storyId === story.id;
+      const hasManualOverrides = story.scriptLpMap && Object.keys(story.scriptLpMap).length > 0;
       const ttsBarHtml = `
         <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5" style="border-color: var(--border);">
           <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" data-script-tts-toggle class="${isPlayingHere ? 'btn-primary' : 'btn-ghost'} rounded-lg px-2.5 py-1 text-[11px] font-semibold transition">${isPlayingHere ? '■ 見本音声を停止' : '▶ 見本音声（英語）'}</button>
-            <button type="button" data-script-tts-rate class="btn-ghost tabular rounded-lg px-2 py-1 text-[11px] font-semibold" title="再生速度を切替">${state.ttsRate.toFixed(2).replace(/0$/, '')}x</button>
+            ${editMode ? '' : `<button type="button" data-script-tts-toggle class="${isPlayingHere ? 'btn-primary' : 'btn-ghost'} rounded-lg px-2.5 py-1 text-[11px] font-semibold transition">${isPlayingHere ? '■ 見本音声を停止' : '▶ 見本音声（英語）'}</button>`}
+            ${editMode ? '' : `<button type="button" data-script-tts-rate class="btn-ghost tabular rounded-lg px-2.5 py-1 text-[11px] font-semibold" title="再生速度を切替">${state.ttsRate.toFixed(2).replace(/0$/, '')}x</button>`}
           </div>
-          <span class="text-[10px] ink-muted">${editMode ? '文をタップしてLPラインを調整' : (isPlayingHere ? '再生中 · 別の文をタップで移動 / 同じ文で停止' : '文をタップするとそこから再生')}</span>
+          <span data-script-tts-hint class="text-[10px] ink-muted">${editMode ? '文をタップしてLPラインを調整' : (isPlayingHere ? '再生中 · 文タップで移動/停止' : '文をタップでそこから再生')}</span>
         </div>
       `;
 
@@ -1220,19 +1287,20 @@
               const isFocus = showLines && focusMode === 'active' && focusLp === item.lp;
               const isMuted = !showLines || (focusMode === 'active' && focusLp && focusLp !== item.lp);
               return `
-                <button type="button" data-script-lp-chip="${escapeHtml(item.lp)}" class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ${isFocus ? `pillar-${col}-chip` : 'btn-ghost'}" style="opacity: ${isMuted ? '0.45' : '1'};" title="クリックで「${escapeHtml(item.lp)}」だけ強調 / 全表示を切替">
+                <button type="button" data-script-lp-chip="${escapeHtml(item.lp)}" class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${isFocus ? `pillar-${col}-chip` : 'btn-ghost'}" style="opacity: ${isMuted ? '0.48' : '1'};" title="クリックで「${escapeHtml(item.lp)}」だけ強調 / 全LP表示を切替">
                   <span class="pillar-${col}-dot h-1.5 w-1.5 rounded-full"></span>
                   <span>${escapeHtml(shortName)}</span>
                 </button>
               `;
             }).join('')}
+            ${showLines && lps.length > 1 ? `<button type="button" data-script-toggle-all class="${focusMode === 'all' ? 'btn-primary' : 'btn-ghost'} rounded-full px-2.5 py-1 text-[10px] font-semibold">${focusMode === 'all' ? '全LP表示中' : '全LP表示'}</button>` : ''}
           </div>
-          <div class="flex items-center gap-1.5 text-[10px] font-semibold">
-            <button type="button" data-script-toggle-lines class="btn-ghost rounded-lg px-2 py-0.5">${showLines ? 'LP線: ON' : 'LP線: OFF'}</button>
-            ${allowEdit && showLines ? `<button type="button" data-script-toggle-edit class="${editMode ? 'btn-primary' : 'btn-ghost'} rounded-lg px-2 py-0.5">${editMode ? '調整中 (完了)' : '線を手動調整'}</button>` : ''}
+          <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+            <button type="button" data-script-toggle-lines class="btn-ghost rounded-lg px-2.5 py-1">${showLines ? 'LP線: ON' : 'LP線: OFF'}</button>
+            ${allowEdit && showLines ? `<button type="button" data-script-toggle-edit class="${editMode ? 'btn-primary' : 'btn-ghost'} rounded-lg px-2.5 py-1">${editMode ? '調整完了' : '線を手動調整'}</button>` : ''}
+            ${allowEdit && editMode && hasManualOverrides ? `<button type="button" data-script-reset-lines class="btn-ghost rounded-lg px-2.5 py-1">自動に戻す</button>` : ''}
           </div>
         </div>
-        ${allowEdit && editMode && showLines ? `<p class="text-[11px] ink-secondary">原稿内の文をタップすると、その文に紐づく LP ラインを切り替えられます（自動保存）。</p>` : ''}
       ` : '';
 
       const bodyHtml = secMeta.map(sec => {
@@ -1243,21 +1311,22 @@
           const lp = assigned[mapKey] || '';
           const col = lp ? getStoryLpColor(story, lp) : '';
           const shortName = lp ? ((LP_GUIDE[lp] && LP_GUIDE[lp].short) || lp) : '';
-          const visibleTag = showLines && lp && (focusMode === 'all' || !focusLp || focusLp === lp);
+          const visibleTag = showLines && lp && (editMode || focusMode === 'all' || !focusLp || focusLp === lp);
           const isFocus = visibleTag && focusLp && focusLp === lp;
-          const isDim = visibleTag && focusMode === 'all' && focusLp && focusLp !== lp;
+          const isDim = visibleTag && !editMode && focusMode === 'all' && focusLp && focusLp !== lp;
           const isSpeaking = isPlayingHere && scriptTts.currentKey === mapKey;
           const classes = ['lp-sent'];
           if (visibleTag) {
             classes.push('lp-sent-marked', `lp-u-${col}`);
-            if (isFocus) classes.push('lp-sent-focus');
+            if (isFocus && focusMode === 'all') classes.push('lp-sent-focus');
             if (isDim) classes.push('lp-sent-dim');
           }
           if (allowEdit && editMode && showLines) classes.push('lp-sent-editable');
           else classes.push('lp-sent-playable');
           if (isSpeaking) classes.push('lp-sent-speaking');
-          const tagHtml = visibleTag
-            ? `<span class="lp-inline-tag pillar-${col}-chip"><span class="pillar-${col}-dot h-1.5 w-1.5 rounded-full"></span>${escapeHtml(shortName)}</span>`
+          const showPill = visibleTag && (editMode || focusMode === 'all' || lps.length > 1);
+          const tagHtml = showPill
+            ? `<span class="lp-inline-tag pillar-${col}-chip${isDim ? ' lp-inline-tag-dim' : ''}"><span class="pillar-${col}-dot h-1.5 w-1.5 rounded-full"></span>${escapeHtml(shortName)}</span>`
             : '';
           const dataAttr = (allowEdit && editMode && showLines)
             ? ` data-edit-sent-key="${escapeHtml(mapKey)}"`
@@ -1265,7 +1334,7 @@
           const titleAttr = (allowEdit && editMode && showLines)
             ? ' title="タップでLPライン切替"'
             : ` title="${escapeHtml(lp ? `${lp} · タップでこの文から見本音声を再生` : 'タップでこの文から見本音声を再生')}"`;
-          return `<span class="${classes.join(' ')}" data-sent-key="${escapeHtml(mapKey)}"${dataAttr}${titleAttr}>${escapeHtml(sent.text)}${tagHtml}</span>${escapeHtml(sent.trail).replace(/\n/g, '<br>')}`;
+          return `<span class="${classes.join(' ')}" data-sent-key="${escapeHtml(mapKey)}"${dataAttr}${titleAttr}>${escapeHtml(sent.text)}</span>${tagHtml}${escapeHtml(sent.trail).replace(/\n/g, '<br>')}`;
         }).join('');
         return `<div><div class="text-[10px] font-semibold uppercase tracking-wider ink-muted">${sec.label}</div><p class="mt-0.5">${sentHtml}</p></div>`;
       }).join('');
@@ -1281,20 +1350,42 @@
       storyId: null,
       containerId: null,
       currentKey: null,
+      currentUtterance: null,
+      deferTimer: null,
+      voices: [],
       queue: [],
       index: 0
     };
 
+    function refreshTtsVoices() {
+      try {
+        if ('speechSynthesis' in window) {
+          scriptTts.voices = window.speechSynthesis.getVoices() || [];
+        }
+      } catch (e) {}
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      refreshTtsVoices();
+      try { window.speechSynthesis.addEventListener('voiceschanged', refreshTtsVoices); } catch (e) {}
+    }
+
     function getBestEnglishVoice() {
       if (!('speechSynthesis' in window)) return null;
-      const voices = window.speechSynthesis.getVoices() || [];
+      const voices = scriptTts.voices.length ? scriptTts.voices : (window.speechSynthesis.getVoices() || []);
       if (!voices.length) return null;
       const preferred = ['Samantha', 'Ava', 'Aaron', 'Alex', 'Nicky', 'Allison', 'Google US English', 'Daniel'];
+      for (const name of preferred) {
+        const localMatch = voices.find(v => v.localService && v.name && v.name.includes(name) && /^en/i.test(v.lang || ''));
+        if (localMatch) return localMatch;
+      }
       for (const name of preferred) {
         const match = voices.find(v => v.name && v.name.includes(name) && /^en/i.test(v.lang || ''));
         if (match) return match;
       }
-      return voices.find(v => /^en-US/i.test(v.lang || '')) || voices.find(v => /^en/i.test(v.lang || '')) || null;
+      return voices.find(v => v.localService && /^en-US/i.test(v.lang || ''))
+        || voices.find(v => /^en-US/i.test(v.lang || ''))
+        || voices.find(v => /^en/i.test(v.lang || ''))
+        || null;
     }
 
     function getFlatPlayableSentences(story) {
@@ -1311,31 +1402,46 @@
       return list;
     }
 
-    function refreshScriptTtsDom() {
+    function syncScriptTtsUiInPlace(targetContainerId) {
       document.querySelectorAll('.lp-sent-speaking').forEach(el => el.classList.remove('lp-sent-speaking'));
-      if (scriptTts.active && scriptTts.containerId && scriptTts.currentKey) {
-        const container = document.getElementById(scriptTts.containerId);
-        if (container) {
+      const ids = targetContainerId ? [targetContainerId] : ['drawer-script-blocks', 'reveal-script-body'];
+      ids.forEach(cid => {
+        const container = document.getElementById(cid);
+        if (!container) return;
+        const activeHere = scriptTts.active && scriptTts.containerId === cid;
+        const btn = container.querySelector('[data-script-tts-toggle]');
+        if (btn) {
+          btn.textContent = activeHere ? '■ 見本音声を停止' : '▶ 見本音声（英語）';
+          btn.className = `${activeHere ? 'btn-primary' : 'btn-ghost'} rounded-lg px-2.5 py-1 text-[11px] font-semibold transition`;
+        }
+        const hint = container.querySelector('[data-script-tts-hint]');
+        if (hint && !state.scriptEditLines) {
+          hint.textContent = activeHere ? '再生中 · 文タップで移動/停止' : '文をタップでそこから再生';
+        }
+        if (activeHere && scriptTts.currentKey) {
           const el = container.querySelector(`[data-sent-key="${CSS.escape(scriptTts.currentKey)}"]`);
           if (el) el.classList.add('lp-sent-speaking');
         }
-      }
-      if (state.drawerStoryId && state.drawerScriptExpanded) renderDrawer();
-      if (state.view === 'practice' && state.practiceMode === 'drill' && state.drillPhase === 'reveal' && state.drillScriptVisible) renderDrill();
+      });
     }
 
-    function stopScriptTts(skipRender = false) {
+    function stopScriptTts(skipDomSync = false) {
+      const prevContainer = scriptTts.containerId;
       scriptTts.runId += 1;
+      if (scriptTts.deferTimer) { clearTimeout(scriptTts.deferTimer); scriptTts.deferTimer = null; }
       const wasActive = scriptTts.active;
       scriptTts.active = false;
       scriptTts.currentKey = null;
+      scriptTts.currentUtterance = null;
       scriptTts.storyId = null;
       scriptTts.containerId = null;
       scriptTts.queue = [];
       try {
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+          window.speechSynthesis.cancel();
+        }
       } catch (e) {}
-      if (wasActive && !skipRender) refreshScriptTtsDom();
+      if (wasActive && !skipDomSync) syncScriptTtsUiInPlace(prevContainer);
     }
 
     function speakScriptQueueItem(runId) {
@@ -1360,13 +1466,17 @@
       utter.rate = state.ttsRate;
       const voice = getBestEnglishVoice();
       if (voice) utter.voice = voice;
+      scriptTts.currentUtterance = utter;
       utter.onend = () => {
         if (!scriptTts.active || scriptTts.runId !== runId) return;
+        scriptTts.currentUtterance = null;
         scriptTts.index += 1;
         speakScriptQueueItem(runId);
       };
-      utter.onerror = () => {
+      utter.onerror = (ev) => {
         if (!scriptTts.active || scriptTts.runId !== runId) return;
+        const errCode = ev && ev.error ? String(ev.error) : '';
+        if (errCode === 'interrupted' || errCode === 'canceled') return;
         stopScriptTts();
       };
       window.speechSynthesis.speak(utter);
@@ -1391,6 +1501,7 @@
         const found = queue.findIndex(item => item.mapKey === startKey);
         if (found !== -1) startIdx = found;
       }
+      const wasBusy = Boolean(scriptTts.active || window.speechSynthesis.speaking || window.speechSynthesis.pending);
       stopScriptTts(true);
       const runId = ++scriptTts.runId;
       scriptTts.active = true;
@@ -1399,14 +1510,23 @@
       scriptTts.queue = queue;
       scriptTts.index = startIdx;
       scriptTts.currentKey = queue[startIdx].mapKey;
-      refreshScriptTtsDom();
-      speakScriptQueueItem(runId);
+      syncScriptTtsUiInPlace(containerId);
+      if (wasBusy) {
+        scriptTts.deferTimer = setTimeout(() => {
+          scriptTts.deferTimer = null;
+          speakScriptQueueItem(runId);
+        }, 65);
+      } else {
+        speakScriptQueueItem(runId);
+      }
     }
 
     // ==================== AI SPEAKING COACH (RECORD -> GEMINI AUDIO SCORING) ====================
     const speechCoach = {
       recording: false,
-      evaluating: false,
+      starting: false,
+      stopping: false,
+      sessionId: 0,
       mode: null, // 'drawer' | 'drill'
       storyId: null,
       targetLp: '',
@@ -1414,14 +1534,13 @@
       recorder: null,
       stream: null,
       chunks: [],
-      mimeType: 'audio/webm',
+      mimeType: 'audio/mp4',
       startMs: 0,
       elapsedSec: 0,
       timerId: null,
-      lastAudioUrl: null,
+      evaluatingByKey: {},
       lastResultByKey: {},
-      errorByKey: {},
-      evalRequestId: 0
+      errorByKey: {}
     };
 
     function getWorkerUrlOrDefault() {
@@ -1441,6 +1560,14 @@
         } catch (e) {}
       }
       return '';
+    }
+
+    function normalizeRecordedMime(rawMime) {
+      const base = String(rawMime || '').split(';')[0].trim().toLowerCase();
+      if (base === 'video/mp4' || base === 'audio/x-m4a' || base === 'audio/m4a') return 'audio/mp4';
+      if (base === 'video/webm') return 'audio/webm';
+      if (base === 'audio/mp3') return 'audio/mpeg';
+      return base || 'audio/mp4';
     }
 
     function blobToBase64(blob) {
@@ -1464,37 +1591,90 @@
       }
       speechCoach.recorder = null;
       speechCoach.recording = false;
+      speechCoach.starting = false;
+      speechCoach.stopping = false;
     }
 
-    function updateRecordingUi() {
-      const drillBar = document.getElementById('drill-recording-bar');
+    function revokeAllSpeechAudioUrls() {
+      Object.values(speechCoach.lastResultByKey).forEach(entry => {
+        if (entry && entry.audioUrl) {
+          try { URL.revokeObjectURL(entry.audioUrl); } catch (e) {}
+          entry.audioUrl = null;
+        }
+      });
+    }
+
+    function abortAllSpeechEvaluations() {
+      Object.keys(speechCoach.evaluatingByKey).forEach(key => {
+        const entry = speechCoach.evaluatingByKey[key];
+        if (entry && entry.controller) {
+          try { entry.controller.abort(); } catch (e) {}
+        }
+        delete speechCoach.evaluatingByKey[key];
+      });
+    }
+
+    function updateRecordingTimerOnly() {
+      const clock = formatClock(speechCoach.elapsedSec);
       const drillTimer = document.getElementById('drill-rec-timer');
+      if (drillTimer && speechCoach.mode === 'drill') drillTimer.textContent = clock;
+      const drawerTimer = document.getElementById('drawer-rec-timer');
+      if (drawerTimer && speechCoach.mode === 'drawer') drawerTimer.textContent = clock;
+      document.querySelectorAll('[data-coach-timer]').forEach(el => { el.textContent = clock; });
+    }
+
+    function syncRecordingBarsAndPanels() {
+      const drillBar = document.getElementById('drill-recording-bar');
       if (drillBar) {
         const showDrillRec = speechCoach.recording && speechCoach.mode === 'drill';
         drillBar.classList.toggle('hidden', !showDrillRec);
         drillBar.classList.toggle('flex', showDrillRec);
-        if (drillTimer) drillTimer.textContent = formatClock(speechCoach.elapsedSec);
       }
+      const drawerBar = document.getElementById('drawer-recording-bar');
+      if (drawerBar) {
+        const showDrawerRec = speechCoach.recording && speechCoach.mode === 'drawer' && state.drawerStoryId === speechCoach.storyId;
+        drawerBar.classList.toggle('hidden', !showDrawerRec);
+        drawerBar.classList.toggle('flex', showDrawerRec);
+      }
+      updateRecordingTimerOnly();
       if (state.drawerStoryId && state.drawerTab === 'memorize') renderDrawerSpeechCoach();
       if (state.view === 'practice' && state.practiceMode === 'drill' && state.drillPhase === 'reveal') renderDrillSpeechCoach();
     }
 
     async function startSpeechRecording(mode, story, targetLp, question = '') {
+      if (speechCoach.starting || speechCoach.stopping) return;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
         showToast('このブラウザはマイク録音に対応していません');
         return;
       }
       stopScriptTts();
-      if (speechCoach.recording) cancelSpeechRecording();
+      if (speechCoach.recording) cancelSpeechRecording(true);
 
       const key = `${mode}:${story.id}`;
+      const mySession = ++speechCoach.sessionId;
+      speechCoach.starting = true;
       speechCoach.errorByKey[key] = '';
+      syncRecordingBarsAndPanels();
+
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const appLocked = document.getElementById('app-shell').classList.contains('hidden');
+        const drawerMismatch = mode === 'drawer' && state.drawerStoryId !== story.id;
+        const drillMismatch = mode === 'drill' && (state.view !== 'practice' || state.practiceMode !== 'drill');
+        if (mySession !== speechCoach.sessionId || appLocked || drawerMismatch || drillMismatch) {
+          stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+          speechCoach.starting = false;
+          syncRecordingBarsAndPanels();
+          return;
+        }
+
         const preferredMime = pickRecorderMimeType();
+        const isMp4 = preferredMime.startsWith('audio/mp4') || preferredMime.startsWith('audio/aac');
         let recorder;
         try {
-          const opts = preferredMime ? { mimeType: preferredMime, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 };
+          const opts = preferredMime
+            ? (isMp4 ? { mimeType: preferredMime } : { mimeType: preferredMime, audioBitsPerSecond: 32000 })
+            : {};
           recorder = new MediaRecorder(stream, opts);
         } catch (err) {
           recorder = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
@@ -1503,19 +1683,21 @@
         speechCoach.stream = stream;
         speechCoach.recorder = recorder;
         speechCoach.chunks = [];
-        speechCoach.mimeType = recorder.mimeType || preferredMime || 'audio/webm';
+        speechCoach.mimeType = recorder.mimeType || preferredMime || '';
         speechCoach.mode = mode;
         speechCoach.storyId = story.id;
         speechCoach.targetLp = targetLp || (story.lps && story.lps[0] ? story.lps[0].lp : '');
         speechCoach.question = question || '';
         speechCoach.startMs = Date.now();
         speechCoach.elapsedSec = 0;
+        speechCoach.starting = false;
         speechCoach.recording = true;
 
         recorder.ondataavailable = (ev) => {
           if (ev.data && ev.data.size > 0) speechCoach.chunks.push(ev.data);
         };
-        recorder.start(500);
+        // No timeslice on MP4/Safari (prevents fragmented MP4 container glitches); single container on stop
+        recorder.start();
 
         if (mode === 'drill') {
           state.drillPhase = 'speak';
@@ -1525,14 +1707,15 @@
         }
 
         speechCoach.timerId = setInterval(() => {
+          if (!speechCoach.recording || mySession !== speechCoach.sessionId) return;
           speechCoach.elapsedSec = Math.floor((Date.now() - speechCoach.startMs) / 1000);
           if (speechCoach.elapsedSec >= 180) {
             stopAndEvaluateRecording();
             return;
           }
-          updateRecordingUi();
+          updateRecordingTimerOnly();
         }, 500);
-        updateRecordingUi();
+        syncRecordingBarsAndPanels();
       } catch (err) {
         cleanupRecorderStream();
         const msg = err && err.name === 'NotAllowedError'
@@ -1540,84 +1723,126 @@
           : `録音を開始できませんでした: ${err && err.message ? err.message : 'Unknown error'}`;
         speechCoach.errorByKey[key] = msg;
         showToast('マイクの許可を確認してください');
-        updateRecordingUi();
+        syncRecordingBarsAndPanels();
       }
     }
 
-    function cancelSpeechRecording() {
+    function cancelSpeechRecording(silent = false) {
+      speechCoach.sessionId += 1;
       const rec = speechCoach.recorder;
       const mode = speechCoach.mode;
       speechCoach.chunks = [];
-      if (rec && rec.state !== 'inactive') {
+      if (rec) {
         rec.onstop = null;
-        try { rec.stop(); } catch (e) {}
+        if (rec.state !== 'inactive') {
+          try { rec.stop(); } catch (e) {}
+        }
       }
       cleanupRecorderStream();
-      if (mode === 'drill') {
+      if (mode === 'drill' && state.view === 'practice' && state.practiceMode === 'drill' && state.drillPhase === 'speak') {
         stopPacer();
         state.drillPhase = 'prompt';
         state.pacerElapsed = 0;
         renderDrill();
       }
-      updateRecordingUi();
-      showToast('録音をキャンセルしました');
+      syncRecordingBarsAndPanels();
+      if (!silent) showToast('録音をキャンセルしました');
     }
 
     function stopAndEvaluateRecording() {
-      if (!speechCoach.recording || !speechCoach.recorder) return;
+      if (!speechCoach.recording || speechCoach.stopping || !speechCoach.recorder) return;
+      speechCoach.stopping = true;
+      speechCoach.recording = false;
+      if (speechCoach.timerId) { clearInterval(speechCoach.timerId); speechCoach.timerId = null; }
+
+      const mySession = speechCoach.sessionId;
       const rec = speechCoach.recorder;
       const mode = speechCoach.mode;
       const storyId = speechCoach.storyId;
       const targetLp = speechCoach.targetLp;
       const question = speechCoach.question;
       const durationSec = Math.max(1, Math.round((Date.now() - speechCoach.startMs) / 1000));
-      const mimeType = speechCoach.mimeType;
+      const fallbackMime = speechCoach.mimeType;
 
       rec.onstop = async () => {
         const chunks = speechCoach.chunks.slice();
+        speechCoach.chunks = [];
         cleanupRecorderStream();
+        if (mySession !== speechCoach.sessionId) return;
+
+        const detectedMime = normalizeRecordedMime(
+          (chunks.find(c => c && c.type) || {}).type || rec.mimeType || fallbackMime
+        );
+        const blob = new Blob(chunks, { type: detectedMime });
+        const key = `${mode}:${storyId}`;
+
         if (mode === 'drill') {
           stopPacer();
           state.drillPhase = 'reveal';
           renderDrill();
+          const panel = document.getElementById('drill-speech-panel');
+          if (panel) {
+            try { panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+          }
         }
-        const blob = new Blob(chunks, { type: mimeType || 'audio/webm' });
-        if (speechCoach.lastAudioUrl) {
-          try { URL.revokeObjectURL(speechCoach.lastAudioUrl); } catch (e) {}
+
+        if (!blob.size || blob.size < 1024 || durationSec < 2) {
+          speechCoach.errorByKey[key] = '録音時間が短すぎるか、音声が取得できませんでした。2秒以上話してから終了してください。';
+          syncRecordingBarsAndPanels();
+          return;
         }
-        speechCoach.lastAudioUrl = URL.createObjectURL(blob);
-        await runSpeechEvaluation(blob, mimeType, durationSec, mode, storyId, targetLp, question);
+        if (blob.size > 3300000) {
+          speechCoach.errorByKey[key] = '録音サイズが大きすぎます（3.3MB上限）。2分半以内で再度お試しください。';
+          syncRecordingBarsAndPanels();
+          return;
+        }
+
+        const audioUrl = URL.createObjectURL(blob);
+        await runSpeechEvaluation(blob, detectedMime, durationSec, mode, storyId, targetLp, question, audioUrl);
       };
 
       try {
         rec.stop();
       } catch (e) {
         cleanupRecorderStream();
-        updateRecordingUi();
+        syncRecordingBarsAndPanels();
       }
     }
 
-    async function runSpeechEvaluation(blob, mimeType, durationSec, mode, storyId, targetLp, question) {
+    async function runSpeechEvaluation(blob, mimeType, durationSec, mode, storyId, targetLp, question, audioUrl) {
       const story = getStoryById(storyId);
       const key = `${mode}:${storyId}`;
-      if (!story) return;
+      if (!story) {
+        try { URL.revokeObjectURL(audioUrl); } catch (e) {}
+        return;
+      }
 
-      const reqId = ++speechCoach.evalRequestId;
-      speechCoach.evaluating = true;
+      if (speechCoach.evaluatingByKey[key] && speechCoach.evaluatingByKey[key].controller) {
+        try { speechCoach.evaluatingByKey[key].controller.abort(); } catch (e) {}
+      }
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => { try { controller.abort(); } catch (e) {} }, 45000);
+      const reqId = `${Date.now()}-${Math.random()}`;
+      speechCoach.evaluatingByKey[key] = { reqId, controller };
       speechCoach.errorByKey[key] = '';
-      updateRecordingUi();
+      syncRecordingBarsAndPanels();
 
+      let keptAudioUrl = false;
       try {
         const audioBase64 = await blobToBase64(blob);
+        if (audioBase64.length > 4400000) {
+          throw new Error('音声データが大きすぎます（2分半以内を目安に録音してください）。');
+        }
         const workerUrl = getWorkerUrlOrDefault();
         const angleObj = (story.lps || []).find(x => x.lp === targetLp) || (story.lps && story.lps[0]) || null;
 
         const response = await fetch(`${workerUrl}/evaluate-speech`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             audioBase64,
-            mimeType: (mimeType || blob.type || 'audio/webm').split(';')[0],
+            mimeType,
             durationSec,
             targetLp,
             question,
@@ -1630,11 +1855,17 @@
             }
           })
         });
-        if (reqId !== speechCoach.evalRequestId) return;
-        const result = await response.json();
+        if (!speechCoach.evaluatingByKey[key] || speechCoach.evaluatingByKey[key].reqId !== reqId) return;
+
+        const rawText = await response.text();
+        let result = null;
+        try { result = rawText ? JSON.parse(rawText) : null; } catch (e) {}
         if (!response.ok) {
           const detail = result && result.error && result.error.message ? result.error.message : `HTTP ${response.status}`;
           throw new Error(detail);
+        }
+        if (!result || typeof result.text !== 'string') {
+          throw new Error('Worker から有効な採点結果が返りませんでした。');
         }
         const parsed = JSON.parse(result.text);
         if (typeof parsed.totalScore !== 'number' || !parsed.scores) {
@@ -1656,21 +1887,33 @@
         if (story.practiceHistory.length > 15) story.practiceHistory = story.practiceHistory.slice(-15);
         savePersisted();
 
+        const prevEntry = speechCoach.lastResultByKey[key];
+        if (prevEntry && prevEntry.audioUrl && prevEntry.audioUrl !== audioUrl) {
+          try { URL.revokeObjectURL(prevEntry.audioUrl); } catch (e) {}
+        }
         speechCoach.lastResultByKey[key] = {
           evalData: parsed,
           durationSec,
           targetLp,
           prevScore,
-          audioUrl: speechCoach.lastAudioUrl
+          audioUrl
         };
+        keptAudioUrl = true;
         showToast(`採点完了: ${record.totalScore} / 100`);
       } catch (err) {
-        if (reqId !== speechCoach.evalRequestId) return;
-        speechCoach.errorByKey[key] = `採点エラー: ${err && err.message ? err.message : '通信状況を確認してください。'}`;
+        if (!speechCoach.evaluatingByKey[key] || speechCoach.evaluatingByKey[key].reqId !== reqId) return;
+        const isAbort = err && err.name === 'AbortError';
+        speechCoach.errorByKey[key] = isAbort
+          ? '採点がタイムアウトしました。少し短めに録音して再度お試しください。'
+          : `採点エラー: ${err && err.message ? err.message : '通信状況を確認してください。'}`;
       } finally {
-        if (reqId === speechCoach.evalRequestId) {
-          speechCoach.evaluating = false;
-          updateRecordingUi();
+        clearTimeout(timeoutId);
+        if (!keptAudioUrl && audioUrl) {
+          try { URL.revokeObjectURL(audioUrl); } catch (e) {}
+        }
+        if (speechCoach.evaluatingByKey[key] && speechCoach.evaluatingByKey[key].reqId === reqId) {
+          delete speechCoach.evaluatingByKey[key];
+          syncRecordingBarsAndPanels();
         }
       }
     }
@@ -1680,7 +1923,7 @@
       if (!el || !story) return;
       const key = `${mode}:${story.id}`;
       const isRecHere = speechCoach.recording && speechCoach.mode === mode && speechCoach.storyId === story.id;
-      const isEvalHere = speechCoach.evaluating && speechCoach.mode === mode && speechCoach.storyId === story.id;
+      const isEvalHere = Boolean(speechCoach.evaluatingByKey[key]);
       const last = speechCoach.lastResultByKey[key];
       const errMsg = speechCoach.errorByKey[key];
       const history = Array.isArray(story.practiceHistory) ? story.practiceHistory : [];
@@ -1714,11 +1957,11 @@
           </div>
           <div class="flex items-center gap-1.5">
             ${isRecHere ? `
-              <span class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold ink-primary"><span class="rec-dot"></span><span class="tabular">${formatClock(speechCoach.elapsedSec)}</span></span>
+              <span class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold ink-primary"><span class="rec-dot"></span><span data-coach-timer class="tabular">${formatClock(speechCoach.elapsedSec)}</span></span>
               <button type="button" data-coach-cancel class="btn-ghost rounded-xl px-2.5 py-1.5 text-xs font-semibold">キャンセル</button>
               <button type="button" data-coach-stop class="btn-primary rounded-xl px-3.5 py-1.5 text-xs font-semibold">■ 終了して採点</button>
             ` : `
-              <button type="button" data-coach-start="${mode}" class="btn-primary rounded-xl px-3.5 py-2 text-xs font-semibold transition" ${isEvalHere ? 'disabled' : ''}>${isEvalHere ? '音声を解析中…' : '🎙️ 録音して採点'}</button>
+              <button type="button" data-coach-start="${mode}" class="btn-primary rounded-xl px-3.5 py-2 text-xs font-semibold transition" ${(isEvalHere || speechCoach.starting) ? 'disabled' : ''}>${isEvalHere ? '音声を解析中…' : (speechCoach.starting ? 'マイク準備中…' : '🎙️ 録音して採点')}</button>
             `}
           </div>
         </div>
@@ -1754,7 +1997,7 @@
                   <span class="ink-muted">· ${escapeHtml(last.targetLp)} · ${formatClock(last.durationSec)}</span>
                 </div>
               </div>
-              ${last.audioUrl ? `<audio controls src="${last.audioUrl}" class="h-8 max-w-[220px]"></audio>` : ''}
+              ${last.audioUrl ? `<audio controls src="${last.audioUrl}" class="w-full sm:w-64"></audio>` : ''}
             </div>
 
             <p class="text-xs leading-relaxed ink-primary">${escapeHtml(ev.summaryJa || '')}</p>
@@ -1841,21 +2084,23 @@
     function parseStarScriptBlob(raw) {
       const text = String(raw || '').replace(/\r\n/g, '\n').trim();
       if (!text) return null;
-      const cleanQuotes = (s) => s.trim().replace(/^[""「『]+|[""」』]+$/g, '').trim();
-      const headingRe = /^(?:\*\*)?(Opening|Situation\s*(?:&|and)\s*Task|Actions?|Result\s*(?:&|and)\s*Closing|Result)(?:\s*\([^)]*\))?(?:\*\*)?\s*:?\s*(.*)$/i;
+      const cleanQuotes = (s) => s.trim().replace(/^["\u201C\u201D「『]+|["\u201C\u201D」』]+$/g, '').trim();
+      const headingRe = /^(?:#{1,4}\s+|[-*]\s+|\d+[.)]\s+)?(?:\*\*\s*)?(?:\d+[.)]\s+)?(Opening|Situation\s*(?:&|and|\/)\s*Task|Situation|Task|Actions?|Result\s*(?:&|and|\/)\s*Closing|Results?|Closing|オープニング|導入|状況(?:と課題|・課題)?|課題|行動|アクション|結果(?:と学び|・学び)?|学び)(?:\s*\([^)]*\))?(?:\s*\*\*)?\s*(?:(?::|：)\s*(?:\*\*\s*)?(.*)|(?:\*\*\s*)?$)/i;
       const buckets = { open: [], st: [], action: [], result: [] };
       let current = 'open';
       let sawHeading = false;
       for (const line of text.split('\n')) {
-        const m = line.trim().match(headingRe);
+        const trimmed = line.trim();
+        const m = trimmed.match(headingRe);
         if (m) {
           sawHeading = true;
           const h = m[1].toLowerCase();
-          if (h.startsWith('open')) current = 'open';
-          else if (h.startsWith('sit')) current = 'st';
-          else if (h.startsWith('act')) current = 'action';
+          if (h.startsWith('open') || h === 'オープニング' || h === '導入') current = 'open';
+          else if (h.startsWith('sit') || h === 'task' || h.startsWith('状況') || h === '課題') current = 'st';
+          else if (h.startsWith('act') || h === '行動' || h === 'アクション') current = 'action';
           else current = 'result';
-          if (m[2] && m[2].trim()) buckets[current].push(m[2].trim());
+          const inlineBody = (m[2] || '').replace(/^\*\*\s*/, '').trim();
+          if (inlineBody) buckets[current].push(inlineBody);
         } else {
           buckets[current].push(line);
         }
@@ -1945,6 +2190,42 @@
     // ==================== PERSISTENCE & MIGRATION ====================
     function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
 
+    function mergeStoriesWithDefaults(savedStories, defaults, isLegacy = false) {
+      if (!Array.isArray(savedStories) || savedStories.length === 0) return deepClone(defaults);
+      const savedById = new Map(savedStories.filter(s => s && s.id).map(s => [s.id, s]));
+      const merged = deepClone(defaults).map(def => {
+        const old = savedById.get(def.id);
+        if (!old) return def;
+        const extras = {};
+        if (old.scriptLpMap && typeof old.scriptLpMap === 'object') extras.scriptLpMap = old.scriptLpMap;
+        if (Array.isArray(old.practiceHistory)) extras.practiceHistory = old.practiceHistory;
+        if (isLegacy && REFRESHED_IPT_IDS.has(def.id)) {
+          return Object.assign({}, def, extras, {
+            memo: (typeof old.memo === 'string' && old.memo.trim()) ? old.memo : def.memo
+          });
+        }
+        return Object.assign({}, def, extras, {
+          title: old.title || def.title,
+          metric: old.metric || def.metric,
+          hook: old.hook || def.hook,
+          context: typeof old.context === 'string' ? old.context : def.context,
+          beats: Array.isArray(old.beats) && old.beats.length ? old.beats : def.beats,
+          close: typeof old.close === 'string' ? old.close : def.close,
+          lps: Array.isArray(old.lps) && old.lps.length ? old.lps : def.lps,
+          probes: old.probes && typeof old.probes === 'object' ? Object.assign({}, def.probes, old.probes) : def.probes,
+          script: old.script && typeof old.script === 'object' ? Object.assign({}, def.script, old.script) : def.script,
+          memo: typeof old.memo === 'string' ? old.memo : def.memo
+        });
+      });
+      // Also retain any custom user-added stories not in defaults
+      savedStories.forEach(old => {
+        if (old && old.id && !defaults.some(d => d.id === old.id)) {
+          merged.push(deepClone(old));
+        }
+      });
+      return merged;
+    }
+
     function loadPersisted() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -1953,29 +2234,10 @@
           const leg = localStorage.getItem(key);
           if (leg) {
             const parsed = JSON.parse(leg);
-            const mergedStories = deepClone(DEFAULT_STORIES).map(def => {
-              const old = (parsed.stories || []).find(s => s.id === def.id);
-              if (!old) return def;
-              if (REFRESHED_IPT_IDS.has(def.id)) {
-                return Object.assign({}, def, {
-                  memo: (typeof old.memo === 'string' && old.memo.trim()) ? old.memo : def.memo
-                });
-              }
-              return Object.assign({}, def, {
-                title: old.title || def.title,
-                metric: old.metric || def.metric,
-                hook: old.hook || def.hook,
-                context: old.context || def.context,
-                beats: old.beats || def.beats,
-                close: old.close || def.close,
-                probes: old.probes || def.probes,
-                script: old.script || def.script,
-                memo: typeof old.memo === 'string' ? old.memo : def.memo
-              });
-            });
             return {
               theme: parsed.theme || 'light',
-              stories: mergedStories,
+              ttsRate: parsed.ttsRate || 0.95,
+              stories: mergeStoriesWithDefaults(parsed.stories, DEFAULT_STORIES, true),
               tmay: parsed.tmay || deepClone(DEFAULT_TMAY),
               mastery: parsed.mastery || {},
               usedInLoop: parsed.usedInLoop || {},
@@ -1988,11 +2250,13 @@
       } catch (e) { return null; }
     }
 
+    let storageWarned = false;
     function savePersisted() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           schemaVersion: 6,
           theme: state.theme,
+          ttsRate: state.ttsRate,
           stories: state.stories,
           tmay: state.tmay,
           mastery: state.mastery,
@@ -2000,7 +2264,12 @@
           srs: state.srs,
           globalMemo: state.globalMemo
         }));
-      } catch (e) {}
+      } catch (e) {
+        if (!storageWarned) {
+          storageWarned = true;
+          showToast('保存容量の上限に達したため一部保存できませんでした');
+        }
+      }
     }
 
     let toastTimer = null;
@@ -2039,7 +2308,7 @@
       drawerLpGuideOpen: false,
       matrixOpenLp: null,
       scriptShowLines: true,
-      scriptFocusMode: 'all',
+      scriptFocusMode: 'active',
       scriptEditLines: false,
       ttsRate: 0.95,
       // Drill
@@ -2071,8 +2340,11 @@
     function formatClock(sec) { return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
 
     function applyTheme() {
-      document.documentElement.setAttribute('data-theme', state.theme); try { localStorage.setItem(THEME_PREF_KEY, state.theme); } catch(e) {}
+      document.documentElement.setAttribute('data-theme', state.theme);
+      try { localStorage.setItem(THEME_PREF_KEY, state.theme); } catch (e) {}
       document.getElementById('theme-label').textContent = state.theme === 'dark' ? 'Dark' : 'Paper';
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute('content', state.theme === 'dark' ? '#161618' : '#FAF8F5');
     }
 
     function initLpSelect() {
@@ -2264,10 +2536,17 @@
     // ==================== RENDER: 16 LP MATRIX ====================
     function renderMatrix() {
       const tbody = document.getElementById('matrix-tbody');
-      tbody.innerHTML = LP_ORDER.map(lp => {
+      const mobileWrap = document.getElementById('matrix-mobile-cards');
+      const desktopRows = [];
+      const mobileCards = [];
+
+      LP_ORDER.forEach(lp => {
         const guide = LP_GUIDE[lp];
         const isOpen = state.matrixOpenLp === lp;
         const findRole = (role) => state.stories.filter(s => s.lps.some(x => x.lp === lp && x.role === role));
+        const primaries = findRole('Primary');
+        const backups = findRole('Backup');
+        const specials = findRole('Special');
         const renderCell = (arr, isPrimary) => {
           if (arr.length === 0) return '<span class="ink-muted">—</span>';
           return arr.map(s => {
@@ -2296,7 +2575,7 @@
             </td>
           </tr>
         ` : '';
-        return `
+        desktopRows.push(`
           <tr>
             <td class="px-4 py-3 font-semibold ink-primary">
               <button type="button" data-toggle-lp-guide="${escapeHtml(lp)}" class="group inline-flex items-center gap-1.5 text-left hover:underline" aria-expanded="${isOpen ? 'true' : 'false'}">
@@ -2304,13 +2583,45 @@
                 <span class="lp-info-btn shrink-0" aria-hidden="true">i</span>
               </button>
             </td>
-            <td class="px-4 py-3">${renderCell(findRole('Primary'), true)}</td>
-            <td class="px-4 py-3">${renderCell(findRole('Backup'), false)}</td>
-            <td class="px-4 py-3">${renderCell(findRole('Special'), false)}</td>
+            <td class="px-4 py-3">${renderCell(primaries, true)}</td>
+            <td class="px-4 py-3">${renderCell(backups, false)}</td>
+            <td class="px-4 py-3">${renderCell(specials, false)}</td>
           </tr>
           ${guideRow}
-        `;
-      }).join('');
+        `);
+
+        const mobileRoleBlock = (label, arr, isPrimary) => {
+          if (!arr.length) return '';
+          return `
+            <div class="space-y-1">
+              <div class="text-[10px] font-semibold uppercase tracking-wider ink-muted">${label}</div>
+              <div class="flex flex-wrap">${renderCell(arr, isPrimary)}</div>
+            </div>
+          `;
+        };
+        mobileCards.push(`
+          <div class="surface rounded-2xl border p-3.5 shadow-sm space-y-2.5">
+            <button type="button" data-toggle-lp-guide="${escapeHtml(lp)}" class="flex w-full items-center justify-between gap-2 text-left" aria-expanded="${isOpen ? 'true' : 'false'}">
+              <span class="text-sm font-bold ink-primary">${escapeHtml(lp)}</span>
+              <span class="lp-info-btn shrink-0" aria-hidden="true">i</span>
+            </button>
+            ${isOpen && guide ? `
+              <div class="surface-subtle rounded-xl border px-3 py-2 text-xs leading-relaxed space-y-0.5">
+                <div class="font-semibold ink-primary">${escapeHtml(guide.ja)}</div>
+                <div class="text-[11px] ink-secondary">${escapeHtml(guide.cue)}</div>
+              </div>
+            ` : ''}
+            <div class="space-y-2">
+              ${mobileRoleBlock('Primary', primaries, true)}
+              ${mobileRoleBlock('Backup', backups, false)}
+              ${mobileRoleBlock('Special', specials, false)}
+            </div>
+          </div>
+        `);
+      });
+
+      tbody.innerHTML = desktopRows.join('');
+      if (mobileWrap) mobileWrap.innerHTML = mobileCards.join('');
     }
 
     // ==================== DRILL & PACER ====================
@@ -2575,11 +2886,72 @@
     }
 
     // ==================== DRAWER (WITH INTERACTIVE LP ANGLE SWITCHER) ====================
+    function renderDrillScriptOnly() {
+      const prompt = getPromptById(state.currentPromptId);
+      const story = prompt ? getStoryById(prompt.lead) : null;
+      const scriptBody = document.getElementById('reveal-script-body');
+      const scriptArrow = document.getElementById('reveal-script-arrow');
+      if (!scriptBody || !scriptArrow) return;
+      if (state.drillScriptVisible && story) {
+        scriptBody.classList.remove('hidden');
+        scriptArrow.textContent = 'Hide (S)';
+        scriptBody.innerHTML = renderAnnotatedScriptHtml(story, {
+          focusLp: state.drillScriptFocusLp || prompt.lp,
+          showLines: state.scriptShowLines,
+          focusMode: state.scriptFocusMode,
+          editMode: false,
+          allowEdit: false,
+          containerId: 'reveal-script-body'
+        });
+      } else {
+        scriptBody.classList.add('hidden');
+        scriptArrow.textContent = 'Show (S)';
+      }
+    }
+
+    function renderDrawerScriptOnly() {
+      const story = getStoryById(state.drawerStoryId);
+      const scriptBox = document.getElementById('drawer-script-blocks');
+      const lbl = document.getElementById('drawer-script-toggle-label');
+      if (!scriptBox || !lbl) return;
+      lbl.textContent = state.drawerScriptExpanded ? 'Hide' : 'Expand';
+      if (state.drawerScriptExpanded && story) {
+        scriptBox.classList.remove('hidden');
+        scriptBox.innerHTML = renderAnnotatedScriptHtml(story, {
+          focusLp: state.drawerActiveLp,
+          showLines: state.scriptShowLines,
+          focusMode: state.scriptFocusMode,
+          editMode: state.scriptEditLines,
+          allowEdit: true,
+          containerId: 'drawer-script-blocks'
+        });
+      } else {
+        scriptBox.classList.add('hidden');
+      }
+    }
+
+    function syncDrawerLpGuideOnly() {
+      const story = getStoryById(state.drawerStoryId);
+      const activeObj = story ? ((story.lps || []).find(x => x.lp === state.drawerActiveLp) || story.lps[0]) : null;
+      const guideBtn = document.getElementById('drawer-lp-guide-btn');
+      const guideBox = document.getElementById('drawer-lp-guide-box');
+      if (!guideBtn || !guideBox) return;
+      const g = activeObj ? LP_GUIDE[activeObj.lp] : null;
+      if (g && state.drawerLpGuideOpen) {
+        guideBtn.setAttribute('aria-expanded', 'true');
+        guideBox.classList.remove('hidden');
+        guideBox.innerHTML = `<div class="font-semibold">${escapeHtml(g.ja)}</div><div class="mt-0.5 text-[10px] ink-secondary">${escapeHtml(g.cue)}</div>`;
+      } else {
+        guideBtn.setAttribute('aria-expanded', 'false');
+        guideBox.classList.add('hidden');
+      }
+    }
+
     function openDrawer(storyId, preferredLp = null, tab = 'memorize') {
       const story = getStoryById(storyId);
       if (!story) return;
       stopScriptTts(true);
-      if (speechCoach.recording && speechCoach.mode === 'drawer') cancelSpeechRecording();
+      if (speechCoach.recording) cancelSpeechRecording(true);
       state.drawerStoryId = storyId;
       const matched = preferredLp && story.lps.find(x => x.lp === preferredLp);
       state.drawerActiveLp = matched ? matched.lp : (story.lps[0] ? story.lps[0].lp : null);
@@ -2588,6 +2960,10 @@
       state.drawerScriptExpanded = false;
       state.drawerLpGuideOpen = false;
       state.scriptEditLines = false;
+      const qpBox = document.getElementById('quick-paste-box');
+      if (qpBox) qpBox.classList.add('hidden');
+      const qpInput = document.getElementById('quick-paste-input');
+      if (qpInput) qpInput.value = '';
       const drawer = document.getElementById('story-drawer');
       drawer.classList.remove('hidden');
       drawer.setAttribute('aria-hidden', 'false');
@@ -2596,10 +2972,11 @@
 
     function closeDrawer() {
       stopScriptTts(true);
-      if (speechCoach.recording && speechCoach.mode === 'drawer') cancelSpeechRecording();
+      if (speechCoach.recording && speechCoach.mode === 'drawer') cancelSpeechRecording(true);
       document.getElementById('story-drawer').classList.add('hidden');
       document.getElementById('story-drawer').setAttribute('aria-hidden', 'true');
       state.drawerStoryId = null;
+      syncRecordingBarsAndPanels();
     }
 
     function stepDrawer(delta) {
@@ -2712,21 +3089,7 @@
         `).join('');
 
         // 4. Full Script
-        const scriptBox = document.getElementById('drawer-script-blocks');
-        document.getElementById('drawer-script-toggle-label').textContent = state.drawerScriptExpanded ? 'Hide' : 'Expand';
-        if (state.drawerScriptExpanded) {
-          scriptBox.classList.remove('hidden');
-          scriptBox.innerHTML = renderAnnotatedScriptHtml(story, {
-            focusLp: state.drawerActiveLp,
-            showLines: state.scriptShowLines,
-            focusMode: state.scriptFocusMode,
-            editMode: state.scriptEditLines,
-            allowEdit: true,
-            containerId: 'drawer-script-blocks'
-          });
-        } else {
-          scriptBox.classList.add('hidden');
-        }
+        renderDrawerScriptOnly();
         renderDrawerSpeechCoach();
 
         const mp = document.getElementById('drawer-memo-preview');
@@ -2768,6 +3131,9 @@
     // ==================== VIEW SWITCHING ====================
     function switchView(view) {
       stopScriptTts(true);
+      if (speechCoach.recording) cancelSpeechRecording(true);
+      stopPacer();
+      stopProbeSprint();
       state.view = view;
       document.getElementById('view-memorize').classList.toggle('hidden', view !== 'memorize');
       document.getElementById('view-practice').classList.toggle('hidden', view !== 'practice');
@@ -2800,7 +3166,14 @@
 
     // ==================== EVENT WIRING ====================
     document.querySelectorAll('.view-tab').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
-    document.querySelectorAll('.pmode-btn').forEach(btn => btn.addEventListener('click', () => { state.practiceMode = btn.dataset.pmode; renderPracticeSubmode(); }));
+    document.querySelectorAll('.pmode-btn').forEach(btn => btn.addEventListener('click', () => {
+      stopScriptTts(true);
+      if (speechCoach.recording && speechCoach.mode === 'drill') cancelSpeechRecording(true);
+      stopPacer();
+      stopProbeSprint();
+      state.practiceMode = btn.dataset.pmode;
+      renderPracticeSubmode();
+    }));
 
     document.getElementById('theme-toggle-btn').addEventListener('click', () => {
       state.theme = state.theme === 'light' ? 'dark' : 'light';
@@ -2873,7 +3246,7 @@
       if (card) openDrawer(card.dataset.openDrawer, card.dataset.openLp || null, 'memorize');
     });
 
-    document.getElementById('matrix-tbody').addEventListener('click', (e) => {
+    function handleMatrixClick(e) {
       const guideBtn = e.target.closest('[data-toggle-lp-guide]');
       if (guideBtn) {
         const lp = guideBtn.dataset.toggleLpGuide;
@@ -2883,7 +3256,9 @@
       }
       const btn = e.target.closest('[data-open-drawer]');
       if (btn) openDrawer(btn.dataset.openDrawer, btn.dataset.openLp || null, 'memorize');
-    });
+    }
+    document.getElementById('matrix-tbody').addEventListener('click', handleMatrixClick);
+    document.getElementById('matrix-mobile-cards').addEventListener('click', handleMatrixClick);
 
     // Drill wiring
     function handleDrillPrimaryAction() {
@@ -2913,9 +3288,13 @@
     document.getElementById('drill-tts-btn').addEventListener('click', () => {
       try {
         if ('speechSynthesis' in window) {
+          stopScriptTts();
           window.speechSynthesis.cancel();
           const u = new SpeechSynthesisUtterance(getPromptById(state.currentPromptId).q);
-          u.lang = 'en-US'; u.rate = 0.96;
+          u.lang = 'en-US'; u.rate = state.ttsRate;
+          const v = getBestEnglishVoice();
+          if (v) u.voice = v;
+          scriptTts.currentUtterance = u;
           window.speechSynthesis.speak(u);
         } else { showToast('Speech not supported'); }
       } catch (e) { showToast('Audio unavailable'); }
@@ -2923,7 +3302,11 @@
     document.getElementById('pacer-clock-toggle').addEventListener('click', () => { state.showExactClock = !state.showExactClock; updatePacerUI(); });
     document.getElementById('pacer-pause-btn').addEventListener('click', () => { if (state.pacerRunning) stopPacer(); else startPacer(); updatePacerUI(); });
     document.getElementById('pacer-reset-btn').addEventListener('click', () => { state.pacerElapsed = 0; if (state.drillPhase === 'speak') startPacer(); updatePacerUI(); });
-    document.getElementById('reveal-script-toggle').addEventListener('click', () => { state.drillScriptVisible = !state.drillScriptVisible; renderDrill(); });
+    document.getElementById('reveal-script-toggle').addEventListener('click', () => {
+      state.drillScriptVisible = !state.drillScriptVisible;
+      if (!state.drillScriptVisible) stopScriptTts(true);
+      renderDrillScriptOnly();
+    });
     document.getElementById('reveal-edit-btn').addEventListener('click', () => {
       const p = getPromptById(state.currentPromptId);
       openDrawer(p.lead, p.lp, 'memorize');
@@ -2947,11 +3330,11 @@
       }
       if (e.target.closest('[data-script-tts-rate]')) {
         state.ttsRate = TTS_RATES[(TTS_RATES.indexOf(state.ttsRate) + 1) % TTS_RATES.length];
+        savePersisted();
         if (scriptTts.active && story && scriptTts.containerId === 'reveal-script-body') {
           startScriptTts(story, scriptTts.currentKey, 'reveal-script-body');
-        } else {
-          renderDrill();
         }
+        renderDrillScriptOnly();
         return;
       }
       const playSent = e.target.closest('[data-play-sent-key]');
@@ -2967,7 +3350,12 @@
       if (e.target.closest('[data-coach-cancel]')) { cancelSpeechRecording(); return; }
       if (e.target.closest('[data-script-toggle-lines]')) {
         state.scriptShowLines = !state.scriptShowLines;
-        renderDrill();
+        renderDrillScriptOnly();
+        return;
+      }
+      if (e.target.closest('[data-script-toggle-all]')) {
+        state.scriptFocusMode = state.scriptFocusMode === 'all' ? 'active' : 'all';
+        renderDrillScriptOnly();
         return;
       }
       const lpChip = e.target.closest('[data-script-lp-chip]');
@@ -2985,7 +3373,7 @@
           state.drillScriptFocusLp = clickedLp;
           state.scriptFocusMode = 'active';
         }
-        renderDrill();
+        renderDrillScriptOnly();
         return;
       }
       const btn = e.target.closest('[data-open-drawer]');
@@ -3017,7 +3405,13 @@
     document.getElementById('drawer-prev-btn').addEventListener('click', () => stepDrawer(-1));
     document.getElementById('drawer-next-btn').addEventListener('click', () => stepDrawer(1));
 
-    document.querySelectorAll('.drawer-tab').forEach(btn => btn.addEventListener('click', () => { state.drawerTab = btn.dataset.dtab; renderDrawer(); }));
+    document.querySelectorAll('.drawer-tab').forEach(btn => btn.addEventListener('click', () => {
+      if (btn.dataset.dtab !== 'memorize') stopScriptTts(true);
+      state.drawerTab = btn.dataset.dtab;
+      renderDrawer();
+    }));
+    document.getElementById('drawer-rec-stop-btn').addEventListener('click', stopAndEvaluateRecording);
+    document.getElementById('drawer-rec-cancel-btn').addEventListener('click', () => cancelSpeechRecording());
     document.getElementById('drawer-lp-switcher').addEventListener('click', (e) => {
       const pill = e.target.closest('[data-select-angle]');
       if (!pill) return;
@@ -3026,7 +3420,7 @@
     });
     document.getElementById('drawer-lp-guide-btn').addEventListener('click', () => {
       state.drawerLpGuideOpen = !state.drawerLpGuideOpen;
-      renderDrawer();
+      syncDrawerLpGuideOnly();
     });
     document.getElementById('drawer-script-blocks').addEventListener('click', (e) => {
       const story = getStoryById(state.drawerStoryId);
@@ -3038,23 +3432,35 @@
       }
       if (e.target.closest('[data-script-tts-rate]')) {
         state.ttsRate = TTS_RATES[(TTS_RATES.indexOf(state.ttsRate) + 1) % TTS_RATES.length];
+        savePersisted();
         if (scriptTts.active && scriptTts.containerId === 'drawer-script-blocks') {
           startScriptTts(story, scriptTts.currentKey, 'drawer-script-blocks');
-        } else {
-          renderDrawer();
         }
+        renderDrawerScriptOnly();
         return;
       }
       if (e.target.closest('[data-script-toggle-lines]')) {
         state.scriptShowLines = !state.scriptShowLines;
         if (!state.scriptShowLines) state.scriptEditLines = false;
-        renderDrawer();
+        renderDrawerScriptOnly();
+        return;
+      }
+      if (e.target.closest('[data-script-toggle-all]')) {
+        state.scriptFocusMode = state.scriptFocusMode === 'all' ? 'active' : 'all';
+        renderDrawerScriptOnly();
         return;
       }
       if (e.target.closest('[data-script-toggle-edit]')) {
         state.scriptEditLines = !state.scriptEditLines;
         if (state.scriptEditLines) stopScriptTts(true);
-        renderDrawer();
+        renderDrawerScriptOnly();
+        return;
+      }
+      if (e.target.closest('[data-script-reset-lines]')) {
+        delete story.scriptLpMap;
+        savePersisted();
+        renderDrawerScriptOnly();
+        showToast('LPラインを自動判定に戻しました');
         return;
       }
       const lpChip = e.target.closest('[data-script-lp-chip]');
@@ -3088,7 +3494,7 @@
         if (!story.scriptLpMap) story.scriptLpMap = {};
         story.scriptLpMap[mapKey] = nextLp;
         savePersisted();
-        renderDrawer();
+        renderDrawerScriptOnly();
         showToast(nextLp ? `Line: ${(LP_GUIDE[nextLp] && LP_GUIDE[nextLp].short) || nextLp}` : 'Line cleared');
       }
     });
@@ -3115,19 +3521,24 @@
       const raw = document.getElementById('quick-paste-input').value;
       const parsed = parseStarScriptBlob(raw);
       if (!parsed) {
-        showToast('Situation & Task / Actions / Result 等の見出しが見つかりませんでした');
+        showToast('Opening / Situation & Task / Actions / Result 等の見出しが見つかりませんでした');
         return;
       }
-      if (parsed.open) document.getElementById('edit-script-open').value = parsed.open;
-      if (parsed.st) document.getElementById('edit-script-st').value = parsed.st;
-      if (parsed.action) document.getElementById('edit-script-action').value = parsed.action;
-      if (parsed.result) document.getElementById('edit-script-result').value = parsed.result;
+      const filled = [];
+      if (parsed.open) { document.getElementById('edit-script-open').value = parsed.open; filled.push('Opening'); }
+      if (parsed.st) { document.getElementById('edit-script-st').value = parsed.st; filled.push('S&T'); }
+      if (parsed.action) { document.getElementById('edit-script-action').value = parsed.action; filled.push('Actions'); }
+      if (parsed.result) { document.getElementById('edit-script-result').value = parsed.result; filled.push('Result'); }
       document.getElementById('quick-paste-input').value = '';
       document.getElementById('quick-paste-box').classList.add('hidden');
-      showToast('4欄に反映しました。確認して Save Changes を押してください');
+      showToast(`${filled.length}/4欄に反映 (${filled.join(' / ')}) — Save Changesで保存`);
     });
     document.getElementById('drawer-blur-toggle').addEventListener('click', () => { state.drawerSpineBlurred = !state.drawerSpineBlurred; renderDrawer(); });
-    document.getElementById('drawer-script-toggle').addEventListener('click', () => { state.drawerScriptExpanded = !state.drawerScriptExpanded; renderDrawer(); });
+    document.getElementById('drawer-script-toggle').addEventListener('click', () => {
+      state.drawerScriptExpanded = !state.drawerScriptExpanded;
+      if (!state.drawerScriptExpanded) stopScriptTts(true);
+      renderDrawerScriptOnly();
+    });
     document.getElementById('drawer-used-btn').addEventListener('click', () => {
       if (!state.drawerStoryId) return;
       state.usedInLoop[state.drawerStoryId] = !state.usedInLoop[state.drawerStoryId];
@@ -3194,12 +3605,23 @@
         data: document.getElementById('edit-probe-data').value.trim(),
         diff: document.getElementById('edit-probe-diff').value.trim()
       };
-      story.script = {
+      const prevScript = story.script || {};
+      const nextScript = {
         open: document.getElementById('edit-script-open').value.trim(),
         st: document.getElementById('edit-script-st').value.trim(),
         action: document.getElementById('edit-script-action').value.trim(),
         result: document.getElementById('edit-script-result').value.trim()
       };
+      if (story.scriptLpMap) {
+        ['open', 'st', 'action', 'result'].forEach(secKey => {
+          if (prevScript[secKey] !== nextScript[secKey]) {
+            Object.keys(story.scriptLpMap).forEach(k => {
+              if (k.startsWith(`${secKey}:`)) delete story.scriptLpMap[k];
+            });
+          }
+        });
+      }
+      story.script = nextScript;
       savePersisted();
       state.drawerTab = 'memorize';
       renderDrawer();
@@ -3208,13 +3630,20 @@
       showToast('Story & angle saved');
     });
 
+    let memoSaveTimer = null;
     document.getElementById('edit-memo').addEventListener('input', (e) => {
       const story = getStoryById(state.drawerStoryId);
       if (!story) return;
+      const hadMemo = Boolean(story.memo && story.memo.trim());
       story.memo = e.target.value;
-      savePersisted();
-      document.getElementById('memo-status').textContent = 'Saved just now';
-      if (state.view === 'memorize') renderMemorize();
+      const hasMemoNow = Boolean(story.memo && story.memo.trim());
+      document.getElementById('memo-status').textContent = 'Saving…';
+      if (memoSaveTimer) clearTimeout(memoSaveTimer);
+      memoSaveTimer = setTimeout(() => {
+        savePersisted();
+        document.getElementById('memo-status').textContent = 'Saved just now';
+      }, 300);
+      if (state.view === 'memorize' && hadMemo !== hasMemoNow) renderMemorize();
     });
     document.getElementById('clear-memo-btn').addEventListener('click', () => {
       const story = getStoryById(state.drawerStoryId);
@@ -3358,8 +3787,20 @@
         'When enough facts are available, draft a polished English STAR answer with fields: title, metric, hook, context, beats (exactly three short strings), close, and script containing open, st, action, result (all strings). Preserve the user’s facts. Keep the requested timing if provided.',
         'Do not produce a draft until the user has supplied enough information to avoid guessing. Do not alter unrelated LP angles, probes, or memo fields.'
       ].join(' ');
-      const systemContent = targetStory
-        ? `${systemPrompt} Selected Story Bank story to update (its details will be sent to the AI provider): ${JSON.stringify(targetStory)}`
+      const targetStorySummary = targetStory ? {
+        id: targetStory.id,
+        title: targetStory.title,
+        metric: targetStory.metric,
+        hook: targetStory.hook,
+        context: targetStory.context,
+        beats: targetStory.beats,
+        close: targetStory.close,
+        lps: targetStory.lps,
+        probes: targetStory.probes,
+        script: targetStory.script
+      } : null;
+      const systemContent = targetStorySummary
+        ? `${systemPrompt} Selected Story Bank story to update (its details will be sent to the AI provider): ${JSON.stringify(targetStorySummary)}`
         : systemPrompt;
       const conversation = aiChatHistory.slice(-12);
 
@@ -3392,15 +3833,17 @@
           })
         });
         if (requestId !== aiChatRequestId) return;
-        const result = await response.json();
+        const rawText = await response.text();
+        let result = null;
+        try { result = rawText ? JSON.parse(rawText) : null; } catch (err) {}
         if (!response.ok) {
-          const detail = result.error && result.error.message ? result.error.message : `HTTP ${response.status}`;
+          const detail = result && result.error && result.error.message ? result.error.message : `HTTP ${response.status}`;
           throw new Error(`AI Worker error: ${detail}`);
         }
-        const content = result.text;
+        const content = result && result.text;
         if (!content) throw new Error('Gemini returned an empty response.');
         const parsed = JSON.parse(content);
-        if (typeof parsed.message !== 'string') throw new Error('OpenAI response did not include a message.');
+        if (typeof parsed.message !== 'string') throw new Error('Gemini response did not include a message.');
 
         renderAiChatMessage('assistant', parsed.message);
         aiChatHistory.push({ role: 'assistant', content });
@@ -3477,7 +3920,7 @@
 
     document.getElementById('export-json-btn').addEventListener('click', () => {
       const payload = JSON.stringify({
-        schemaVersion: 5, theme: state.theme, stories: state.stories, tmay: state.tmay,
+        schemaVersion: 6, theme: state.theme, ttsRate: state.ttsRate, stories: state.stories, tmay: state.tmay,
         mastery: state.mastery, usedInLoop: state.usedInLoop, srs: state.srs, globalMemo: state.globalMemo
       }, null, 2);
       const blob = new Blob([payload], { type: 'application/json' });
@@ -3485,7 +3928,7 @@
       const a = document.createElement('a');
       a.href = url; a.download = 'story_bank_backup.json';
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('Backup downloaded');
     });
 
@@ -3496,12 +3939,18 @@
       reader.onload = () => {
         try {
           const data = JSON.parse(reader.result);
-          if (Array.isArray(data.stories) && data.stories.length > 0) state.stories = data.stories;
-          if (data.tmay) state.tmay = data.tmay;
-          if (data.mastery) state.mastery = data.mastery;
-          if (data.usedInLoop) state.usedInLoop = data.usedInLoop;
+          if (Array.isArray(data.stories) && data.stories.length > 0) {
+            state.stories = mergeStoriesWithDefaults(data.stories, DEFAULT_STORIES, false);
+          }
+          if (data.tmay && typeof data.tmay === 'object') state.tmay = data.tmay;
+          if (data.mastery && typeof data.mastery === 'object') state.mastery = data.mastery;
+          if (data.usedInLoop && typeof data.usedInLoop === 'object') state.usedInLoop = data.usedInLoop;
+          if (data.srs && typeof data.srs === 'object') state.srs = data.srs;
           if (typeof data.globalMemo === 'string') state.globalMemo = data.globalMemo;
-          savePersisted(); renderProgress(); switchView(state.view); closeDataModal();
+          if (data.theme === 'dark' || data.theme === 'light') { state.theme = data.theme; applyTheme(); }
+          if (typeof data.ttsRate === 'number' && TTS_RATES.includes(data.ttsRate)) state.ttsRate = data.ttsRate;
+          closeDrawer();
+          savePersisted(); buildDrillQueue(); renderProgress(); switchView(state.view); closeDataModal();
           showToast('Backup imported');
         } catch (err) { showToast('Invalid JSON file'); }
       };
@@ -3547,11 +3996,21 @@
       }
 
       if (state.view === 'practice' && state.practiceMode === 'drill') {
-        if (e.code === 'Space') { e.preventDefault(); if (state.drillPhase !== 'reveal') handleDrillPrimaryAction(); }
+        const isRecDrill = speechCoach.recording && speechCoach.mode === 'drill';
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (isRecDrill) stopAndEvaluateRecording();
+          else if (state.drillPhase !== 'reveal') handleDrillPrimaryAction();
+        }
+        else if (isRecDrill) return;
         else if (e.key.toLowerCase() === 'h') { state.drillHintVisible = !state.drillHintVisible; renderDrill(); }
         else if (e.key.toLowerCase() === 'p' && state.drillPhase === 'speak') { if (state.pacerRunning) stopPacer(); else startPacer(); updatePacerUI(); }
         else if (e.key.toLowerCase() === 'r' && state.drillPhase === 'speak') { state.pacerElapsed = 0; startPacer(); updatePacerUI(); }
-        else if (e.key.toLowerCase() === 's' && state.drillPhase === 'reveal') { state.drillScriptVisible = !state.drillScriptVisible; renderDrill(); }
+        else if (e.key.toLowerCase() === 's' && state.drillPhase === 'reveal') {
+          state.drillScriptVisible = !state.drillScriptVisible;
+          if (!state.drillScriptVisible) stopScriptTts(true);
+          renderDrillScriptOnly();
+        }
         else if (e.key.toLowerCase() === 'e') { const p = getPromptById(state.currentPromptId); openDrawer(p.lead, p.lp, 'memorize'); }
         else if (state.drillPhase === 'reveal' && ['1', '2', '3'].includes(e.key)) { rateCurrentDrill(Number(e.key) - 1); }
       }
@@ -3567,8 +4026,10 @@
 
       saved = loadPersisted();
       state.theme = (saved && saved.theme === 'dark') ? 'dark' : state.theme;
-      state.stories = (saved && Array.isArray(saved.stories) && saved.stories.length === DEFAULT_STORIES.length)
-        ? saved.stories : deepClone(DEFAULT_STORIES);
+      state.ttsRate = (saved && typeof saved.ttsRate === 'number' && TTS_RATES.includes(saved.ttsRate)) ? saved.ttsRate : 0.95;
+      state.stories = (saved && Array.isArray(saved.stories) && saved.stories.length > 0)
+        ? mergeStoriesWithDefaults(saved.stories, DEFAULT_STORIES, false)
+        : deepClone(DEFAULT_STORIES);
       state.tmay = (saved && saved.tmay) ? saved.tmay : deepClone(DEFAULT_TMAY);
       state.mastery = (saved && saved.mastery) ? saved.mastery : {};
       state.usedInLoop = (saved && saved.usedInLoop) ? saved.usedInLoop : {};
@@ -3590,14 +4051,33 @@
 
     document.getElementById('lock-now-btn').addEventListener('click', () => {
       stopScriptTts(true);
-      if (speechCoach.recording) cancelSpeechRecording();
+      if (speechCoach.recording) cancelSpeechRecording(true);
+      abortAllSpeechEvaluations();
+      revokeAllSpeechAudioUrls();
+      speechCoach.lastResultByKey = {};
+      speechCoach.errorByKey = {};
       closeAiChat();
+      closeDrawer();
+      closeDataModal();
+      state.stories = [];
+      state.tmay = { general: [], mobility: [] };
+      state.globalMemo = '';
       try { localStorage.removeItem(VAULT_REMEMBER_KEY); } catch (e) {}
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('lock-screen').classList.remove('hidden');
       document.getElementById('unlock-input').value = '';
       document.getElementById('unlock-error').classList.add('hidden');
       document.getElementById('unlock-input').focus();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && scriptTts.active) stopScriptTts();
+    });
+    window.addEventListener('pagehide', () => {
+      stopScriptTts(true);
+      if (speechCoach.recording) cancelSpeechRecording(true);
+      abortAllSpeechEvaluations();
+      revokeAllSpeechAudioUrls();
     });
 
     document.getElementById('reencrypt-export-btn').addEventListener('click', async () => {
@@ -3607,17 +4087,22 @@
         return;
       }
       try {
+        const srcRes = await fetch('./index.html', { cache: 'no-store' });
+        if (!srcRes.ok) throw new Error('元の index.html を取得できませんでした（オンライン環境で実行してください）。');
+        const srcHtml = await srcRes.text();
+        if (!srcHtml.includes('/*VAULT_START*/') || !srcHtml.includes('/*VAULT_END*/')) {
+          throw new Error('暗号化マーカーが見つかりませんでした。');
+        }
         const newEnc = await encryptVault(pw, {
           DEFAULT_STORIES: state.stories,
           DEFAULT_TMAY: state.tmay,
           BLIND_PROMPTS: BLIND_PROMPTS
         });
-        const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-        const replaced = fullHtml.replace(
+        const replaced = srcHtml.replace(
           /(\/\*VAULT_START\*\/[\s\S]*?const ENCRYPTED_PAYLOAD = )[\s\S]*?(;\s*\/\/ \/\*VAULT_END\*\/)/,
           (_, p1, p2) => p1 + JSON.stringify(newEnc) + p2
         );
-        if (replaced === fullHtml) {
+        if (replaced === srcHtml) {
           showToast('再暗号化に失敗しました');
           return;
         }
@@ -3629,12 +4114,12 @@
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
         try { localStorage.setItem(VAULT_REMEMBER_KEY, pw); } catch (e) {}
         document.getElementById('new-passphrase-input').value = '';
         showToast('新しい暗号化済み index.html を保存しました');
       } catch (err) {
-        showToast('暗号化エラーが発生しました');
+        showToast(err && err.message ? err.message : '暗号化エラーが発生しました');
       }
     });
 

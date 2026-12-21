@@ -1,4 +1,4 @@
-const CACHE_NAME = 'story-bank-pwa-v5';
+const CACHE_NAME = 'story-bank-pwa-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -7,10 +7,19 @@ const ASSETS = [
   './icon-512.png',
   './apple-touch-icon.png'
 ];
+const ALLOWED_EXTERNAL_HOSTS = new Set([
+  'cdn.tailwindcss.com',
+  'fonts.googleapis.com',
+  'fonts.gstatic.com'
+]);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => Promise.all(
+        ASSETS.map((url) => cache.add(new Request(url, { cache: 'reload' })))
+      ))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -24,15 +33,34 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  let reqUrl;
+  try {
+    reqUrl = new URL(event.request.url);
+  } catch (e) {
+    return;
+  }
+  if (reqUrl.protocol !== 'https:' && reqUrl.protocol !== 'http:') return;
+
+  const isSameOrigin = reqUrl.origin === self.location.origin;
+  const isAllowedExternal = ALLOWED_EXTERNAL_HOSTS.has(reqUrl.hostname);
+  if (!isSameOrigin && !isAllowedExternal) return;
+
   event.respondWith(
     fetch(event.request)
       .then((res) => {
-        if (res && res.status === 200) {
+        if (res && (res.status === 200 || (isAllowedExternal && res.type === 'opaque'))) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
         }
         return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        if (event.request.mode === 'navigate') {
+          return caches.match('./index.html');
+        }
+        return new Response('', { status: 503, statusText: 'Offline' });
+      })
   );
 });

@@ -2,18 +2,78 @@ const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const MAX_BODY_CHARS = 32000;
 const MAX_AUDIO_BODY_CHARS = 5000000;
 const MAX_AUDIO_BASE64_CHARS = 4500000;
+const MIN_AUDIO_BASE64_CHARS = 100;
 const MAX_TEXT_CHARS = 28000;
 const MAX_MESSAGES = 24;
-const ALLOWED_AUDIO_MIMES = new Set([
-  'audio/webm',
-  'audio/mp4',
-  'audio/mpeg',
-  'audio/mp3',
-  'audio/wav',
-  'audio/ogg',
-  'audio/aac',
-  'audio/x-m4a'
-]);
+const UPSTREAM_TIMEOUT_MS = 35000;
+
+const MIME_NORMALIZE_MAP = {
+  'audio/webm': 'audio/webm',
+  'video/webm': 'audio/webm',
+  'audio/mp4': 'audio/mp4',
+  'video/mp4': 'audio/mp4',
+  'audio/x-m4a': 'audio/mp4',
+  'audio/m4a': 'audio/mp4',
+  'audio/mpeg': 'audio/mpeg',
+  'audio/mp3': 'audio/mpeg',
+  'audio/wav': 'audio/wav',
+  'audio/x-wav': 'audio/wav',
+  'audio/ogg': 'audio/ogg',
+  'audio/aac': 'audio/aac'
+};
+
+const SPEECH_EVAL_SCHEMA = {
+  type: 'OBJECT',
+  required: [
+    'totalScore',
+    'verdict',
+    'scores',
+    'summaryJa',
+    'transcript',
+    'goodPoints',
+    'pronunciationFixes',
+    'contentGaps',
+    'nextAction'
+  ],
+  properties: {
+    totalScore: { type: 'INTEGER' },
+    verdict: { type: 'STRING' },
+    scores: {
+      type: 'OBJECT',
+      required: [
+        'lpAlignment',
+        'starStructure',
+        'pronunciationFluency',
+        'pacingTiming',
+        'impactSpecificity'
+      ],
+      properties: {
+        lpAlignment: { type: 'INTEGER' },
+        starStructure: { type: 'INTEGER' },
+        pronunciationFluency: { type: 'INTEGER' },
+        pacingTiming: { type: 'INTEGER' },
+        impactSpecificity: { type: 'INTEGER' }
+      }
+    },
+    summaryJa: { type: 'STRING' },
+    transcript: { type: 'STRING' },
+    goodPoints: { type: 'ARRAY', items: { type: 'STRING' } },
+    pronunciationFixes: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['phrase', 'issue', 'tip'],
+        properties: {
+          phrase: { type: 'STRING' },
+          issue: { type: 'STRING' },
+          tip: { type: 'STRING' }
+        }
+      }
+    },
+    contentGaps: { type: 'ARRAY', items: { type: 'STRING' } },
+    nextAction: { type: 'STRING' }
+  }
+};
 
 function jsonResponse(body, status, headers = {}) {
   return new Response(JSON.stringify(body), {
@@ -31,6 +91,68 @@ function hasTextParts(value) {
     value.parts.every(part => part && typeof part.text === 'string');
 }
 
+function stripJsonFences(text) {
+  const trimmed = String(text || '').trim();
+  const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return match ? match[1].trim() : trimmed;
+}
+
+function clampInt(val, min, max) {
+  const n = Math.round(Number(val));
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, n));
+}
+
+function normalizeEvaluation(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const srcScores = raw.scores && typeof raw.scores === 'object' ? raw.scores : {};
+  const scores = {
+    lpAlignment: clampInt(srcScores.lpAlignment, 0, 20),
+    starStructure: clampInt(srcScores.starStructure, 0, 20),
+    pronunciationFluency: clampInt(srcScores.pronunciationFluency, 0, 20),
+    pacingTiming: clampInt(srcScores.pacingTiming, 0, 20),
+    impactSpecificity: clampInt(srcScores.impactSpecificity, 0, 20)
+  };
+  const totalScore =
+    scores.lpAlignment +
+    scores.starStructure +
+    scores.pronunciationFluency +
+    scores.pacingTiming +
+    scores.impactSpecificity;
+  const verdict = totalScore >= 88
+    ? 'Bar Raiser Ready'
+    : totalScore >= 75
+      ? 'Strong Hire'
+      : totalScore >= 60
+        ? 'Almost There'
+        : 'Needs Drill';
+  const cleanStrList = (arr) => Array.isArray(arr)
+    ? arr.map(v => String(v || '').trim()).filter(Boolean).slice(0, 5)
+    : [];
+  const pronunciationFixes = Array.isArray(raw.pronunciationFixes)
+    ? raw.pronunciationFixes
+      .filter(item => item && typeof item === 'object')
+      .map(item => ({
+        phrase: String(item.phrase || '').trim(),
+        issue: String(item.issue || '').trim(),
+        tip: String(item.tip || '').trim()
+      }))
+      .filter(item => item.phrase && item.phrase.toUpperCase() !== 'N/A')
+      .slice(0, 6)
+    : [];
+  return {
+    totalScore,
+    verdict,
+    scores,
+    summaryJa: String(raw.summaryJa || '').trim(),
+    transcript: String(raw.transcript || '').trim(),
+    goodPoints: cleanStrList(raw.goodPoints),
+    pronunciationFixes,
+    contentGaps: cleanStrList(raw.contentGaps),
+    nextAction: String(raw.nextAction || '').trim()
+  };
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin');
@@ -45,6 +167,7 @@ export default {
       'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN,
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Max-Age': '86400',
       'Vary': 'Origin'
     };
 
@@ -54,6 +177,14 @@ export default {
     if (request.method !== 'POST') {
       return messageResponse('Method not allowed.', 405, corsHeaders);
     }
+
+    const pathname = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
+    const isSpeechEval = pathname === '/evaluate-speech';
+    const isChat = pathname === '/' || pathname === '/chat';
+    if (!isSpeechEval && !isChat) {
+      return messageResponse('Endpoint not found.', 404, corsHeaders);
+    }
+
     if (!request.headers.get('Content-Type')?.toLowerCase().includes('application/json')) {
       return messageResponse('Content-Type must be application/json.', 415, corsHeaders);
     }
@@ -64,20 +195,13 @@ export default {
       return messageResponse('AI rate limit binding is not configured.', 503, corsHeaders);
     }
 
-    const pathname = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
-    const isSpeechEval = pathname === '/evaluate-speech';
-
-    const rawBody = await request.text();
     const maxLen = isSpeechEval ? MAX_AUDIO_BODY_CHARS : MAX_BODY_CHARS;
-    if (rawBody.length > maxLen) {
-      return messageResponse('Request is too large.', 413, corsHeaders);
-    }
-
-    let payload;
-    try {
-      payload = JSON.parse(rawBody);
-    } catch (error) {
-      return messageResponse('Request body must be valid JSON.', 400, corsHeaders);
+    const contentLengthHeader = request.headers.get('Content-Length');
+    if (contentLengthHeader) {
+      const contentLength = Number(contentLengthHeader);
+      if (Number.isFinite(contentLength) && contentLength > maxLen) {
+        return messageResponse('Request is too large.', 413, corsHeaders);
+      }
     }
 
     const clientIp = request.headers.get('CF-Connecting-IP');
@@ -94,10 +218,26 @@ export default {
       return messageResponse('Rate limit reached. Try again in a minute.', 429, corsHeaders);
     }
 
+    const rawBody = await request.text();
+    if (rawBody.length > maxLen) {
+      return messageResponse('Request is too large.', 413, corsHeaders);
+    }
+
+    let payload;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch (error) {
+      return messageResponse('Request body must be valid JSON.', 400, corsHeaders);
+    }
+
     let geminiRequestBody;
     if (isSpeechEval) {
-      const audioBase64 = typeof payload?.audioBase64 === 'string' ? payload.audioBase64.trim() : '';
-      const rawMime = typeof payload?.mimeType === 'string' ? payload.mimeType.split(';')[0].trim().toLowerCase() : '';
+      const audioBase64 = typeof payload?.audioBase64 === 'string'
+        ? payload.audioBase64.replace(/\s+/g, '')
+        : '';
+      const rawMime = typeof payload?.mimeType === 'string'
+        ? payload.mimeType.split(';')[0].trim().toLowerCase()
+        : '';
       const durationSec = typeof payload?.durationSec === 'number' && Number.isFinite(payload.durationSec)
         ? Math.max(0, Math.min(600, Math.round(payload.durationSec)))
         : 0;
@@ -105,13 +245,16 @@ export default {
       const question = typeof payload?.question === 'string' ? payload.question.slice(0, 500) : '';
       const story = payload?.story && typeof payload.story === 'object' ? payload.story : null;
 
-      if (!audioBase64 || audioBase64.length > MAX_AUDIO_BASE64_CHARS) {
-        return messageResponse('Audio data is missing or too large (keep under ~3 minutes).', 400, corsHeaders);
+      if (audioBase64.length < MIN_AUDIO_BASE64_CHARS || audioBase64.length > MAX_AUDIO_BASE64_CHARS) {
+        return messageResponse('Audio data is missing, too short, or too large (keep under ~3 minutes).', 400, corsHeaders);
       }
-      if (!ALLOWED_AUDIO_MIMES.has(rawMime)) {
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(audioBase64)) {
+        return messageResponse('Audio data must be valid base64.', 400, corsHeaders);
+      }
+      const normalizedMime = MIME_NORMALIZE_MAP[rawMime];
+      if (!normalizedMime) {
         return messageResponse(`Unsupported audio format: ${rawMime || 'unknown'}.`, 415, corsHeaders);
       }
-      const normalizedMime = rawMime === 'audio/x-m4a' ? 'audio/mp4' : (rawMime === 'audio/mp3' ? 'audio/mpeg' : rawMime);
 
       const safeStory = story ? {
         title: String(story.title || '').slice(0, 200),
@@ -141,18 +284,8 @@ export default {
         '4. pacingTiming (0-20): Target 90-130 seconds total; well-balanced S/T vs Action vs Result; calm speaking speed with purposeful pauses.',
         '5. impactSpecificity (0-20): Concrete metrics, tradeoffs, scale, and Bar Raiser depth.',
         'If the audio is silent, unintelligible, or under 3 seconds of speech, set totalScore <= 15 and explain clearly in summaryJa.',
-        'Respond ONLY as one JSON object with these exact keys:',
-        '{',
-        '  "totalScore": integer 0-100,',
-        '  "verdict": "Bar Raiser Ready" | "Strong Hire" | "Almost There" | "Needs Drill",',
-        '  "scores": { "lpAlignment": 0-20, "starStructure": 0-20, "pronunciationFluency": 0-20, "pacingTiming": 0-20, "impactSpecificity": 0-20 },',
-        '  "summaryJa": "2 sentences in Japanese summarizing overall performance honestly",',
-        '  "transcript": "Accurate verbatim English transcript of what the candidate actually spoke (including noticeable fillers/restarts if relevant)",',
-        '  "goodPoints": ["2-3 specific strengths in Japanese"],',
-        '  "pronunciationFixes": [{ "phrase": "English word or short phrase from the audio", "issue": "What sounded unclear or unnatural in Japanese", "tip": "Concrete pronunciation/stress/phrasing tip in Japanese + easy phonetic cue" }],',
-        '  "contentGaps": ["1-3 concrete missing facts, LP signals, or script gaps vs reference in Japanese"],',
-        '  "nextAction": "Single highest-leverage focus for the very next attempt in Japanese"',
-        '}',
+        'For verdict, use one of: "Bar Raiser Ready" (>=88), "Strong Hire" (75-87), "Almost There" (60-74), or "Needs Drill" (<60).',
+        'Write summaryJa, goodPoints, pronunciationFixes (issue & tip), contentGaps, and nextAction in natural, concise Japanese. Write transcript as an accurate verbatim English transcript.',
         'Keep every string concise, specific to this exact recording, and constructive.'
       ].join(' ');
 
@@ -175,7 +308,8 @@ export default {
         generationConfig: {
           temperature: 0.2,
           responseMimeType: 'application/json',
-          maxOutputTokens: 2500
+          responseSchema: SPEECH_EVAL_SCHEMA,
+          maxOutputTokens: 4096
         }
       };
     } else {
@@ -201,22 +335,32 @@ export default {
         contents: payload.contents,
         generationConfig: {
           responseMimeType: 'application/json',
-          maxOutputTokens: 2048
+          maxOutputTokens: 3072
         }
       };
     }
 
     let upstream;
     try {
-      upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+      const fetchOpts = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-goog-api-key': env.GEMINI_API_KEY
         },
         body: JSON.stringify(geminiRequestBody)
-      });
+      };
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        fetchOpts.signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
+      }
+      upstream = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+        fetchOpts
+      );
     } catch (error) {
+      if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+        return messageResponse('Gemini API timed out. Try a shorter recording or retry.', 504, corsHeaders);
+      }
       return messageResponse('Could not connect to Gemini API.', 502, corsHeaders);
     }
 
@@ -236,14 +380,41 @@ export default {
       return messageResponse(message, upstream.status === 429 ? 429 : 502, corsHeaders);
     }
 
-    const parts = result.candidates?.[0]?.content?.parts;
-    const text = Array.isArray(parts)
-      ? parts.map(part => typeof part.text === 'string' ? part.text : '').join('')
+    const candidate = result.candidates?.[0];
+    const finishReason = candidate?.finishReason;
+    if (finishReason === 'MAX_TOKENS') {
+      return messageResponse('Gemini output was truncated (MAX_TOKENS). Please try again with a slightly shorter input.', 502, corsHeaders);
+    }
+    if (finishReason === 'SAFETY' || finishReason === 'RECITATION') {
+      return messageResponse(`Gemini blocked the response (${finishReason}).`, 502, corsHeaders);
+    }
+
+    const parts = candidate?.content?.parts;
+    const rawText = Array.isArray(parts)
+      ? parts
+        .filter(part => part && !part.thought && typeof part.text === 'string')
+        .map(part => part.text)
+        .join('')
       : '';
-    if (!text) {
+    const cleanedText = stripJsonFences(rawText);
+    if (!cleanedText) {
       return messageResponse('Gemini returned no text. Check the prompt and safety settings.', 502, corsHeaders);
     }
 
-    return jsonResponse({ text }, 200, corsHeaders);
+    if (isSpeechEval) {
+      let parsedEval;
+      try {
+        parsedEval = JSON.parse(cleanedText);
+      } catch (error) {
+        return messageResponse('Gemini returned malformed evaluation JSON. Please retry.', 502, corsHeaders);
+      }
+      const normalized = normalizeEvaluation(parsedEval);
+      if (!normalized) {
+        return messageResponse('Gemini evaluation payload was incomplete. Please retry.', 502, corsHeaders);
+      }
+      return jsonResponse({ text: JSON.stringify(normalized) }, 200, corsHeaders);
+    }
+
+    return jsonResponse({ text: cleanedText }, 200, corsHeaders);
   }
 };
