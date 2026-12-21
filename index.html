@@ -265,6 +265,16 @@
       box-shadow: inset 0 -2px 0 var(--p-indigo-bar);
       border-radius: 4px;
     }
+    .lp-sent-loading {
+      background-color: color-mix(in srgb, var(--p-indigo-bar) 9%, transparent) !important;
+      box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--p-indigo-bar) 45%, transparent);
+      border-radius: 4px;
+      animation: ttsPulse 1.1s ease-in-out infinite;
+    }
+    @keyframes ttsPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.62; }
+    }
 
     .lp-u-indigo { text-decoration-color: color-mix(in srgb, var(--p-indigo-bar) 80%, transparent); }
     .lp-u-teal { text-decoration-color: color-mix(in srgb, var(--p-teal-bar) 80%, transparent); }
@@ -1698,6 +1708,7 @@
           theme: state.theme,
           langMode: state.langMode,
           ttsRate: state.ttsRate,
+          ttsVoice: state.ttsVoice,
           ttsShadowMode: state.ttsShadowMode,
           drillMicOn: state.drillMicOn,
           stories: state.stories,
@@ -1773,6 +1784,17 @@
     }
 
     const TTS_RATES = [0.75, 0.85, 0.95, 1.0, 1.1];
+    const TTS_VOICES = [
+      { id: 'Charon', short: 'Charon', label: 'Charon (Male · Calm)' },
+      { id: 'Puck', short: 'Puck', label: 'Puck (Male · Warm)' },
+      { id: 'Orus', short: 'Orus', label: 'Orus (Male · Crisp)' },
+      { id: 'Fenrir', short: 'Fenrir', label: 'Fenrir (Male · Confident)' },
+      { id: 'Kore', short: 'Kore', label: 'Kore (Female · Clear)' },
+      { id: 'Aoede', short: 'Aoede', label: 'Aoede (Female · Natural)' },
+      { id: 'device', short: 'Device', label: 'Device (Offline fallback)' }
+    ];
+    const TTS_AUDIO_CACHE_NAME = 'story-bank-tts-audio-v1';
+    const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
     let saved = null;
     const state = {
       theme: (() => {
@@ -1816,6 +1838,7 @@
       scriptFocusMode: 'active',
       scriptEditLines: false,
       ttsRate: 0.95,
+      ttsVoice: 'Charon',
       ttsShadowMode: false, // false=Play All, true=1-Sentence Shadow
       editStashedAngles: null,
       // Drill
@@ -1884,18 +1907,200 @@
     // ==================== MODEL ENGLISH AUDIO ENGINE (PLAY ALL + 1-SENTENCE SHADOW) ====================
     const scriptTts = {
       active: false,
+      loading: false,
       runId: 0,
       storyId: null,
       containerId: null,
       currentKey: null,
       lastKey: null,
       currentUtterance: null,
+      abortCtrl: null,
       deferTimer: null,
       singleSentence: false,
       voices: [],
       queue: [],
-      index: 0
+      index: 0,
+      fallbackNotified: false
     };
+
+    const ttsAudio = (typeof Audio !== 'undefined') ? new Audio() : null;
+    if (ttsAudio) {
+      ttsAudio.preload = 'auto';
+      try { ttsAudio.playsInline = true; } catch (e) {}
+    }
+    let ttsAudioUnlocked = false;
+    const ttsBlobUrlCache = new Map();
+    const ttsInFlight = new Map();
+
+    function primeTtsAudioOnGesture() {
+      if (!ttsAudio || ttsAudioUnlocked) return;
+      try {
+        ttsAudio.src = SILENT_WAV_DATA_URI;
+        ttsAudio.muted = true;
+        const p = ttsAudio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (ttsAudio.src === SILENT_WAV_DATA_URI) {
+              ttsAudio.pause();
+            }
+            ttsAudio.muted = false;
+            ttsAudioUnlocked = true;
+          }).catch(() => {
+            ttsAudio.muted = false;
+          });
+        } else {
+          ttsAudio.muted = false;
+          ttsAudioUnlocked = true;
+        }
+      } catch (e) {
+        try { ttsAudio.muted = false; } catch (err) {}
+      }
+    }
+
+    function getTtsVoiceMeta(id) {
+      return TTS_VOICES.find(v => v.id === id) || TTS_VOICES[0];
+    }
+
+    function hashTtsKey(str) {
+      let h1 = 0xdeadbeef ^ str.length;
+      let h2 = 0x41c6ce57 ^ str.length;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (h2 >>> 0).toString(36) + '-' + (h1 >>> 0).toString(36);
+    }
+
+    function putTtsBlobUrl(cacheKey, blob) {
+      if (ttsBlobUrlCache.has(cacheKey)) {
+        const existing = ttsBlobUrlCache.get(cacheKey);
+        ttsBlobUrlCache.delete(cacheKey);
+        ttsBlobUrlCache.set(cacheKey, existing);
+        return existing;
+      }
+      if (ttsBlobUrlCache.size >= 60) {
+        const oldestKey = ttsBlobUrlCache.keys().next().value;
+        const oldestUrl = ttsBlobUrlCache.get(oldestKey);
+        ttsBlobUrlCache.delete(oldestKey);
+        try { if (oldestUrl) URL.revokeObjectURL(oldestUrl); } catch (e) {}
+      }
+      const objUrl = URL.createObjectURL(blob);
+      ttsBlobUrlCache.set(cacheKey, objUrl);
+      return objUrl;
+    }
+
+    async function fetchNeuralTtsBlobUrl(rawText, voiceId, signal) {
+      const text = String(rawText || '').trim();
+      if (!text) throw new Error('Empty text');
+      const voice = getTtsVoiceMeta(voiceId).id;
+      const cacheKey = voice + '::' + hashTtsKey(text);
+      if (ttsBlobUrlCache.has(cacheKey)) {
+        return ttsBlobUrlCache.get(cacheKey);
+      }
+      const cacheReqUrl = 'https://story-bank-tts.local/v1/' + encodeURIComponent(voice) + '/' + hashTtsKey(text);
+      if (typeof caches !== 'undefined') {
+        try {
+          const cache = await caches.open(TTS_AUDIO_CACHE_NAME);
+          const hit = await cache.match(cacheReqUrl);
+          if (hit) {
+            const blob = await hit.blob();
+            if (blob && blob.size > 44) return putTtsBlobUrl(cacheKey, blob);
+          }
+        } catch (e) {}
+      }
+      if (ttsInFlight.has(cacheKey)) {
+        return ttsInFlight.get(cacheKey);
+      }
+      const workerUrl = getWorkerUrlOrDefault();
+      if (!workerUrl) throw new Error('No Worker URL');
+
+      const reqPromise = (async () => {
+        const res = await fetch(workerUrl + '/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: text.slice(0, 1500), voice }),
+          signal
+        });
+        if (!res.ok) {
+          let errMsg = 'TTS HTTP ' + res.status;
+          try {
+            const errJson = await res.json();
+            if (errJson && errJson.error && errJson.error.message) errMsg = errJson.error.message;
+          } catch (e) {}
+          throw new Error(errMsg);
+        }
+        const blob = await res.blob();
+        if (!blob || blob.size <= 44) throw new Error('Empty audio payload');
+        if (typeof caches !== 'undefined') {
+          try {
+            const cache = await caches.open(TTS_AUDIO_CACHE_NAME);
+            await cache.put(cacheReqUrl, new Response(blob, {
+              headers: { 'Content-Type': blob.type || 'audio/wav' }
+            }));
+          } catch (e) {}
+        }
+        return putTtsBlobUrl(cacheKey, blob);
+      })();
+
+      ttsInFlight.set(cacheKey, reqPromise);
+      try {
+        return await reqPromise;
+      } finally {
+        if (ttsInFlight.get(cacheKey) === reqPromise) ttsInFlight.delete(cacheKey);
+      }
+    }
+
+    function prefetchNeuralTts(text) {
+      if (state.ttsVoice === 'device' || !text || !text.trim()) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      fetchNeuralTtsBlobUrl(text, state.ttsVoice).catch(() => {});
+    }
+
+    function applyLivePlaybackRate() {
+      if (!ttsAudio) return;
+      try {
+        ttsAudio.playbackRate = state.ttsRate;
+        if ('preservesPitch' in ttsAudio) ttsAudio.preservesPitch = true;
+        if ('webkitPreservesPitch' in ttsAudio) ttsAudio.webkitPreservesPitch = true;
+      } catch (e) {}
+    }
+
+    function playAudioUrl(url, onEnd, onError) {
+      if (!ttsAudio) {
+        if (onError) onError(new Error('Audio element unavailable'));
+        return;
+      }
+      ttsAudio.onended = null;
+      ttsAudio.onerror = null;
+      try { ttsAudio.pause(); } catch (e) {}
+      ttsAudio.muted = false;
+      ttsAudio.src = url;
+      applyLivePlaybackRate();
+      ttsAudio.onended = () => {
+        ttsAudio.onended = null;
+        ttsAudio.onerror = null;
+        if (onEnd) onEnd();
+      };
+      ttsAudio.onerror = (ev) => {
+        ttsAudio.onended = null;
+        ttsAudio.onerror = null;
+        if (onError) onError(ev || new Error('Audio playback failed'));
+      };
+      const playPromise = ttsAudio.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise.then(() => {
+          ttsAudioUnlocked = true;
+          applyLivePlaybackRate();
+        }).catch((err) => {
+          ttsAudio.onended = null;
+          ttsAudio.onerror = null;
+          if (onError) onError(err);
+        });
+      }
+    }
 
     function refreshTtsVoices() {
       try {
@@ -1926,9 +2131,11 @@
         || null;
     }
 
-    function speakShortSnippet(text) {
-      if (!('speechSynthesis' in window) || !text || !text.trim()) return;
-      stopScriptTts();
+    function speakWithDeviceFallback(text, onEnd, onError) {
+      if (!('speechSynthesis' in window) || !text || !text.trim()) {
+        if (onError) onError();
+        return;
+      }
       try {
         if (window.speechSynthesis.speaking || window.speechSynthesis.pending) window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(text.trim());
@@ -1936,9 +2143,54 @@
         u.rate = state.ttsRate;
         const v = getBestEnglishVoice();
         if (v) u.voice = v;
+        u.onend = () => {
+          scriptTts.currentUtterance = null;
+          if (onEnd) onEnd();
+        };
+        u.onerror = (ev) => {
+          const errCode = ev && ev.error ? String(ev.error) : '';
+          if (errCode === 'interrupted' || errCode === 'canceled') return;
+          scriptTts.currentUtterance = null;
+          if (onError) onError(ev);
+        };
         scriptTts.currentUtterance = u;
         window.speechSynthesis.speak(u);
-      } catch (e) {}
+      } catch (e) {
+        if (onError) onError(e);
+      }
+    }
+
+    function speakShortSnippet(text) {
+      const clean = String(text || '').trim();
+      if (!clean) return;
+      primeTtsAudioOnGesture();
+      stopScriptTts();
+      const runId = ++scriptTts.runId;
+      if (state.ttsVoice === 'device' || !ttsAudio || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        speakWithDeviceFallback(clean);
+        return;
+      }
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      scriptTts.abortCtrl = ctrl;
+      fetchNeuralTtsBlobUrl(clean, state.ttsVoice, ctrl ? ctrl.signal : undefined)
+        .then((url) => {
+          if (scriptTts.runId !== runId) return;
+          scriptTts.abortCtrl = null;
+          playAudioUrl(url, null, () => {
+            if (scriptTts.runId !== runId) return;
+            speakWithDeviceFallback(clean);
+          });
+        })
+        .catch((err) => {
+          if (scriptTts.runId !== runId) return;
+          if (err && err.name === 'AbortError') return;
+          scriptTts.abortCtrl = null;
+          if (!scriptTts.fallbackNotified) {
+            scriptTts.fallbackNotified = true;
+            showToast('AI voice unavailable — using device voice');
+          }
+          speakWithDeviceFallback(clean);
+        });
     }
 
     function getFlatPlayableSentences(story) {
@@ -1956,7 +2208,9 @@
     }
 
     function syncScriptTtsUiInPlace(targetContainerId) {
-      document.querySelectorAll('.lp-sent-speaking, .lp-sent-last').forEach(el => el.classList.remove('lp-sent-speaking', 'lp-sent-last'));
+      document.querySelectorAll('.lp-sent-speaking, .lp-sent-loading, .lp-sent-last').forEach(el => {
+        el.classList.remove('lp-sent-speaking', 'lp-sent-loading', 'lp-sent-last');
+      });
       const ids = targetContainerId ? [targetContainerId] : ['ws-panel-script', 'reveal-script-body'];
       ids.forEach(cid => {
         const container = document.getElementById(cid);
@@ -1964,12 +2218,12 @@
         const activeHere = scriptTts.active && scriptTts.containerId === cid;
         const btn = container.querySelector('[data-script-tts-toggle]');
         if (btn) {
-          btn.textContent = activeHere ? 'Stop' : 'Play';
+          btn.textContent = activeHere ? (scriptTts.loading ? 'Loading…' : 'Stop') : 'Play';
           btn.className = (activeHere ? 'btn-primary' : 'btn-ghost') + ' h-9 rounded-lg px-3 text-xs font-semibold transition';
         }
         if (activeHere && scriptTts.currentKey) {
           const el = container.querySelector('[data-sent-key="' + CSS.escape(scriptTts.currentKey) + '"]');
-          if (el) el.classList.add('lp-sent-speaking');
+          if (el) el.classList.add(scriptTts.loading ? 'lp-sent-loading' : 'lp-sent-speaking');
         } else if (!activeHere && scriptTts.lastKey) {
           const lastEl = container.querySelector('[data-sent-key="' + CSS.escape(scriptTts.lastKey) + '"]');
           if (lastEl) lastEl.classList.add('lp-sent-last');
@@ -1978,7 +2232,7 @@
       const dockLbl = document.getElementById('dock-listen-label');
       const dockBtn = document.getElementById('dock-listen-btn');
       const activeInDrawer = scriptTts.active && scriptTts.containerId === 'ws-panel-script';
-      if (dockLbl) dockLbl.textContent = activeInDrawer ? 'Stop' : 'Listen';
+      if (dockLbl) dockLbl.textContent = activeInDrawer ? (scriptTts.loading ? 'Loading…' : 'Stop') : 'Listen';
       if (dockBtn) {
         dockBtn.className = (activeInDrawer ? 'btn-primary' : 'btn-ghost') + ' flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition';
       }
@@ -1990,19 +2244,42 @@
       else if (!keepLast) scriptTts.lastKey = null;
       scriptTts.runId += 1;
       if (scriptTts.deferTimer) { clearTimeout(scriptTts.deferTimer); scriptTts.deferTimer = null; }
+      if (scriptTts.abortCtrl) {
+        try { scriptTts.abortCtrl.abort(); } catch (e) {}
+        scriptTts.abortCtrl = null;
+      }
       const wasActive = scriptTts.active;
       scriptTts.active = false;
+      scriptTts.loading = false;
       scriptTts.currentKey = null;
       scriptTts.currentUtterance = null;
       scriptTts.storyId = null;
       scriptTts.containerId = null;
       scriptTts.queue = [];
+      if (ttsAudio) {
+        try {
+          ttsAudio.onended = null;
+          ttsAudio.onerror = null;
+          ttsAudio.pause();
+          ttsAudio.currentTime = 0;
+        } catch (e) {}
+      }
       try {
         if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
           window.speechSynthesis.cancel();
         }
       } catch (e) {}
       if (wasActive && !skipDomSync) syncScriptTtsUiInPlace(prevContainer);
+    }
+
+    function advanceScriptQueue(runId) {
+      if (!scriptTts.active || scriptTts.runId !== runId) return;
+      if (scriptTts.singleSentence) {
+        stopScriptTts(false, true);
+        return;
+      }
+      scriptTts.index += 1;
+      speakScriptQueueItem(runId);
     }
 
     function speakScriptQueueItem(runId) {
@@ -2014,44 +2291,79 @@
       const item = scriptTts.queue[scriptTts.index];
       scriptTts.currentKey = item.mapKey;
       const container = document.getElementById(scriptTts.containerId);
-      if (container) {
-        container.querySelectorAll('.lp-sent-speaking').forEach(el => el.classList.remove('lp-sent-speaking'));
+      const scrollActiveIntoView = () => {
+        if (!container) return;
         const el = container.querySelector('[data-sent-key="' + CSS.escape(item.mapKey) + '"]');
         if (el) {
-          el.classList.add('lp-sent-speaking');
           try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
         }
+      };
+
+      const useDevice = state.ttsVoice === 'device' || !ttsAudio || (typeof navigator !== 'undefined' && navigator.onLine === false);
+      if (useDevice) {
+        scriptTts.loading = false;
+        syncScriptTtsUiInPlace(scriptTts.containerId);
+        scrollActiveIntoView();
+        speakWithDeviceFallback(
+          item.text,
+          () => advanceScriptQueue(runId),
+          () => { if (scriptTts.active && scriptTts.runId === runId) stopScriptTts(); }
+        );
+        return;
       }
-      const utter = new SpeechSynthesisUtterance(item.text);
-      utter.lang = 'en-US';
-      utter.rate = state.ttsRate;
-      const voice = getBestEnglishVoice();
-      if (voice) utter.voice = voice;
-      scriptTts.currentUtterance = utter;
-      utter.onend = () => {
-        if (!scriptTts.active || scriptTts.runId !== runId) return;
-        scriptTts.currentUtterance = null;
-        if (scriptTts.singleSentence) {
-          stopScriptTts(false, true);
-          return;
-        }
-        scriptTts.index += 1;
-        speakScriptQueueItem(runId);
-      };
-      utter.onerror = (ev) => {
-        if (!scriptTts.active || scriptTts.runId !== runId) return;
-        const errCode = ev && ev.error ? String(ev.error) : '';
-        if (errCode === 'interrupted' || errCode === 'canceled') return;
-        stopScriptTts();
-      };
-      window.speechSynthesis.speak(utter);
+
+      scriptTts.loading = true;
+      syncScriptTtsUiInPlace(scriptTts.containerId);
+      scrollActiveIntoView();
+
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      scriptTts.abortCtrl = ctrl;
+
+      fetchNeuralTtsBlobUrl(item.text, state.ttsVoice, ctrl ? ctrl.signal : undefined)
+        .then((url) => {
+          if (!scriptTts.active || scriptTts.runId !== runId) return;
+          scriptTts.abortCtrl = null;
+          scriptTts.loading = false;
+          syncScriptTtsUiInPlace(scriptTts.containerId);
+
+          // Prefetch next sentence immediately while current sentence plays so Flow mode has zero gap
+          if (!scriptTts.singleSentence && scriptTts.index + 1 < scriptTts.queue.length) {
+            prefetchNeuralTts(scriptTts.queue[scriptTts.index + 1].text);
+          }
+
+          playAudioUrl(
+            url,
+            () => advanceScriptQueue(runId),
+            () => {
+              if (!scriptTts.active || scriptTts.runId !== runId) return;
+              speakWithDeviceFallback(
+                item.text,
+                () => advanceScriptQueue(runId),
+                () => { if (scriptTts.active && scriptTts.runId === runId) stopScriptTts(); }
+              );
+            }
+          );
+        })
+        .catch((err) => {
+          if (!scriptTts.active || scriptTts.runId !== runId) return;
+          if (err && err.name === 'AbortError') return;
+          scriptTts.abortCtrl = null;
+          scriptTts.loading = false;
+          syncScriptTtsUiInPlace(scriptTts.containerId);
+          if (!scriptTts.fallbackNotified) {
+            scriptTts.fallbackNotified = true;
+            showToast('AI voice unavailable — using device voice');
+          }
+          speakWithDeviceFallback(
+            item.text,
+            () => advanceScriptQueue(runId),
+            () => { if (scriptTts.active && scriptTts.runId === runId) stopScriptTts(); }
+          );
+        });
     }
 
     function startScriptTts(story, startKey, containerId, forceSingle = null) {
-      if (!('speechSynthesis' in window)) {
-        showToast('Speech synthesis unavailable in this browser');
-        return;
-      }
+      primeTtsAudioOnGesture();
       const single = forceSingle !== null ? forceSingle : (Boolean(startKey) && state.ttsShadowMode);
       if (scriptTts.active && scriptTts.storyId === story.id && scriptTts.containerId === containerId && startKey && scriptTts.currentKey === startKey && !single) {
         stopScriptTts();
@@ -2067,7 +2379,7 @@
         const found = queue.findIndex(item => item.mapKey === startKey);
         if (found !== -1) startIdx = found;
       }
-      const wasBusy = Boolean(scriptTts.active || window.speechSynthesis.speaking || window.speechSynthesis.pending);
+      const wasBusy = Boolean(scriptTts.active || ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)));
       stopScriptTts(true);
       const runId = ++scriptTts.runId;
       scriptTts.active = true;
@@ -2078,7 +2390,7 @@
       scriptTts.index = startIdx;
       scriptTts.currentKey = queue[startIdx].mapKey;
       syncScriptTtsUiInPlace(containerId);
-      if (wasBusy) {
+      if (wasBusy && state.ttsVoice === 'device') {
         scriptTts.deferTimer = setTimeout(() => {
           scriptTts.deferTimer = null;
           speakScriptQueueItem(runId);
@@ -2109,11 +2421,14 @@
       const isPlayingHere = scriptTts.active && scriptTts.containerId === containerId && scriptTts.storyId === story.id;
       const hasManualOverrides = story.scriptLpMap && Object.keys(story.scriptLpMap).length > 0;
 
-      // Single sleek transport bar (Audio + Shadow Mode + LP Underline Toggle + Copy)
+      const voiceMeta = getTtsVoiceMeta(state.ttsVoice);
+      const voiceBtnLabel = voiceMeta.id === 'device' ? 'Device' : ('AI · ' + voiceMeta.short);
+      // Single sleek transport bar (Audio + Voice + Shadow Mode + Speed + LP Underline Toggle + Copy)
       const toolbarHtml = `
         <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3" style="border-color: var(--border);">
           <div class="flex flex-wrap items-center gap-1.5">
-            ${editMode ? '' : `<button type="button" data-script-tts-toggle class="${isPlayingHere ? 'btn-primary' : 'btn-ghost'} h-9 rounded-lg px-3 text-xs font-semibold transition">${isPlayingHere ? 'Stop' : 'Play'}</button>`}
+            ${editMode ? '' : `<button type="button" data-script-tts-toggle class="${isPlayingHere ? 'btn-primary' : 'btn-ghost'} h-9 rounded-lg px-3 text-xs font-semibold transition">${isPlayingHere ? (scriptTts.loading ? 'Loading…' : 'Stop') : 'Play'}</button>`}
+            ${editMode ? '' : `<button type="button" data-script-tts-voice class="btn-ghost h-9 rounded-lg px-2.5 text-xs font-semibold transition" title="Switch natural AI voice (${escapeHtml(voiceMeta.label)})">${escapeHtml(voiceBtnLabel)}</button>`}
             ${editMode ? '' : `<button type="button" data-script-tts-shadow class="${state.ttsShadowMode ? 'btn-primary' : 'btn-ghost'} h-9 rounded-lg px-2.5 text-xs font-semibold transition" title="1-Sentence Shadow mode: tap any sentence to play just that sentence">${state.ttsShadowMode ? '1-Sent' : 'Flow'}</button>`}
             ${editMode ? '' : `<button type="button" data-script-tts-rate class="btn-ghost tabular h-9 rounded-lg px-2.5 text-xs font-semibold" title="Playback speed">${state.ttsRate.toFixed(2).replace(/0$/, '')}x</button>`}
           </div>
@@ -2162,7 +2477,7 @@
           }
           if (allowEdit && editMode && showLines) classes.push('lp-sent-editable');
           else classes.push('lp-sent-playable');
-          if (isSpeaking) classes.push('lp-sent-speaking');
+          if (isSpeaking) classes.push(scriptTts.loading ? 'lp-sent-loading' : 'lp-sent-speaking');
 
           // Zero inline pill clutter during calm reading: show pills ONLY when manually editing LP tags!
           const tagHtml = (editMode && visibleLine)
@@ -4295,6 +4610,19 @@
         else startScriptTts(story, scriptTts.lastKey, 'reveal-script-body', false);
         return;
       }
+      if (e.target.closest('[data-script-tts-voice]')) {
+        const idx = TTS_VOICES.findIndex(v => v.id === state.ttsVoice);
+        const next = TTS_VOICES[(idx + 1) % TTS_VOICES.length];
+        state.ttsVoice = next.id;
+        scriptTts.fallbackNotified = false;
+        savePersisted();
+        showToast('Voice: ' + next.label);
+        if (scriptTts.active && story && scriptTts.containerId === 'reveal-script-body') {
+          startScriptTts(story, scriptTts.currentKey, 'reveal-script-body');
+        }
+        renderDrillScriptOnly();
+        return;
+      }
       if (e.target.closest('[data-script-tts-shadow]')) {
         state.ttsShadowMode = !state.ttsShadowMode;
         savePersisted();
@@ -4305,7 +4633,11 @@
         state.ttsRate = TTS_RATES[(TTS_RATES.indexOf(state.ttsRate) + 1) % TTS_RATES.length];
         savePersisted();
         if (scriptTts.active && story && scriptTts.containerId === 'reveal-script-body') {
-          startScriptTts(story, scriptTts.currentKey, 'reveal-script-body');
+          if (state.ttsVoice !== 'device' && ttsAudio && !ttsAudio.paused) {
+            applyLivePlaybackRate();
+          } else {
+            startScriptTts(story, scriptTts.currentKey, 'reveal-script-body');
+          }
         }
         renderDrillScriptOnly();
         return;
@@ -4515,6 +4847,19 @@
         else startScriptTts(story, scriptTts.lastKey, 'ws-panel-script', false);
         return;
       }
+      if (e.target.closest('[data-script-tts-voice]')) {
+        const idx = TTS_VOICES.findIndex(v => v.id === state.ttsVoice);
+        const next = TTS_VOICES[(idx + 1) % TTS_VOICES.length];
+        state.ttsVoice = next.id;
+        scriptTts.fallbackNotified = false;
+        savePersisted();
+        showToast('Voice: ' + next.label);
+        if (scriptTts.active && scriptTts.containerId === 'ws-panel-script') {
+          startScriptTts(story, scriptTts.currentKey, 'ws-panel-script');
+        }
+        renderDrawerScriptOnly();
+        return;
+      }
       if (e.target.closest('[data-script-tts-shadow]')) {
         state.ttsShadowMode = !state.ttsShadowMode;
         savePersisted();
@@ -4526,7 +4871,11 @@
         state.ttsRate = TTS_RATES[(TTS_RATES.indexOf(state.ttsRate) + 1) % TTS_RATES.length];
         savePersisted();
         if (scriptTts.active && scriptTts.containerId === 'ws-panel-script') {
-          startScriptTts(story, scriptTts.currentKey, 'ws-panel-script');
+          if (state.ttsVoice !== 'device' && ttsAudio && !ttsAudio.paused) {
+            applyLivePlaybackRate();
+          } else {
+            startScriptTts(story, scriptTts.currentKey, 'ws-panel-script');
+          }
         }
         renderDrawerScriptOnly();
         return;
@@ -5133,6 +5482,7 @@
       if (saved && (saved.theme === 'dark' || saved.theme === 'light')) state.theme = saved.theme;
       state.langMode = (saved && (saved.langMode === 'en' || saved.langMode === 'bilingual')) ? saved.langMode : 'bilingual';
       state.ttsRate = (saved && typeof saved.ttsRate === 'number' && TTS_RATES.includes(saved.ttsRate)) ? saved.ttsRate : 0.95;
+      state.ttsVoice = (saved && typeof saved.ttsVoice === 'string' && TTS_VOICES.some(v => v.id === saved.ttsVoice)) ? saved.ttsVoice : 'Charon';
       state.ttsShadowMode = Boolean(saved && saved.ttsShadowMode);
       state.drillMicOn = (saved && typeof saved.drillMicOn === 'boolean') ? saved.drillMicOn : true;
       state.vaultSyncedAt = (saved && saved.vaultSyncedAt) ? saved.vaultSyncedAt : 0;
