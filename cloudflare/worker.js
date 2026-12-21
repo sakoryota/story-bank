@@ -33,6 +33,7 @@ const SPEECH_EVAL_SCHEMA = {
     'goodPoints',
     'pronunciationFixes',
     'contentGaps',
+    'iOwnershipNote',
     'nextAction'
   ],
   properties: {
@@ -71,6 +72,7 @@ const SPEECH_EVAL_SCHEMA = {
       }
     },
     contentGaps: { type: 'ARRAY', items: { type: 'STRING' } },
+    iOwnershipNote: { type: 'STRING' },
     nextAction: { type: 'STRING' }
   }
 };
@@ -149,6 +151,7 @@ function normalizeEvaluation(raw) {
     goodPoints: cleanStrList(raw.goodPoints),
     pronunciationFixes,
     contentGaps: cleanStrList(raw.contentGaps),
+    iOwnershipNote: String(raw.iOwnershipNote || '').trim(),
     nextAction: String(raw.nextAction || '').trim()
   };
 }
@@ -243,6 +246,7 @@ export default {
         : 0;
       const targetLp = typeof payload?.targetLp === 'string' ? payload.targetLp.slice(0, 120) : '';
       const question = typeof payload?.question === 'string' ? payload.question.slice(0, 500) : '';
+      const langMode = payload?.langMode === 'en' ? 'en' : 'bilingual';
       const story = payload?.story && typeof payload.story === 'object' ? payload.story : null;
 
       if (audioBase64.length < MIN_AUDIO_BASE64_CHARS || audioBase64.length > MAX_AUDIO_BASE64_CHARS) {
@@ -285,7 +289,9 @@ export default {
         '5. impactSpecificity (0-20): Concrete metrics, tradeoffs, scale, and Bar Raiser depth.',
         'If the audio is silent, unintelligible, or under 3 seconds of speech, set totalScore <= 15 and explain clearly in summaryJa.',
         'For verdict, use one of: "Bar Raiser Ready" (>=88), "Strong Hire" (75-87), "Almost There" (60-74), or "Needs Drill" (<60).',
-        'Write summaryJa, goodPoints, pronunciationFixes (issue & tip), contentGaps, and nextAction in natural, concise Japanese. Write transcript as an accurate verbatim English transcript.',
+        langMode === 'en'
+          ? 'Write summaryJa, goodPoints, pronunciationFixes (issue & tip), contentGaps, iOwnershipNote (1 concise sentence auditing "I" vs vague "We" ownership in the audio, quoting any vague "we" phrase if present), and nextAction in crisp, natural English. Write transcript as an accurate verbatim English transcript.'
+          : 'Write summaryJa, goodPoints, pronunciationFixes (issue & tip), contentGaps, iOwnershipNote (1 concise sentence auditing "I" vs vague "We" ownership in the audio, quoting any vague "we" phrase if present), and nextAction in natural, concise Japanese. Write transcript as an accurate verbatim English transcript.',
         'Keep every string concise, specific to this exact recording, and constructive.'
       ].join(' ');
 
