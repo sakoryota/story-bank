@@ -310,7 +310,21 @@
     .lp-sent-editable { cursor: pointer; padding: 1px 2px; }
     .lp-sent-editable:hover { background-color: var(--bg-hover); }
     .lp-sent-playable { cursor: pointer; }
-    .lp-sent-playable:hover { background-color: color-mix(in srgb, var(--bg-hover) 68%, transparent); }
+    .lp-sent-playable:hover { background-color: color-mix(in srgb, var(--bg-hover) 38%, transparent); }
+    .tts-word {
+      border-radius: 3px;
+      transition: background-color 0.12s ease;
+    }
+    @media (hover: hover) {
+      .lp-sent-playable .tts-word:hover {
+        background-color: color-mix(in srgb, var(--p-indigo-bar) 20%, transparent);
+      }
+    }
+    .tts-word-start {
+      background-color: color-mix(in srgb, var(--p-indigo-bar) 28%, transparent) !important;
+      box-shadow: inset 0 -2px 0 var(--p-indigo-bar);
+      border-radius: 3px;
+    }
     .lp-sent-speaking {
       background-color: color-mix(in srgb, var(--p-indigo-bar) 16%, transparent) !important;
       box-shadow: inset 0 -2px 0 var(--p-indigo-bar);
@@ -2094,6 +2108,9 @@
       sliceUrl: null,
       pendingStartIdx: 0,
       pendingSingle: false,
+      startSentKey: null,
+      startCharOffset: 0,
+      lastCharOffset: 0,
       webAudioSource: null,
       webAudioStartCtxTime: 0,
       webAudioOffsetAtMark: 0,
@@ -3061,8 +3078,8 @@
     }
 
     function syncScriptTtsUiInPlace(targetContainerId) {
-      document.querySelectorAll('.lp-sent-speaking, .lp-sent-loading, .lp-sent-last').forEach(el => {
-        el.classList.remove('lp-sent-speaking', 'lp-sent-loading', 'lp-sent-last');
+      document.querySelectorAll('.lp-sent-speaking, .lp-sent-loading, .lp-sent-last, .tts-word-start').forEach(el => {
+        el.classList.remove('lp-sent-speaking', 'lp-sent-loading', 'lp-sent-last', 'tts-word-start');
       });
       const ids = targetContainerId ? [targetContainerId] : ['ws-panel-script', 'reveal-script-body'];
       ids.forEach(cid => {
@@ -3076,7 +3093,13 @@
         }
         if (activeHere && scriptTts.currentKey) {
           const el = container.querySelector('[data-sent-key="' + CSS.escape(scriptTts.currentKey) + '"]');
-          if (el) el.classList.add(scriptTts.loading ? 'lp-sent-loading' : 'lp-sent-speaking');
+          if (el) {
+            el.classList.add(scriptTts.loading ? 'lp-sent-loading' : 'lp-sent-speaking');
+            if (scriptTts.startCharOffset > 0 && scriptTts.currentKey === scriptTts.startSentKey) {
+              const wordEl = el.querySelector('[data-word-off="' + scriptTts.startCharOffset + '"]');
+              if (wordEl) wordEl.classList.add('tts-word-start');
+            }
+          }
         } else if (!activeHere && scriptTts.lastKey) {
           const lastEl = container.querySelector('[data-sent-key="' + CSS.escape(scriptTts.lastKey) + '"]');
           if (lastEl) lastEl.classList.add('lp-sent-last');
@@ -3093,8 +3116,13 @@
 
     function stopScriptTts(skipDomSync = false, keepLast = false) {
       const prevContainer = scriptTts.containerId;
-      if (keepLast && scriptTts.currentKey) scriptTts.lastKey = scriptTts.currentKey;
-      else if (!keepLast) scriptTts.lastKey = null;
+      if (keepLast && scriptTts.currentKey) {
+        scriptTts.lastKey = scriptTts.currentKey;
+        scriptTts.lastCharOffset = (scriptTts.currentKey === scriptTts.startSentKey) ? (scriptTts.startCharOffset || 0) : 0;
+      } else if (!keepLast) {
+        scriptTts.lastKey = null;
+        scriptTts.lastCharOffset = 0;
+      }
       scriptTts.runId += 1;
       if (scriptTts.deferTimer) { clearTimeout(scriptTts.deferTimer); scriptTts.deferTimer = null; }
       if (scriptTts.abortCtrl) {
@@ -3105,6 +3133,8 @@
       scriptTts.active = false;
       scriptTts.loading = false;
       scriptTts.currentKey = null;
+      scriptTts.startSentKey = null;
+      scriptTts.startCharOffset = 0;
       scriptTts.currentUtterance = null;
       scriptTts.storyId = null;
       scriptTts.containerId = null;
@@ -3145,8 +3175,11 @@
         const el = container.querySelector('[data-sent-key="' + CSS.escape(item.mapKey) + '"]');
         if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }
       }
+      const speakText = (item.mapKey === scriptTts.startSentKey && scriptTts.startCharOffset > 0)
+        ? (item.text.slice(scriptTts.startCharOffset).trim() || item.text)
+        : item.text;
       speakWithDeviceFallback(
-        item.text,
+        speakText,
         () => {
           if (!scriptTts.active || scriptTts.runId !== runId) return;
           if (scriptTts.singleSentence) { stopScriptTts(false, true); return; }
@@ -3157,9 +3190,10 @@
       );
     }
 
-    function playFullStoryNeural(story, plan, startIdx, containerId, single, runId) {
+    function playFullStoryNeural(story, plan, startIdx, containerId, single, runId, startCharOffset = 0) {
       const voiceId = getTtsVoiceMeta(state.ttsVoice).id;
       const storyAudioKey = voiceId + '::' + hashTtsKey(plan.fullText);
+      const midWordStart = startCharOffset > 0;
       scriptTts.pendingStartIdx = startIdx;
       scriptTts.pendingSingle = single;
 
@@ -3226,39 +3260,20 @@
         );
       };
 
-      // Instant in-memory hit: play synchronously inside the user gesture with ZERO delay!
-      if (ttsBufferCache.has(storyAudioKey)) {
-        const cached = ttsBufferCache.get(storyAudioKey);
-        launchFromBuffer(cached.buffer, cached.mimeType);
-        return;
-      }
-
-      // Check persistent Cache API first; if uncached, stream real-time PCM so audio begins in ~1.5-2s!
-      hasCachedNeuralTts(plan.fullText, voiceId).then((isFullCached) => {
-        if (!scriptTts.active || scriptTts.runId !== runId) return;
-        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        scriptTts.abortCtrl = ctrl;
-
-        if (isFullCached) {
-          fetchNeuralTtsBuffer(plan.fullText, voiceId, ctrl ? ctrl.signal : undefined)
-            .then(({ buffer, mimeType }) => {
-              if (!scriptTts.active || scriptTts.runId !== runId) return;
-              scriptTts.abortCtrl = null;
-              launchFromBuffer(buffer, mimeType);
-            })
-            .catch(() => {
-              if (!scriptTts.active || scriptTts.runId !== runId) return;
-              stopScriptTts();
-            });
-          return;
-        }
-
-        // Uncached story: build the exact text to stream (full story if from start, or exact slice if user tapped a middle sentence!)
+      const playExactSliceOrStream = () => {
         const targetIdx = Math.max(0, Math.min(plan.queue.length - 1, scriptTts.pendingStartIdx));
         const isSingle = Boolean(scriptTts.pendingSingle);
-        let streamQueue = isSingle ? [plan.queue[targetIdx]] : plan.queue.slice(targetIdx);
+        const firstRaw = plan.queue[targetIdx];
+        const firstText = midWordStart
+          ? (firstRaw.text.slice(startCharOffset).trim() || firstRaw.text)
+          : firstRaw.text;
+        const firstItem = midWordStart ? Object.assign({}, firstRaw, { text: firstText }) : firstRaw;
+        const streamQueue = isSingle
+          ? [firstItem]
+          : [firstItem, ...plan.queue.slice(targetIdx + 1)];
+
         let streamText = '';
-        if (targetIdx === 0 && !isSingle) {
+        if (targetIdx === 0 && !isSingle && !midWordStart) {
           streamText = plan.fullText;
         } else {
           const grouped = [];
@@ -3272,39 +3287,56 @@
           streamText = grouped.join('');
         }
 
-        // Check if this specific slice/sentence was already cached earlier
+        // Estimate sentence timeline for streaming or cached mid-sentence/mid-story suffix
+        let estAcc = 0;
+        const estTimings = streamQueue.map((item, idx) => {
+          const estDur = Math.max(idx === 0 && midWordStart ? 0.5 : 1.0, item.text.length / 15.2);
+          const startSec = estAcc;
+          estAcc += estDur + (streamQueue[idx + 1] && streamQueue[idx + 1].secKey !== item.secKey ? 0.6 : 0.25);
+          return { mapKey: item.mapKey, startSec, endSec: estAcc };
+        });
+        const onSuffixProgress = (elapsedSec) => {
+          if (!scriptTts.active || scriptTts.runId !== runId || isSingle) return;
+          const found = estTimings.find(r => elapsedSec >= r.startSec && elapsedSec < r.endSec)
+            || estTimings[estTimings.length - 1];
+          if (found && found.mapKey !== scriptTts.currentKey) {
+            scriptTts.currentKey = found.mapKey;
+            syncScriptTtsUiInPlace(containerId);
+            const c = document.getElementById(containerId);
+            if (c) {
+              const el = c.querySelector('[data-sent-key="' + CSS.escape(found.mapKey) + '"]');
+              if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }
+            }
+          }
+        };
+
+        // Instant in-memory hit for repeated word/phrase practice (0ms delay!)
+        const sliceAudioKey = voiceId + '::' + hashTtsKey(streamText);
+        if (ttsBufferCache.has(sliceAudioKey)) {
+          const cached = ttsBufferCache.get(sliceAudioKey);
+          scriptTts.loading = false;
+          scriptTts.currentKey = firstItem.mapKey;
+          syncScriptTtsUiInPlace(containerId);
+          playWavBytesReliably(cached.buffer, cached.mimeType, runId, onSuffixProgress, () => {
+            if (scriptTts.active && scriptTts.runId === runId) stopScriptTts(false, isSingle);
+          }, () => {
+            if (scriptTts.active && scriptTts.runId === runId) stopScriptTts();
+          });
+          return;
+        }
+
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        scriptTts.abortCtrl = ctrl;
+
         hasCachedNeuralTts(streamText, voiceId).then((isSliceCached) => {
           if (!scriptTts.active || scriptTts.runId !== runId) return;
-          // Estimate sentence timeline for streaming or cached mid-story suffix
-          let estAcc = 0;
-          const estTimings = streamQueue.map((item, idx) => {
-            const estDur = Math.max(1.0, item.text.length / 15.2);
-            const startSec = estAcc;
-            estAcc += estDur + (streamQueue[idx + 1] && streamQueue[idx + 1].secKey !== item.secKey ? 0.6 : 0.25);
-            return { mapKey: item.mapKey, startSec, endSec: estAcc };
-          });
-          const onSuffixProgress = (elapsedSec) => {
-            if (!scriptTts.active || scriptTts.runId !== runId || isSingle) return;
-            const found = estTimings.find(r => elapsedSec >= r.startSec && elapsedSec < r.endSec)
-              || estTimings[estTimings.length - 1];
-            if (found && found.mapKey !== scriptTts.currentKey) {
-              scriptTts.currentKey = found.mapKey;
-              syncScriptTtsUiInPlace(containerId);
-              const c = document.getElementById(containerId);
-              if (c) {
-                const el = c.querySelector('[data-sent-key="' + CSS.escape(found.mapKey) + '"]');
-                if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }
-              }
-            }
-          };
-
           if (isSliceCached) {
             fetchNeuralTtsBuffer(streamText, voiceId, ctrl ? ctrl.signal : undefined)
               .then(({ buffer, mimeType }) => {
                 if (!scriptTts.active || scriptTts.runId !== runId) return;
                 scriptTts.abortCtrl = null;
                 scriptTts.loading = false;
-                scriptTts.currentKey = plan.queue[targetIdx].mapKey;
+                scriptTts.currentKey = firstItem.mapKey;
                 syncScriptTtsUiInPlace(containerId);
                 playWavBytesReliably(buffer, mimeType, runId, onSuffixProgress, () => {
                   if (scriptTts.active && scriptTts.runId === runId) stopScriptTts(false, isSingle);
@@ -3324,7 +3356,7 @@
             voiceId,
             runId,
             signal: ctrl ? ctrl.signal : undefined,
-            cacheText: (targetIdx === 0 && !isSingle) ? plan.fullText : streamText,
+            cacheText: (targetIdx === 0 && !isSingle && !midWordStart) ? plan.fullText : streamText,
             onFirstAudio: () => {
               if (!scriptTts.active || scriptTts.runId !== runId) return;
               scriptTts.loading = false;
@@ -3350,10 +3382,87 @@
             }
           });
         });
+      };
+
+      // Mid-sentence word click (e.g. clicking "would" mid-sentence): play/stream the exact word-accurate substring!
+      if (midWordStart) {
+        playExactSliceOrStream();
+        return;
+      }
+
+      // Sentence-start click with instant in-memory full-story hit: play synchronously with ZERO delay!
+      if (ttsBufferCache.has(storyAudioKey)) {
+        const cached = ttsBufferCache.get(storyAudioKey);
+        launchFromBuffer(cached.buffer, cached.mimeType);
+        return;
+      }
+
+      // Check persistent Cache API first; if uncached, stream real-time PCM so audio begins in ~1.5-2s!
+      hasCachedNeuralTts(plan.fullText, voiceId).then((isFullCached) => {
+        if (!scriptTts.active || scriptTts.runId !== runId) return;
+        if (isFullCached) {
+          const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          scriptTts.abortCtrl = ctrl;
+          fetchNeuralTtsBuffer(plan.fullText, voiceId, ctrl ? ctrl.signal : undefined)
+            .then(({ buffer, mimeType }) => {
+              if (!scriptTts.active || scriptTts.runId !== runId) return;
+              scriptTts.abortCtrl = null;
+              launchFromBuffer(buffer, mimeType);
+            })
+            .catch(() => {
+              if (!scriptTts.active || scriptTts.runId !== runId) return;
+              stopScriptTts();
+            });
+          return;
+        }
+        playExactSliceOrStream();
       });
     }
 
-    function startScriptTts(story, startKey, containerId, forceSingle = null) {
+    function resolveClickedWordOffset(sentEl, event) {
+      if (!sentEl || !event) return 0;
+      const direct = event.target && event.target.closest ? event.target.closest('.tts-word') : null;
+      if (direct && sentEl.contains(direct)) {
+        return Math.max(0, Number(direct.dataset.wordOff) || 0);
+      }
+      const words = sentEl.querySelectorAll('.tts-word');
+      if (!words.length || typeof event.clientX !== 'number' || typeof event.clientY !== 'number') return 0;
+      let bestOff = 0;
+      let bestDist = Infinity;
+      for (const w of words) {
+        const r = w.getBoundingClientRect();
+        if (!r.width && !r.height) continue;
+        const dy = event.clientY < r.top ? (r.top - event.clientY) : (event.clientY > r.bottom ? (event.clientY - r.bottom) : 0);
+        const dx = event.clientX < r.left ? (r.left - event.clientX) : (event.clientX > r.right ? (event.clientX - r.right) : 0);
+        // Heavily weight vertical line distance so taps snap to the exact line touched
+        const dist = dy * 20 + dx;
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestOff = Math.max(0, Number(w.dataset.wordOff) || 0);
+        }
+      }
+      return bestOff;
+    }
+
+    function renderWordClickableText(text, activeWordOff = -1) {
+      const src = String(text || '');
+      let html = '';
+      let off = 0;
+      const parts = src.split(/(\s+|—|--)/);
+      for (const part of parts) {
+        if (!part) continue;
+        if (/^(?:\s+|—|--)$/.test(part)) {
+          html += escapeHtml(part);
+        } else {
+          const isStart = activeWordOff > 0 && off === activeWordOff;
+          html += '<span class="tts-word' + (isStart ? ' tts-word-start' : '') + '" data-word-off="' + off + '">' + escapeHtml(part) + '</span>';
+        }
+        off += part.length;
+      }
+      return html;
+    }
+
+    function startScriptTts(story, startKey, containerId, forceSingle = null, startCharOffset = 0) {
       primeTtsAudioOnGesture();
       stopAllMicrophones(true);
       document.querySelectorAll('audio').forEach(a => { try { if (!a.paused) a.pause(); } catch (e) {} });
@@ -3368,13 +3477,18 @@
         const found = plan.queue.findIndex(item => item.mapKey === startKey);
         if (found !== -1) startIdx = found;
       }
+      const targetItem = plan.queue[startIdx];
+      let charOff = Math.max(0, Math.floor(Number(startCharOffset) || 0));
+      if (!targetItem || charOff >= targetItem.text.length || !targetItem.text.slice(charOff).trim()) {
+        charOff = 0;
+      }
 
-      // Ignore accidental double-tap on the exact same sentence while its stream is connecting (~1.5s)
-      if (scriptTts.active && scriptTts.loading && scriptTts.storyId === story.id && scriptTts.containerId === containerId && scriptTts.currentKey === plan.queue[startIdx].mapKey) {
+      // Ignore accidental double-tap on the exact same word while its stream is connecting (~1.5s)
+      if (scriptTts.active && scriptTts.loading && scriptTts.storyId === story.id && scriptTts.containerId === containerId && scriptTts.currentKey === targetItem.mapKey && scriptTts.startCharOffset === charOff) {
         return;
       }
 
-      if (scriptTts.active && !scriptTts.loading && scriptTts.storyId === story.id && scriptTts.containerId === containerId && startKey && scriptTts.currentKey === startKey && !single) {
+      if (scriptTts.active && !scriptTts.loading && scriptTts.storyId === story.id && scriptTts.containerId === containerId && startKey && scriptTts.currentKey === startKey && scriptTts.startCharOffset === charOff && !single) {
         stopScriptTts();
         return;
       }
@@ -3389,7 +3503,9 @@
       scriptTts.singleSentence = single;
       scriptTts.queue = plan.queue;
       scriptTts.index = startIdx;
-      scriptTts.currentKey = plan.queue[startIdx].mapKey;
+      scriptTts.currentKey = targetItem.mapKey;
+      scriptTts.startSentKey = targetItem.mapKey;
+      scriptTts.startCharOffset = charOff;
       syncScriptTtsUiInPlace(containerId);
 
       if (useDevice) {
@@ -3402,7 +3518,7 @@
           speakDeviceQueueItem(runId);
         }
       } else {
-        playFullStoryNeural(story, plan, startIdx, containerId, single, runId);
+        playFullStoryNeural(story, plan, startIdx, containerId, single, runId, charOff);
       }
     }
 
@@ -3461,7 +3577,7 @@
               </button>
             `;
           }).join('')}
-          <span class="ml-auto hidden shrink-0 text-[11px] ink-muted sm:inline">${editMode ? 'Tap any sentence to tag' : (state.ttsShadowMode ? 'Tap sentence to shadow' : 'Tap sentence to play from here')}</span>
+          <span class="ml-auto hidden shrink-0 text-[11px] ink-muted sm:inline">${editMode ? 'Tap any sentence to tag' : (state.ttsShadowMode ? 'Tap any word to shadow' : 'Tap any word to play from here')}</span>
         </div>
       ` : '';
 
@@ -3489,13 +3605,20 @@
           const tagHtml = (editMode && visibleLine)
             ? `<span class="lp-inline-tag pillar-${col}-chip"><span class="pillar-${col}-dot h-1.5 w-1.5 rounded-full"></span>${escapeHtml(shortName)}</span>`
             : '';
-          const dataAttr = (allowEdit && editMode && showLines)
+          const isEditSpan = allowEdit && editMode && showLines;
+          const dataAttr = isEditSpan
             ? ' data-edit-sent-key="' + escapeHtml(mapKey) + '"'
             : ' data-play-sent-key="' + escapeHtml(mapKey) + '"';
-          const titleAttr = (allowEdit && editMode && showLines)
+          const titleAttr = isEditSpan
             ? ' title="Tap to cycle LP tag"'
-            : ' title="' + escapeHtml(lp ? lp + ' · Tap to play audio' : 'Tap to play audio') + '"';
-          return `<span class="${classes.join(' ')}" data-sent-key="${escapeHtml(mapKey)}"${dataAttr}${titleAttr}>${escapeHtml(sent.text)}</span>${tagHtml}${escapeHtml(sent.trail).replace(/\n/g, '<br>')}`;
+            : ' title="' + escapeHtml(lp ? lp + ' · Tap any word to play from here' : 'Tap any word to play from here') + '"';
+          const activeWordOff = (isSpeaking && scriptTts.startCharOffset > 0 && scriptTts.currentKey === scriptTts.startSentKey)
+            ? scriptTts.startCharOffset
+            : -1;
+          const innerSentHtml = isEditSpan
+            ? escapeHtml(sent.text)
+            : renderWordClickableText(sent.text, activeWordOff);
+          return `<span class="${classes.join(' ')}" data-sent-key="${escapeHtml(mapKey)}"${dataAttr}${titleAttr}>${innerSentHtml}</span>${tagHtml}${escapeHtml(sent.trail).replace(/\n/g, '<br>')}`;
         }).join('');
         return `<div><div class="text-[11px] font-semibold uppercase tracking-wider ink-muted">${sec.label}</div><p class="mt-1">${sentHtml}</p></div>`;
       }).join('');
@@ -5710,7 +5833,7 @@
       }
       if (e.target.closest('[data-script-tts-toggle]') && story) {
         if (scriptTts.active && scriptTts.containerId === 'reveal-script-body') stopScriptTts(false, true);
-        else startScriptTts(story, scriptTts.lastKey, 'reveal-script-body', false);
+        else startScriptTts(story, scriptTts.lastKey, 'reveal-script-body', false, scriptTts.lastCharOffset || 0);
         return;
       }
       if (e.target.closest('[data-script-tts-voice]')) {
@@ -5720,7 +5843,8 @@
         savePersisted();
         showToast('Voice: ' + next.label);
         if (scriptTts.active && story && scriptTts.containerId === 'reveal-script-body') {
-          startScriptTts(story, scriptTts.currentKey, 'reveal-script-body');
+          const curOff = scriptTts.currentKey === scriptTts.startSentKey ? scriptTts.startCharOffset : 0;
+          startScriptTts(story, scriptTts.currentKey, 'reveal-script-body', null, curOff);
         }
         renderDrillScriptOnly();
         return;
@@ -5738,7 +5862,8 @@
           if (state.ttsVoice !== 'device' && (scriptTts.loading || scriptTts.webAudioSource || (scriptTts.streamNodes && scriptTts.streamNodes.length > 0) || (ttsAudio && !ttsAudio.paused))) {
             applyLivePlaybackRate();
           } else {
-            startScriptTts(story, scriptTts.currentKey, 'reveal-script-body');
+            const curOff = scriptTts.currentKey === scriptTts.startSentKey ? scriptTts.startCharOffset : 0;
+            startScriptTts(story, scriptTts.currentKey, 'reveal-script-body', null, curOff);
           }
         }
         renderDrillScriptOnly();
@@ -5746,7 +5871,8 @@
       }
       const playSent = e.target.closest('[data-play-sent-key]');
       if (playSent && story) {
-        startScriptTts(story, playSent.dataset.playSentKey, 'reveal-script-body');
+        const wordOff = resolveClickedWordOffset(playSent, e);
+        startScriptTts(story, playSent.dataset.playSentKey, 'reveal-script-body', null, wordOff);
         return;
       }
       if (e.target.closest('[data-coach-start]') && story) {
@@ -5913,7 +6039,7 @@
       if (scriptTts.active && scriptTts.containerId === 'ws-panel-script') {
         stopScriptTts(false, true);
       } else {
-        startScriptTts(story, scriptTts.lastKey, 'ws-panel-script', false);
+        startScriptTts(story, scriptTts.lastKey, 'ws-panel-script', false, scriptTts.lastCharOffset || 0);
       }
     });
     document.getElementById('drawer-rec-main-btn').addEventListener('click', () => {
@@ -5946,7 +6072,7 @@
       if (!story) return;
       if (e.target.closest('[data-script-tts-toggle]')) {
         if (scriptTts.active && scriptTts.containerId === 'ws-panel-script') stopScriptTts(false, true);
-        else startScriptTts(story, scriptTts.lastKey, 'ws-panel-script', false);
+        else startScriptTts(story, scriptTts.lastKey, 'ws-panel-script', false, scriptTts.lastCharOffset || 0);
         return;
       }
       if (e.target.closest('[data-script-tts-voice]')) {
@@ -5956,7 +6082,8 @@
         savePersisted();
         showToast('Voice: ' + next.label);
         if (scriptTts.active && scriptTts.containerId === 'ws-panel-script') {
-          startScriptTts(story, scriptTts.currentKey, 'ws-panel-script');
+          const curOff = scriptTts.currentKey === scriptTts.startSentKey ? scriptTts.startCharOffset : 0;
+          startScriptTts(story, scriptTts.currentKey, 'ws-panel-script', null, curOff);
         }
         renderDrawerScriptOnly();
         return;
@@ -5975,7 +6102,8 @@
           if (state.ttsVoice !== 'device' && (scriptTts.loading || scriptTts.webAudioSource || (scriptTts.streamNodes && scriptTts.streamNodes.length > 0) || (ttsAudio && !ttsAudio.paused))) {
             applyLivePlaybackRate();
           } else {
-            startScriptTts(story, scriptTts.currentKey, 'ws-panel-script');
+            const curOff = scriptTts.currentKey === scriptTts.startSentKey ? scriptTts.startCharOffset : 0;
+            startScriptTts(story, scriptTts.currentKey, 'ws-panel-script', null, curOff);
           }
         }
         renderDrawerScriptOnly();
@@ -6020,7 +6148,8 @@
       }
       const playSent = e.target.closest('[data-play-sent-key]');
       if (playSent && !state.scriptEditLines) {
-        startScriptTts(story, playSent.dataset.playSentKey, 'ws-panel-script');
+        const wordOff = resolveClickedWordOffset(playSent, e);
+        startScriptTts(story, playSent.dataset.playSentKey, 'ws-panel-script', null, wordOff);
         return;
       }
       const sentEl = e.target.closest('[data-edit-sent-key]');
