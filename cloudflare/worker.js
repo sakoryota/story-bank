@@ -747,6 +747,98 @@ export default {
           ? { responseMimeType: 'text/plain', maxOutputTokens: 4096 }
           : { responseMimeType: 'application/json', maxOutputTokens: 4096 }
       };
+
+      if (payload.stream === true) {
+        let streamUpstream;
+        try {
+          const streamOpts = {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': env.GEMINI_API_KEY
+            },
+            body: JSON.stringify(geminiRequestBody)
+          };
+          if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+            streamOpts.signal = AbortSignal.timeout(55000);
+          }
+          streamUpstream = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse`,
+            streamOpts
+          );
+        } catch (error) {
+          if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+            return messageResponse('Gemini API timed out. Please retry.', 504, corsHeaders);
+          }
+          return messageResponse('Could not connect to Gemini API.', 502, corsHeaders);
+        }
+
+        if (!streamUpstream.ok || !streamUpstream.body) {
+          let errMsg = `Gemini API returned HTTP ${streamUpstream.status}.`;
+          try {
+            const errJson = await streamUpstream.json();
+            if (errJson?.error?.message) errMsg = errJson.error.message;
+          } catch (e) {}
+          return messageResponse(errMsg, streamUpstream.status === 429 ? 429 : 502, corsHeaders);
+        }
+
+        const encoder = new TextEncoder();
+        const decoder = new TextDecoder();
+        let lineBuf = '';
+        const { readable, writable } = new TransformStream();
+        const writer = writable.getWriter();
+
+        (async () => {
+          const reader = streamUpstream.body.getReader();
+          const flushLine = async (rawLine) => {
+            const line = rawLine.trim();
+            if (!line.startsWith('data:')) return;
+            const jsonStr = line.slice(5).trim();
+            if (!jsonStr || jsonStr === '[DONE]') return;
+            try {
+              const chunk = JSON.parse(jsonStr);
+              const parts = chunk?.candidates?.[0]?.content?.parts;
+              if (Array.isArray(parts)) {
+                const delta = parts
+                  .filter(p => p && !p.thought && typeof p.text === 'string')
+                  .map(p => p.text)
+                  .join('');
+                if (delta) {
+                  await writer.write(encoder.encode(`data: ${JSON.stringify({ delta })}\n\n`));
+                }
+              }
+            } catch (e) {}
+          };
+          try {
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              lineBuf += decoder.decode(value, { stream: true });
+              const lines = lineBuf.split(/\r?\n/);
+              lineBuf = lines.pop() || '';
+              for (const l of lines) await flushLine(l);
+            }
+            lineBuf += decoder.decode();
+            if (lineBuf.trim()) await flushLine(lineBuf);
+            await writer.write(encoder.encode('data: [DONE]\n\n'));
+          } catch (err) {
+            try {
+              await writer.write(encoder.encode(`data: ${JSON.stringify({ error: 'Stream interrupted' })}\n\n`));
+            } catch (e) {}
+          } finally {
+            try { await writer.close(); } catch (e) {}
+          }
+        })();
+
+        return new Response(readable, {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-cache, no-transform'
+          }
+        });
+      }
     }
 
     let upstream;

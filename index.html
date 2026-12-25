@@ -1219,56 +1219,97 @@
     </div>
   </div>
 
-  <!-- ==================== AI STORY COACH CHAT MODAL ==================== -->
-  <div id="ai-chat-modal" class="fixed inset-0 z-[60] hidden items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="ai-chat-title">
+  <!-- ==================== GEMINI-STYLE AI COACH CHAT MODAL ==================== -->
+  <div id="ai-chat-modal" class="fixed inset-0 z-[60] hidden items-center justify-center p-2 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="ai-chat-title">
     <div id="ai-chat-backdrop" class="fixed inset-0 backdrop-blur-[2px]" style="background-color: var(--backdrop);"></div>
-    <section class="surface relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border shadow-2xl">
-      <header class="flex items-center justify-between gap-2 border-b p-4" style="border-color: var(--border);">
-        <div>
-          <h2 id="ai-chat-title" class="text-sm font-bold ink-primary">AI Interview Coach</h2>
-          <p class="mt-0.5 text-xs ink-secondary">Ask anything across all your stories, LPs, TMAY, or interview strategy (JP / EN).</p>
+    <section class="surface relative z-10 flex h-[90vh] max-h-[820px] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border shadow-2xl">
+      <!-- Minimal Gemini-style Top Bar -->
+      <header class="flex items-center justify-between gap-2 border-b px-4 py-3 sm:px-5" style="border-color: var(--border);">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold" style="background: linear-gradient(135deg, var(--p-indigo-bar), var(--p-teal-bar)); color: #fff;">✦</span>
+          <div class="min-w-0">
+            <h2 id="ai-chat-title" class="truncate text-sm font-bold ink-primary">AI Coach</h2>
+          </div>
+          <select id="ai-target-story" class="input-calm ml-1 hidden h-8 max-w-[230px] rounded-full px-3 text-[11px] font-medium sm:block" aria-label="Optional story focus"></select>
         </div>
-        <div class="flex items-center gap-1.5">
-          <button id="ai-chat-clear-btn" type="button" class="btn-ghost h-8 rounded-lg px-2.5 text-xs font-medium">Clear</button>
-          <button id="ai-chat-close" type="button" class="btn-ghost flex h-8 w-8 items-center justify-center rounded-lg text-xs" aria-label="Close AI chat">✕</button>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <button id="ai-chat-clear-btn" type="button" class="btn-ghost flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium" title="Start a new chat">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span>New chat</span>
+          </button>
+          <button id="ai-chat-close" type="button" class="btn-ghost flex h-8 w-8 items-center justify-center rounded-full text-xs" aria-label="Close AI chat">✕</button>
         </div>
       </header>
 
-      <div class="border-b px-4 py-2.5" style="border-color: var(--border);">
-        <label class="flex flex-wrap items-center gap-2 text-xs font-semibold ink-secondary">
-          <span class="shrink-0">Focus (optional)</span>
-          <select id="ai-target-story" class="input-calm h-9 min-w-0 flex-1 rounded-xl px-3 text-xs"></select>
-        </label>
+      <!-- Mobile Story Focus Selector (compact) -->
+      <div class="border-b px-4 py-2 sm:hidden" style="border-color: var(--border);">
+        <select id="ai-target-story-mobile" class="input-calm h-8 w-full rounded-full px-3 text-[11px] font-medium" aria-label="Optional story focus"></select>
       </div>
 
-      <div id="ai-chat-messages" class="min-h-40 flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-live="polite"></div>
-
-      <div id="ai-chat-quick-prompts" class="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pb-2">
-        <button type="button" data-ai-quick="今のストーリー全体を見て、Amazon面接で弱いLPや穴があれば辛口で教えて" class="btn-ghost shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium">全体の弱点チェック</button>
-        <button type="button" data-ai-quick="今開いている（または注目中の）ストーリーのLPアングル、今の文章で本当に刺さる？改善案も教えて" class="btn-ghost shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium">LPの刺さり具合レビュー</button>
-        <button type="button" data-ai-quick="Bar Raiser ならどのポイントを一番厳しく深掘りしてくる？想定問答も出して" class="btn-ghost shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium">Bar Raiser 深掘り予想</button>
-        <button type="button" data-ai-quick="もっと自然で簡潔なネイティブ英語にブラッシュアップして。エディタに反映できるドラフトも作って" class="btn-ghost shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium">英語を自然にブラッシュアップ</button>
-      </div>
-
-      <div class="space-y-2 border-t p-4" style="border-color: var(--border);">
-        <p id="ai-chat-status" class="min-h-4 text-xs ink-secondary" role="status"></p>
-        <form id="ai-chat-form" class="space-y-2">
-          <label for="ai-chat-input" class="sr-only">Message the AI interview coach</label>
-          <textarea id="ai-chat-input" rows="3" class="input-calm w-full rounded-xl p-3 text-sm leading-relaxed" placeholder="例: AI passenger の Frugality 今の文章でいいのかな？ / どのストーリーが一番強い？ (⌘+Enterで送信)"></textarea>
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button id="ai-chat-mic-btn" type="button" class="btn-ghost flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition" title="Voice input (JP / EN mixed — tap to start, tap again to stop)">
-                <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-                <span id="ai-chat-mic-label">Voice</span>
-              </button>
-              <button id="ai-chat-mic-lang" type="button" class="btn-ghost h-10 rounded-xl px-2.5 text-[11px] font-semibold" title="Voice language hint">JP/EN</button>
+      <!-- Spacious Message Stream + Gemini Empty Welcome State -->
+      <div id="ai-chat-scroll" class="flex-1 overflow-y-auto px-4 py-5 sm:px-7">
+        <div id="ai-chat-welcome" class="mx-auto flex h-full max-w-xl flex-col justify-center py-6 space-y-5">
+          <div class="space-y-1.5">
+            <div class="inline-flex items-center gap-2 text-xs font-semibold" style="color: var(--p-indigo-ink);">
+              <span>✦</span>
+              <span>Full Story Bank &amp; TMAY Loaded</span>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button id="ai-apply-draft-btn" type="button" class="btn-ghost hidden h-10 rounded-xl px-3.5 text-xs font-semibold" disabled>Apply Draft to Editor</button>
-              <button id="ai-chat-send" type="submit" class="btn-primary h-10 rounded-xl px-5 text-xs font-semibold">Send</button>
-            </div>
+            <h3 class="text-2xl font-bold tracking-tight ink-primary sm:text-3xl">何でも相談してください</h3>
+            <p class="text-xs leading-relaxed ink-secondary sm:text-sm">特定のストーリーや LP の評価、Bar Raiser の想定質問、英語表現のブラッシュアップまで自由に話しかけられます。</p>
           </div>
-        </form>
+          <div id="ai-chat-quick-prompts" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button type="button" data-ai-quick="今のストーリー全体を見て、Amazon面接で弱いLPや穴があれば辛口で教えて" class="surface-subtle hover:opacity-90 rounded-2xl border p-3.5 text-left transition">
+              <div class="text-xs font-semibold ink-primary">ストーリー全体の弱点チェック</div>
+              <div class="mt-0.5 text-[11px] ink-muted">16 LP カバー率と Bar Raiser 目線の穴を診断</div>
+            </button>
+            <button type="button" data-ai-quick="今開いている（または注目中の）ストーリーのLPアングル、今の文章で本当に刺さる？改善案も教えて" class="surface-subtle hover:opacity-90 rounded-2xl border p-3.5 text-left transition">
+              <div class="text-xs font-semibold ink-primary">LP アングルの刺さり具合</div>
+              <div class="mt-0.5 text-[11px] ink-muted">今の文章で本当に証明できているか辛口レビュー</div>
+            </button>
+            <button type="button" data-ai-quick="Bar Raiser ならどのポイントを一番厳しく深掘りしてくる？想定問答も出して" class="surface-subtle hover:opacity-90 rounded-2xl border p-3.5 text-left transition">
+              <div class="text-xs font-semibold ink-primary">Bar Raiser 深掘り予想</div>
+              <div class="mt-0.5 text-[11px] ink-muted">厳しい追撃質問と切り返し案をシミュレーション</div>
+            </button>
+            <button type="button" data-ai-quick="もっと自然で簡潔なネイティブ英語にブラッシュアップして。エディタに反映できるドラフトも作って" class="surface-subtle hover:opacity-90 rounded-2xl border p-3.5 text-left transition">
+              <div class="text-xs font-semibold ink-primary">英語スクリプトを自然に改善</div>
+              <div class="mt-0.5 text-[11px] ink-muted">ネイティブ表現へ磨き上げ＋エディタ反映案</div>
+            </button>
+          </div>
+        </div>
+
+        <div id="ai-chat-messages" class="mx-auto max-w-2xl space-y-6" role="log" aria-live="polite"></div>
+      </div>
+
+      <!-- Gemini-Style Floating Pill Composer -->
+      <div class="px-3 pb-3 pt-2 sm:px-6 sm:pb-5">
+        <div class="mx-auto max-w-2xl space-y-2">
+          <!-- Optional Draft Apply Banner (shown only when AI produces a story draft) -->
+          <div id="ai-draft-banner" class="pillar-indigo-chip hidden items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-xs">
+            <span id="ai-draft-banner-text" class="truncate font-medium">Draft ready</span>
+            <button id="ai-apply-draft-btn" type="button" class="btn-primary h-8 shrink-0 rounded-xl px-3 text-xs font-semibold" disabled>Apply to Editor</button>
+          </div>
+
+          <form id="ai-chat-form" class="surface-subtle rounded-3xl border px-3.5 pb-2.5 pt-3 shadow-sm transition focus-within:ring-2" style="border-color: var(--border); --tw-ring-color: color-mix(in srgb, var(--p-indigo-bar) 35%, transparent);">
+            <label for="ai-chat-input" class="sr-only">Ask AI Coach</label>
+            <textarea id="ai-chat-input" rows="1" class="w-full resize-none bg-transparent px-1 text-sm leading-relaxed ink-primary outline-none placeholder:opacity-60" style="max-height: 168px;" placeholder="AI Coach に相談する（例: AI passenger の Frugality 今の文章でいいかな？）"></textarea>
+            <div class="mt-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <button id="ai-chat-mic-lang" type="button" class="btn-ghost h-8 rounded-full px-2.5 text-[11px] font-semibold" title="音声入力の言語を切替 (日本語 / English)">JP</button>
+                <span id="ai-chat-status" class="truncate text-[11px] ink-muted" role="status"></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="ai-chat-mic-btn" type="button" class="btn-ghost flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition" aria-label="Real-time voice input" title="マイクでリアルタイム音声入力">
+                  <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                  <span id="ai-chat-mic-label" class="hidden sm:inline"></span>
+                </button>
+                <button id="ai-chat-send" type="submit" class="btn-primary flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold transition" aria-label="Send message" title="Send (Enter)">
+                  <svg id="ai-chat-send-icon" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                  <svg id="ai-chat-stop-icon" class="hidden h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
       </div>
     </section>
   </div>
@@ -5649,22 +5690,33 @@
       }
     });
 
-    // AI Interview Coach Chat (Full Story Bank context, natural conversation, optional draft apply)
+    // ==================== GEMINI-STYLE AI COACH CHAT (REAL-TIME STREAMING VOICE + SSE STREAMING) ====================
     let aiChatHistory = [];
     let latestAiDraft = null;
     let latestAiDraftStoryId = null;
     let aiRequestController = null;
     let aiChatRequestId = 0;
+    let aiChatStreaming = false;
+
+    function autoResizeAiChatInput() {
+      const el = document.getElementById('ai-chat-input');
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = Math.min(168, Math.max(24, el.scrollHeight)) + 'px';
+    }
+
+    function scrollAiChatToBottom() {
+      const scroller = document.getElementById('ai-chat-scroll');
+      if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    }
 
     function formatAiMarkdownSafe(raw) {
       let safe = escapeHtml(String(raw || ''));
-      // Inline code
-      safe = safe.replace(/`([^`\n]+)`/g, '<code class="rounded px-1 py-0.5 text-[12px]" style="background-color: var(--bg-hover);">$1</code>');
-      // Bold
-      safe = safe.replace(/\*\*([^*\n]+)\*\*/g, '<strong class="font-semibold">$1</strong>');
-      // Headings (### / ##)
-      safe = safe.replace(/^###\s+(.+)$/gm, '<div class="mt-2 font-bold ink-primary">$1</div>');
-      safe = safe.replace(/^##\s+(.+)$/gm, '<div class="mt-2.5 font-bold ink-primary">$1</div>');
+      safe = safe.replace(/`([^`\n]+)`/g, '<code class="rounded px-1.5 py-0.5 text-[12px]" style="background-color: var(--bg-hover);">$1</code>');
+      safe = safe.replace(/\*\*([^*\n]+)\*\*/g, '<strong class="font-semibold ink-primary">$1</strong>');
+      safe = safe.replace(/^###\s+(.+)$/gm, '<div class="mt-3 mb-1 text-[13px] font-bold ink-primary">$1</div>');
+      safe = safe.replace(/^##\s+(.+)$/gm, '<div class="mt-3.5 mb-1 text-sm font-bold ink-primary">$1</div>');
+      safe = safe.replace(/^[-*]\s+(.+)$/gm, '<div class="flex gap-2 pl-1"><span class="ink-muted">•</span><span class="min-w-0 flex-1">$1</span></div>');
       return safe;
     }
 
@@ -5672,92 +5724,184 @@
       const text = String(rawText || '');
       const fenceRegex = /```story-draft\s*([\s\S]*?)```/i;
       const match = text.match(fenceRegex);
-      if (!match) return { displayText: text.trim(), draft: null };
+      if (!match) {
+        // While streaming an incomplete story-draft block at the end, hide the raw JSON fence cleanly
+        const partialIdx = text.search(/```story-draft/i);
+        if (partialIdx !== -1) {
+          return { displayText: text.slice(0, partialIdx).trim(), draft: null, buildingDraft: true };
+        }
+        return { displayText: text.trim(), draft: null, buildingDraft: false };
+      }
       const displayText = text.replace(fenceRegex, '').trim();
       try {
         const parsed = JSON.parse(match[1].trim());
         if (parsed && typeof parsed === 'object') {
-          return { displayText, draft: parsed };
+          return { displayText, draft: parsed, buildingDraft: false };
         }
       } catch (e) {}
-      return { displayText, draft: null };
+      return { displayText, draft: null, buildingDraft: false };
     }
 
-    function renderAiChatMessage(role, text) {
-      const row = document.createElement('div');
-      row.className = role === 'user' ? 'flex justify-end' : 'flex justify-start';
-      const bubble = document.createElement('div');
-      bubble.className = 'max-w-[92%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ' + (role === 'user' ? 'btn-primary' : 'surface-subtle ink-primary');
-      if (role === 'assistant') {
-        bubble.innerHTML = formatAiMarkdownSafe(text);
-      } else {
-        bubble.textContent = text;
-      }
-      row.appendChild(bubble);
+    function createAiChatMessageRow(role, text, isStreaming = false) {
+      const welcome = document.getElementById('ai-chat-welcome');
+      if (welcome) welcome.classList.add('hidden');
       const list = document.getElementById('ai-chat-messages');
+      const row = document.createElement('div');
+      if (role === 'user') {
+        row.className = 'flex justify-end';
+        const bubble = document.createElement('div');
+        bubble.className = 'surface-subtle max-w-[85%] whitespace-pre-wrap break-words rounded-3xl rounded-br-lg border px-4 py-2.5 text-sm leading-relaxed ink-primary';
+        bubble.style.borderColor = 'var(--border)';
+        bubble.textContent = text;
+        row.appendChild(bubble);
+        list.appendChild(row);
+        scrollAiChatToBottom();
+        return { row, bodyEl: bubble, actionsEl: null };
+      }
+
+      row.className = 'flex items-start gap-3';
+      const avatar = document.createElement('span');
+      avatar.className = 'mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold' + (isStreaming ? ' animate-pulse' : '');
+      avatar.style.background = 'linear-gradient(135deg, var(--p-indigo-bar), var(--p-teal-bar))';
+      avatar.style.color = '#fff';
+      avatar.textContent = '✦';
+
+      const col = document.createElement('div');
+      col.className = 'min-w-0 flex-1 space-y-2';
+
+      const bodyEl = document.createElement('div');
+      bodyEl.className = 'whitespace-pre-wrap break-words text-sm leading-7 ink-primary';
+      if (text) {
+        bodyEl.innerHTML = formatAiMarkdownSafe(text);
+      } else if (isStreaming) {
+        bodyEl.innerHTML = '<span class="inline-flex items-center gap-1.5 text-xs ink-muted"><span class="h-1.5 w-1.5 animate-pulse rounded-full" style="background-color: var(--p-indigo-bar);"></span>Thinking…</span>';
+      }
+
+      const actionsEl = document.createElement('div');
+      actionsEl.className = 'hidden items-center gap-1 pt-0.5';
+      col.appendChild(bodyEl);
+      col.appendChild(actionsEl);
+      row.appendChild(avatar);
+      row.appendChild(col);
       list.appendChild(row);
-      list.scrollTop = list.scrollHeight;
+      scrollAiChatToBottom();
+      return { row, avatar, bodyEl, actionsEl };
+    }
+
+    function attachAssistantActions(actionsEl, finalText) {
+      if (!actionsEl || !finalText) return;
+      actionsEl.replaceChildren();
+      actionsEl.classList.remove('hidden');
+      actionsEl.classList.add('flex');
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'btn-ghost flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium ink-muted';
+      copyBtn.textContent = 'Copy';
+      copyBtn.addEventListener('click', () => copyTextToClipboard(finalText, 'Copied response'));
+
+      const speakBtn = document.createElement('button');
+      speakBtn.type = 'button';
+      speakBtn.className = 'btn-ghost flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium ink-muted';
+      speakBtn.textContent = '▶ Listen';
+      speakBtn.addEventListener('click', () => speakShortSnippet(finalText.replace(/[#*`]/g, '').slice(0, 1400)));
+
+      actionsEl.appendChild(copyBtn);
+      actionsEl.appendChild(speakBtn);
+    }
+
+    function setAiChatSendMode(streaming) {
+      aiChatStreaming = Boolean(streaming);
+      const sendIcon = document.getElementById('ai-chat-send-icon');
+      const stopIcon = document.getElementById('ai-chat-stop-icon');
+      const btn = document.getElementById('ai-chat-send');
+      if (sendIcon) sendIcon.classList.toggle('hidden', aiChatStreaming);
+      if (stopIcon) stopIcon.classList.toggle('hidden', !aiChatStreaming);
+      if (btn) {
+        btn.title = aiChatStreaming ? 'Stop generating' : 'Send (Enter)';
+        btn.setAttribute('aria-label', aiChatStreaming ? 'Stop generating' : 'Send message');
+      }
+    }
+
+    function syncAiTargetSelects(value) {
+      const d = document.getElementById('ai-target-story');
+      const m = document.getElementById('ai-target-story-mobile');
+      if (d && d.value !== value) d.value = value;
+      if (m && m.value !== value) m.value = value;
+    }
+
+    function getAiTargetStoryId() {
+      const d = document.getElementById('ai-target-story');
+      const m = document.getElementById('ai-target-story-mobile');
+      return (d && d.value) || (m && m.value) || '';
     }
 
     function updateApplyDraftButtonUi() {
+      const banner = document.getElementById('ai-draft-banner');
+      const textEl = document.getElementById('ai-draft-banner-text');
       const btn = document.getElementById('ai-apply-draft-btn');
       if (!latestAiDraft) {
-        btn.disabled = true;
-        btn.classList.add('hidden');
-        btn.textContent = 'Apply Draft to Editor';
+        if (banner) { banner.classList.add('hidden'); banner.classList.remove('flex'); }
+        if (btn) btn.disabled = true;
         return;
       }
-      const selectedId = document.getElementById('ai-target-story').value;
-      const resolvedId = latestAiDraftStoryId || selectedId || '';
+      const resolvedId = latestAiDraftStoryId || getAiTargetStoryId() || '';
       const story = resolvedId ? getStoryById(resolvedId) : null;
-      btn.classList.remove('hidden');
-      btn.disabled = !story;
-      btn.textContent = story ? ('Apply Draft → ' + story.num + ' ' + story.title.slice(0, 18)) : 'Select Story to Apply Draft';
+      if (banner) { banner.classList.remove('hidden'); banner.classList.add('flex'); }
+      if (textEl) {
+        textEl.textContent = story
+          ? ('Draft ready: ' + story.num + ' · ' + story.title)
+          : 'Draft ready — select a story in the top dropdown to apply';
+      }
+      if (btn) btn.disabled = !story;
     }
 
     function clearAiChat() {
+      stopAiChatVoiceInput(true);
       aiChatRequestId += 1;
       if (aiRequestController) aiRequestController.abort();
       aiRequestController = null;
+      setAiChatSendMode(false);
       aiChatHistory = [];
       latestAiDraft = null;
       latestAiDraftStoryId = null;
-      document.getElementById('ai-chat-input').value = '';
+      const input = document.getElementById('ai-chat-input');
+      if (input) { input.value = ''; autoResizeAiChatInput(); }
       document.getElementById('ai-chat-messages').replaceChildren();
+      const welcome = document.getElementById('ai-chat-welcome');
+      if (welcome) welcome.classList.remove('hidden');
       document.getElementById('ai-chat-status').textContent = '';
-      document.getElementById('ai-chat-quick-prompts').classList.remove('hidden');
       updateApplyDraftButtonUi();
-      document.getElementById('ai-chat-send').disabled = false;
     }
 
     function openAiChat() {
       closeOverflowMenu();
-      const targetSelect = document.getElementById('ai-target-story');
-      const prevVal = targetSelect.value;
+      const prevVal = getAiTargetStoryId();
       const selectedId = state.drawerStoryId || prevVal || '';
-      targetSelect.replaceChildren();
-      const allOpt = document.createElement('option');
-      allOpt.value = '';
-      allOpt.textContent = 'All Stories & General Consultation (full bank loaded)';
-      targetSelect.appendChild(allOpt);
-      state.stories.forEach(story => {
-        const option = document.createElement('option');
-        option.value = story.id;
-        option.textContent = story.num + ' · ' + story.title;
-        targetSelect.appendChild(option);
+      ['ai-target-story', 'ai-target-story-mobile'].forEach(selId => {
+        const el = document.getElementById(selId);
+        if (!el) return;
+        el.replaceChildren();
+        const allOpt = document.createElement('option');
+        allOpt.value = '';
+        allOpt.textContent = 'All Stories (Full Bank)';
+        el.appendChild(allOpt);
+        state.stories.forEach(story => {
+          const option = document.createElement('option');
+          option.value = story.id;
+          option.textContent = story.num + ' · ' + story.title;
+          el.appendChild(option);
+        });
+        el.value = selectedId;
       });
-      targetSelect.value = selectedId;
       updateApplyDraftButtonUi();
       const modal = document.getElementById('ai-chat-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      const welcome = document.getElementById('ai-chat-welcome');
+      if (welcome) welcome.classList.toggle('hidden', aiChatHistory.length > 0);
+      autoResizeAiChatInput();
       document.getElementById('ai-chat-input').focus();
-      if (!aiChatHistory.length && !document.getElementById('ai-chat-messages').children.length) {
-        renderAiChatMessage(
-          'assistant',
-          '全ストーリーと TMAY を読み込んだ状態なので、何でも気軽に相談してください！\n例：「AI passenger の Frugality、今の文章でいいのかな？」「Frugality はどのストーリーが一番強い？」「Bar Raiser にこう突っ込まれたらどう返す？」「もっと簡潔に書き直して」など。'
-        );
-      }
     }
 
     function closeAiChat(wipe = false) {
@@ -5796,9 +5940,17 @@
     if (headerAiChatBtn) headerAiChatBtn.addEventListener('click', openAiChat);
     document.getElementById('ai-chat-close').addEventListener('click', () => closeAiChat(false));
     document.getElementById('ai-chat-backdrop').addEventListener('click', () => closeAiChat(false));
-    document.getElementById('ai-chat-clear-btn').addEventListener('click', () => {
-      clearAiChat();
-      renderAiChatMessage('assistant', '履歴をクリアしました。どのストーリーや面接の相談でも気軽にどうぞ！');
+    document.getElementById('ai-chat-clear-btn').addEventListener('click', clearAiChat);
+
+    ['ai-target-story', 'ai-target-story-mobile'].forEach(selId => {
+      const el = document.getElementById(selId);
+      if (!el) return;
+      el.addEventListener('change', (e) => {
+        const val = e.target.value;
+        syncAiTargetSelects(val);
+        if (latestAiDraft && val) latestAiDraftStoryId = val;
+        updateApplyDraftButtonUi();
+      });
     });
 
     document.getElementById('ai-chat-quick-prompts').addEventListener('click', (e) => {
@@ -5806,33 +5958,49 @@
       if (!btn) return;
       const input = document.getElementById('ai-chat-input');
       input.value = btn.dataset.aiQuick;
-      input.focus();
+      autoResizeAiChatInput();
       document.getElementById('ai-chat-form').requestSubmit();
     });
 
+    document.getElementById('ai-chat-input').addEventListener('input', autoResizeAiChatInput);
     document.getElementById('ai-chat-input').addEventListener('keydown', (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      // Gemini behavior: Enter sends (safely ignoring Japanese IME composition), Shift+Enter inserts newline
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();
-        document.getElementById('ai-chat-form').requestSubmit();
+        if (!aiChatStreaming) document.getElementById('ai-chat-form').requestSubmit();
       }
     });
 
     document.getElementById('ai-chat-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      // Clicking Stop while streaming aborts cleanly like Gemini
+      if (aiChatStreaming) {
+        aiChatRequestId += 1;
+        if (aiRequestController) aiRequestController.abort();
+        aiRequestController = null;
+        setAiChatSendMode(false);
+        document.getElementById('ai-chat-status').textContent = 'Stopped.';
+        return;
+      }
+
+      // If voice dictation is active when user hits Send, stop mic cleanly and send full spoken text immediately
+      if (aiChatMic.recording) {
+        stopAiChatVoiceInput(false, true);
+      }
+
       const input = document.getElementById('ai-chat-input');
-      const sendButton = document.getElementById('ai-chat-send');
       const status = document.getElementById('ai-chat-status');
       const userMessage = input.value.trim();
       if (!userMessage) return;
 
       const workerUrl = getWorkerUrlOrDefault();
-      const targetId = document.getElementById('ai-target-story').value;
+      const targetId = getAiTargetStoryId();
       const systemPrompt = [
         'You are a candid, sharp, supportive Amazon Bar Raiser & MBA behavioral interview coach having an open, general conversation with the candidate.',
         'Respond naturally in the user’s language (Japanese or English). Answer ANY question freely and directly: critiquing a specific story or LP angle (e.g. whether a story truly proves Frugality or Ownership), comparing multiple stories, suggesting sharper phrasing or tradeoffs, simulating Bar Raiser probes, reviewing TMAY, or giving general interview/career advice.',
         'Do NOT be overly rigid or refuse to help waiting for extra facts—always give honest, concrete, immediately actionable feedback and examples right away. Keep the candidate’s real facts intact; if you suggest adding a detail or metric that is not in their bank yet, simply mark it clearly as a placeholder like [例: ○○] so they can confirm or swap it.',
         'You have the candidate’s complete Story Bank and TMAY below. Even if focusedStoryId is null or points to another story, always look up whichever story the user mentions by name/keyword.',
-        'Write a normal, easy-to-read conversational response (plain text / light markdown bullets). Do NOT wrap your normal answer in JSON.',
+        'Write a clean, easy-to-read conversational response with light markdown (**bold**, bullets) when helpful. Do NOT wrap your normal answer in JSON.',
         'ONLY when the user asks to rewrite, edit, or produce an updated version of a story that they might load into the editor, optionally append ONE fenced block at the very end of your reply:',
         '```story-draft\n{"storyId":"S1","title":"...","metric":"...","hook":"...","context":"...","beats":["...","...","..."],"close":"...","script":{"open":"...","st":"...","action":"...","result":"..."}}\n```',
         'Include only the fields you changed (plus storyId matching the story’s id), and omit the ```story-draft block completely for normal discussion or advice.'
@@ -5841,15 +6009,18 @@
       const systemContent = systemPrompt + '\n\nUSER STORY BANK DATA:\n' + buildFullBankContextForChat(targetId);
       const conversation = aiChatHistory.slice(-16);
 
-      document.getElementById('ai-chat-quick-prompts').classList.add('hidden');
-      renderAiChatMessage('user', userMessage);
+      createAiChatMessageRow('user', userMessage);
       aiChatHistory.push({ role: 'user', content: userMessage });
       input.value = '';
-      sendButton.disabled = true;
-      status.textContent = 'Thinking…';
+      autoResizeAiChatInput();
+      status.textContent = '';
+      setAiChatSendMode(true);
+
+      const aiRow = createAiChatMessageRow('assistant', '', true);
       const requestId = ++aiChatRequestId;
       const controller = new AbortController();
       aiRequestController = controller;
+      let fullStreamText = '';
 
       try {
         const response = await fetch(workerUrl + '/chat', {
@@ -5858,6 +6029,7 @@
           signal: controller.signal,
           body: JSON.stringify({
             plainText: true,
+            stream: true,
             systemInstruction: { parts: [{ text: systemContent }] },
             contents: [
               ...conversation.map(message => ({
@@ -5869,22 +6041,61 @@
           })
         });
         if (requestId !== aiChatRequestId) return;
-        const rawText = await response.text();
-        let result = null;
-        try { result = rawText ? JSON.parse(rawText) : null; } catch (err) {}
-        if (!response.ok) {
-          const detail = result && result.error && result.error.message ? result.error.message : 'HTTP ' + response.status;
-          throw new Error(detail);
-        }
-        const content = result && result.text;
-        if (!content) throw new Error('Gemini returned an empty response.');
 
-        // Support both natural conversational text (+ optional ```story-draft```) and legacy JSON gracefully
-        let displayText = content;
+        const ctype = (response.headers.get('Content-Type') || '').toLowerCase();
+        if (!response.ok) {
+          const errRaw = await response.text();
+          let errJson = null;
+          try { errJson = errRaw ? JSON.parse(errRaw) : null; } catch (err) {}
+          throw new Error((errJson && errJson.error && errJson.error.message) || ('HTTP ' + response.status));
+        }
+
+        if (ctype.includes('text/event-stream') && response.body && response.body.getReader) {
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let lineBuf = '';
+          const renderProgress = () => {
+            const parsed = extractStoryDraftBlock(fullStreamText);
+            const shown = parsed.displayText + (parsed.buildingDraft ? '\n\n*(ドラフトを生成中…)*' : '');
+            aiRow.bodyEl.innerHTML = formatAiMarkdownSafe(shown);
+            scrollAiChatToBottom();
+          };
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done || requestId !== aiChatRequestId) break;
+            lineBuf += decoder.decode(value, { stream: true });
+            const lines = lineBuf.split(/\r?\n/);
+            lineBuf = lines.pop() || '';
+            for (const rawLine of lines) {
+              const line = rawLine.trim();
+              if (!line.startsWith('data:')) continue;
+              const payloadStr = line.slice(5).trim();
+              if (!payloadStr || payloadStr === '[DONE]') continue;
+              try {
+                const evt = JSON.parse(payloadStr);
+                if (evt.delta) {
+                  fullStreamText += evt.delta;
+                  renderProgress();
+                }
+              } catch (e) {}
+            }
+          }
+          lineBuf += decoder.decode();
+        } else {
+          const rawText = await response.text();
+          let result = null;
+          try { result = rawText ? JSON.parse(rawText) : null; } catch (err) {}
+          fullStreamText = (result && result.text) ? result.text : rawText;
+        }
+
+        if (requestId !== aiChatRequestId) return;
+        if (!fullStreamText.trim()) throw new Error('Gemini returned an empty response.');
+
+        let displayText = fullStreamText;
         let extractedDraft = null;
-        if (content.trim().startsWith('{')) {
+        if (fullStreamText.trim().startsWith('{')) {
           try {
-            const legacy = JSON.parse(content);
+            const legacy = JSON.parse(fullStreamText);
             if (typeof legacy.message === 'string') {
               displayText = legacy.message;
               extractedDraft = legacy.draft || null;
@@ -5897,8 +6108,12 @@
           extractedDraft = res.draft;
         }
 
-        renderAiChatMessage('assistant', displayText || 'ドラフトを作成しました。');
-        aiChatHistory.push({ role: 'assistant', content: displayText || content });
+        const finalDisplay = displayText || 'ドラフトを作成しました。';
+        aiRow.bodyEl.innerHTML = formatAiMarkdownSafe(finalDisplay);
+        if (aiRow.avatar) aiRow.avatar.classList.remove('animate-pulse');
+        attachAssistantActions(aiRow.actionsEl, finalDisplay);
+        scrollAiChatToBottom();
+        aiChatHistory.push({ role: 'assistant', content: finalDisplay });
 
         if (extractedDraft && typeof extractedDraft === 'object') {
           latestAiDraft = extractedDraft;
@@ -5906,43 +6121,38 @@
             ? extractedDraft.storyId
             : (targetId || null);
           latestAiDraftStoryId = draftStoryId;
-          if (draftStoryId) {
-            document.getElementById('ai-target-story').value = draftStoryId;
-          }
+          if (draftStoryId) syncAiTargetSelects(draftStoryId);
           updateApplyDraftButtonUi();
-          const st = draftStoryId ? getStoryById(draftStoryId) : null;
-          status.textContent = st
-            ? ('Draft ready for ' + st.num + ' · ' + st.title + ' — click Apply Draft to review in Edit.')
-            : 'Draft ready — pick a Focus story above to apply.';
-        } else {
-          status.textContent = '';
         }
       } catch (err) {
-        if (requestId !== aiChatRequestId || (err && err.name === 'AbortError')) return;
+        if (aiRow.avatar) aiRow.avatar.classList.remove('animate-pulse');
+        if (requestId !== aiChatRequestId || (err && err.name === 'AbortError')) {
+          if (fullStreamText.trim()) {
+            const partial = extractStoryDraftBlock(fullStreamText).displayText || fullStreamText.trim();
+            aiRow.bodyEl.innerHTML = formatAiMarkdownSafe(partial);
+            attachAssistantActions(aiRow.actionsEl, partial);
+            aiChatHistory.push({ role: 'assistant', content: partial });
+          }
+          return;
+        }
         const message = err && err.message ? err.message : 'Unknown error';
-        renderAiChatMessage('assistant', 'Error: ' + message);
+        aiRow.bodyEl.textContent = 'Error: ' + message;
         status.textContent = 'Request failed.';
       } finally {
         if (requestId === aiChatRequestId) {
           aiRequestController = null;
-          sendButton.disabled = false;
+          setAiChatSendMode(false);
           input.focus();
         }
       }
     });
 
-    document.getElementById('ai-target-story').addEventListener('change', () => {
-      const selectedId = document.getElementById('ai-target-story').value;
-      if (latestAiDraft && selectedId) latestAiDraftStoryId = selectedId;
-      updateApplyDraftButtonUi();
-    });
-
     document.getElementById('ai-apply-draft-btn').addEventListener('click', () => {
       if (!latestAiDraft) return;
-      const targetId = latestAiDraftStoryId || document.getElementById('ai-target-story').value;
+      const targetId = latestAiDraftStoryId || getAiTargetStoryId();
       const story = targetId ? getStoryById(targetId) : null;
       if (!story) {
-        showToast('Select a Focus story above to apply this draft');
+        showToast('Select a story in the top dropdown to apply this draft');
         return;
       }
       const draft = latestAiDraft;
@@ -5968,18 +6178,18 @@
       showToast('Draft loaded into Edit — review and click Save Changes');
     });
 
-    // ==================== AI CHAT VOICE INPUT (JP / EN MIXED, NO AUTO-CUTOFF) ====================
+    // ==================== GEMINI-LIKE REAL-TIME STREAMING VOICE INPUT ====================
     const aiChatMic = {
       recording: false,
+      wantRecording: false,
       transcribing: false,
+      speechRec: null,
+      committedPrefix: '',
+      restartTimer: null,
       recorder: null,
       stream: null,
       chunks: [],
-      startedAt: 0,
-      timerId: null,
-      speechRec: null,
       langModes: [
-        { id: 'auto', label: 'JP/EN', bcp: 'ja-JP' },
         { id: 'ja', label: 'JP', bcp: 'ja-JP' },
         { id: 'en', label: 'EN', bcp: 'en-US' }
       ],
@@ -5990,174 +6200,228 @@
       const btn = document.getElementById('ai-chat-mic-btn');
       const lbl = document.getElementById('ai-chat-mic-label');
       const langBtn = document.getElementById('ai-chat-mic-lang');
+      const status = document.getElementById('ai-chat-status');
       if (!btn || !lbl) return;
       if (langBtn) langBtn.textContent = aiChatMic.langModes[aiChatMic.langIdx].label;
       if (aiChatMic.recording) {
-        const sec = Math.max(0, Math.floor((Date.now() - aiChatMic.startedAt) / 1000));
-        btn.className = 'btn-primary flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition';
-        lbl.textContent = 'Stop (' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + ')';
+        btn.className = 'flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition animate-pulse';
+        btn.style.backgroundColor = 'var(--p-terra-bar)';
+        btn.style.color = '#fff';
+        lbl.textContent = 'Listening';
+        lbl.classList.remove('hidden');
         btn.disabled = false;
+        if (status) status.textContent = '🎙 話した内容がリアルタイムに入力されます…';
       } else if (aiChatMic.transcribing) {
-        btn.className = 'btn-ghost flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition';
+        btn.className = 'btn-ghost flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition';
+        btn.style.backgroundColor = '';
+        btn.style.color = '';
         lbl.textContent = 'Transcribing…';
+        lbl.classList.remove('hidden');
         btn.disabled = true;
       } else {
-        btn.className = 'btn-ghost flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition';
-        lbl.textContent = 'Voice';
+        btn.className = 'btn-ghost flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition';
+        btn.style.backgroundColor = '';
+        btn.style.color = '';
+        lbl.textContent = '';
+        lbl.classList.add('hidden');
         btn.disabled = false;
       }
     }
 
-    function stopAiChatVoiceInput(cancel = false) {
-      if (aiChatMic.timerId) { clearInterval(aiChatMic.timerId); aiChatMic.timerId = null; }
+    function stopAiChatVoiceInput(cancel = false, keepTextForSend = false) {
+      aiChatMic.wantRecording = false;
+      if (aiChatMic.restartTimer) { clearTimeout(aiChatMic.restartTimer); aiChatMic.restartTimer = null; }
       if (aiChatMic.speechRec) {
-        try {
-          aiChatMic.speechRec.onresult = null;
-          aiChatMic.speechRec.onerror = null;
-          aiChatMic.speechRec.onend = null;
-          aiChatMic.speechRec.stop();
-        } catch (e) {}
+        const sr = aiChatMic.speechRec;
         aiChatMic.speechRec = null;
+        sr.onresult = null;
+        sr.onerror = null;
+        sr.onend = null;
+        try { sr.stop(); } catch (e) {}
       }
       if (aiChatMic.recorder) {
         const rec = aiChatMic.recorder;
         aiChatMic.recorder = null;
-        if (cancel) rec.onstop = null;
-        if (rec.state !== 'inactive') {
-          try { rec.stop(); } catch (e) {}
-        }
+        if (cancel || keepTextForSend) rec.onstop = null;
+        if (rec.state !== 'inactive') { try { rec.stop(); } catch (e) {} }
       }
-      if (cancel && aiChatMic.stream) {
+      if ((cancel || keepTextForSend) && aiChatMic.stream) {
         aiChatMic.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
         aiChatMic.stream = null;
       }
       aiChatMic.recording = false;
       if (cancel) aiChatMic.transcribing = false;
+      const status = document.getElementById('ai-chat-status');
+      if (status && status.textContent.startsWith('🎙')) status.textContent = '';
       updateAiChatMicUi();
+    }
+
+    function startRealtimeSpeechSession() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return false;
+      const input = document.getElementById('ai-chat-input');
+      const langMeta = aiChatMic.langModes[aiChatMic.langIdx];
+
+      const launchRecognizer = () => {
+        if (!aiChatMic.wantRecording) return;
+        const sr = new SR();
+        sr.lang = langMeta.bcp;
+        sr.continuous = true;
+        sr.interimResults = true;
+        sr.maxAlternatives = 1;
+        aiChatMic.speechRec = sr;
+        let sessionFinal = '';
+
+        sr.onresult = (ev) => {
+          if (!aiChatMic.wantRecording) return;
+          let finals = '';
+          let interim = '';
+          for (let i = 0; i < ev.results.length; i++) {
+            const piece = ev.results[i][0] ? ev.results[i][0].transcript : '';
+            if (ev.results[i].isFinal) finals += piece;
+            else interim += piece;
+          }
+          sessionFinal = finals;
+          const prefix = aiChatMic.committedPrefix;
+          const sep = (prefix && (finals || interim) && !/[\s\n]$/.test(prefix) && !/^[\s、。,.!?]/.test(finals || interim)) ? ' ' : '';
+          input.value = prefix + sep + (finals + interim);
+          autoResizeAiChatInput();
+          input.scrollTop = input.scrollHeight;
+        };
+
+        sr.onerror = (ev) => {
+          const code = ev && ev.error ? String(ev.error) : '';
+          if (code === 'not-allowed' || code === 'service-not-allowed') {
+            stopAiChatVoiceInput(true);
+            showToast('マイク権限を許可してください');
+            return;
+          }
+          // Ignore transient 'no-speech' / 'aborted' — onend will seamlessly restart while user pauses!
+        };
+
+        sr.onend = () => {
+          if (aiChatMic.speechRec === sr) aiChatMic.speechRec = null;
+          if (sessionFinal) {
+            const prefix = aiChatMic.committedPrefix;
+            const sep = (prefix && !/[\s\n]$/.test(prefix) && !/^[\s、。,.!?]/.test(sessionFinal)) ? ' ' : '';
+            aiChatMic.committedPrefix = prefix + sep + sessionFinal;
+            input.value = aiChatMic.committedPrefix;
+            autoResizeAiChatInput();
+          }
+          if (aiChatMic.wantRecording) {
+            // Auto-restart transparently so pausing 5-10s to think NEVER cuts off voice input!
+            aiChatMic.restartTimer = setTimeout(() => {
+              aiChatMic.restartTimer = null;
+              if (aiChatMic.wantRecording) launchRecognizer();
+            }, 120);
+          } else {
+            aiChatMic.recording = false;
+            updateAiChatMicUi();
+          }
+        };
+
+        try {
+          sr.start();
+        } catch (e) {
+          stopAiChatVoiceInput(true);
+        }
+      };
+
+      aiChatMic.committedPrefix = input.value;
+      aiChatMic.wantRecording = true;
+      aiChatMic.recording = true;
+      updateAiChatMicUi();
+      launchRecognizer();
+      return true;
     }
 
     async function toggleAiChatVoiceInput() {
       if (aiChatMic.transcribing) return;
       if (aiChatMic.recording) {
         stopAiChatVoiceInput(false);
+        const input = document.getElementById('ai-chat-input');
+        if (input) input.focus();
         return;
       }
       stopScriptTts(true);
+
+      // Primary: Real-time streaming SpeechRecognition straight into the textarea (just like Gemini!)
+      if (startRealtimeSpeechSession()) return;
+
+      // Fallback for browsers without SpeechRecognition (e.g. Firefox): MediaRecorder -> /transcribe
       const status = document.getElementById('ai-chat-status');
       const input = document.getElementById('ai-chat-input');
       const langMeta = aiChatMic.langModes[aiChatMic.langIdx];
-
-      // Primary: MediaRecorder -> Gemini /transcribe (handles mixed JP + English terms cleanly with zero premature cutoff)
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined') {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          const mime = pickRecorderMimeType();
-          const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-          aiChatMic.stream = stream;
-          aiChatMic.recorder = rec;
-          aiChatMic.chunks = [];
-          aiChatMic.recording = true;
-          aiChatMic.startedAt = Date.now();
-          if (status) status.textContent = 'Listening… speak naturally (JP/EN), then tap Stop.';
-          rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) aiChatMic.chunks.push(ev.data); };
-          rec.onstop = async () => {
-            if (aiChatMic.stream) {
-              aiChatMic.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
-              aiChatMic.stream = null;
-            }
-            const blob = new Blob(aiChatMic.chunks, { type: rec.mimeType || mime || 'audio/mp4' });
-            aiChatMic.chunks = [];
-            if (!blob || blob.size < 400) {
-              aiChatMic.transcribing = false;
-              updateAiChatMicUi();
-              if (status) status.textContent = '';
-              return;
-            }
-            aiChatMic.transcribing = true;
-            updateAiChatMicUi();
-            if (status) status.textContent = 'Transcribing voice…';
-            try {
-              const audioBase64 = await blobToBase64(blob);
-              const res = await fetch(getWorkerUrlOrDefault() + '/transcribe', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  audioBase64,
-                  mimeType: normalizeRecordedMime(blob.type || rec.mimeType || mime),
-                  langHint: langMeta.id
-                })
-              });
-              const data = await res.json().catch(() => null);
-              if (!res.ok || !data || !data.text) {
-                throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
-              }
-              const transcript = data.text.trim();
-              if (transcript) {
-                input.value = input.value.trim() ? (input.value.trim() + ' ' + transcript) : transcript;
-                input.focus();
-                if (status) status.textContent = 'Voice transcribed — edit or press Send.';
-              } else if (status) {
-                status.textContent = 'No speech detected.';
-              }
-            } catch (err) {
-              if (status) status.textContent = 'Voice transcription failed: ' + (err && err.message ? err.message : 'retry');
-            } finally {
-              aiChatMic.transcribing = false;
-              updateAiChatMicUi();
-            }
-          };
-          rec.start();
-          aiChatMic.timerId = setInterval(updateAiChatMicUi, 500);
-          updateAiChatMicUi();
-          return;
-        } catch (err) {
-          showToast('Microphone permission required for voice input');
-          return;
-        }
-      }
-
-      // Fallback: Browser SpeechRecognition
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
         showToast('Voice input is unavailable in this browser');
         return;
       }
-      const sr = new SR();
-      sr.lang = langMeta.bcp;
-      sr.continuous = true;
-      sr.interimResults = true;
-      const baseText = input.value.trim();
-      aiChatMic.speechRec = sr;
-      aiChatMic.recording = true;
-      aiChatMic.startedAt = Date.now();
-      if (status) status.textContent = 'Listening… tap Stop when finished.';
-      sr.onresult = (ev) => {
-        let finalStr = '';
-        let interimStr = '';
-        for (let i = 0; i < ev.results.length; i++) {
-          if (ev.results[i].isFinal) finalStr += ev.results[i][0].transcript;
-          else interimStr += ev.results[i][0].transcript;
-        }
-        input.value = (baseText ? baseText + ' ' : '') + (finalStr + interimStr).trim();
-      };
-      sr.onerror = () => { stopAiChatVoiceInput(true); };
-      sr.onend = () => {
-        aiChatMic.recording = false;
-        aiChatMic.speechRec = null;
-        if (aiChatMic.timerId) { clearInterval(aiChatMic.timerId); aiChatMic.timerId = null; }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mime = pickRecorderMimeType();
+        const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        aiChatMic.stream = stream;
+        aiChatMic.recorder = rec;
+        aiChatMic.chunks = [];
+        aiChatMic.recording = true;
+        rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) aiChatMic.chunks.push(ev.data); };
+        rec.onstop = async () => {
+          if (aiChatMic.stream) {
+            aiChatMic.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+            aiChatMic.stream = null;
+          }
+          const blob = new Blob(aiChatMic.chunks, { type: rec.mimeType || mime || 'audio/mp4' });
+          aiChatMic.chunks = [];
+          if (!blob || blob.size < 400) {
+            aiChatMic.transcribing = false;
+            updateAiChatMicUi();
+            return;
+          }
+          aiChatMic.transcribing = true;
+          updateAiChatMicUi();
+          if (status) status.textContent = 'Transcribing voice…';
+          try {
+            const audioBase64 = await blobToBase64(blob);
+            const res = await fetch(getWorkerUrlOrDefault() + '/transcribe', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                audioBase64,
+                mimeType: normalizeRecordedMime(blob.type || rec.mimeType || mime),
+                langHint: langMeta.id
+              })
+            });
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data || !data.text) throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
+            const transcript = data.text.trim();
+            if (transcript) {
+              input.value = input.value.trim() ? (input.value.trim() + ' ' + transcript) : transcript;
+              autoResizeAiChatInput();
+              input.focus();
+            }
+            if (status) status.textContent = '';
+          } catch (err) {
+            if (status) status.textContent = 'Voice transcription failed';
+          } finally {
+            aiChatMic.transcribing = false;
+            updateAiChatMicUi();
+          }
+        };
+        rec.start();
         updateAiChatMicUi();
-        if (status) status.textContent = '';
-      };
-      sr.start();
-      aiChatMic.timerId = setInterval(updateAiChatMicUi, 500);
-      updateAiChatMicUi();
+      } catch (err) {
+        showToast('Microphone permission required');
+      }
     }
 
     document.getElementById('ai-chat-mic-btn').addEventListener('click', toggleAiChatVoiceInput);
     document.getElementById('ai-chat-mic-lang').addEventListener('click', () => {
+      const wasRec = aiChatMic.recording && aiChatMic.wantRecording;
+      if (wasRec) stopAiChatVoiceInput(false);
       aiChatMic.langIdx = (aiChatMic.langIdx + 1) % aiChatMic.langModes.length;
       updateAiChatMicUi();
-      showToast('Voice input language: ' + aiChatMic.langModes[aiChatMic.langIdx].label);
+      showToast('音声入力言語: ' + aiChatMic.langModes[aiChatMic.langIdx].label);
+      if (wasRec) startRealtimeSpeechSession();
     });
 
     // ==================== CONTINUOUS ZERO-INTERRUPT LIVE VOICE MOCK INTERVIEW ====================
