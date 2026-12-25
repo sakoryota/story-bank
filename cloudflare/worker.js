@@ -17,6 +17,7 @@ const ALLOWED_TTS_VOICES = new Set([
 ]);
 const MAX_TTS_TEXT_CHARS = 4000;
 const MAX_BODY_BYTES = 300000;
+const MAX_SYNC_BYTES = 1500000;
 const MAX_AUDIO_BODY_BYTES = 5000000;
 const MAX_AUDIO_BASE64_CHARS = 4500000;
 const MIN_AUDIO_BASE64_CHARS = 100;
@@ -329,6 +330,206 @@ function normalizeMockDebrief(raw) {
   };
 }
 
+const HEALTH_GRADES = new Set(['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C']);
+const HEALTH_SEVERITIES = new Set(['high', 'medium', 'low']);
+const HEALTH_CATEGORIES = new Set(['redundancy', 'imagery', 'metrics', 'tradeoff', 'ownership', 'lp_fit']);
+const HEALTH_LP_RISKS = new Set(['missing', 'single_point_of_failure', 'weak', 'overlap']);
+
+const HEALTH_AUDIT_SCHEMA = {
+  type: 'OBJECT',
+  required: ['overallGrade', 'overallScore', 'executiveSummary', 'loopFlowIssues', 'storyCards', 'lpGapRecommendations'],
+  properties: {
+    overallGrade: { type: 'STRING', enum: ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C'] },
+    overallScore: { type: 'INTEGER' },
+    executiveSummary: { type: 'STRING' },
+    loopFlowIssues: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['title', 'affectedStoryIds', 'severity', 'diagnosis', 'fixStrategy'],
+        properties: {
+          title: { type: 'STRING' },
+          affectedStoryIds: { type: 'ARRAY', items: { type: 'STRING' } },
+          severity: { type: 'STRING', enum: ['high', 'medium', 'low'] },
+          diagnosis: { type: 'STRING' },
+          fixStrategy: { type: 'STRING' }
+        }
+      }
+    },
+    storyCards: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['storyId', 'grade', 'score', 'topIssue', 'imageryScore', 'iOwnershipScore', 'situationRedundancyFlag', 'prescriptions'],
+        properties: {
+          storyId: { type: 'STRING' },
+          grade: { type: 'STRING', enum: ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C'] },
+          score: { type: 'INTEGER' },
+          topIssue: { type: 'STRING' },
+          imageryScore: { type: 'INTEGER' },
+          iOwnershipScore: { type: 'INTEGER' },
+          situationRedundancyFlag: { type: 'BOOLEAN' },
+          prescriptions: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              required: ['category', 'severity', 'diagnosis', 'clarifyingQuestions', 'targetOutcome'],
+              properties: {
+                category: { type: 'STRING', enum: ['redundancy', 'imagery', 'metrics', 'tradeoff', 'ownership', 'lp_fit'] },
+                severity: { type: 'STRING', enum: ['high', 'medium', 'low'] },
+                diagnosis: { type: 'STRING' },
+                clarifyingQuestions: { type: 'ARRAY', items: { type: 'STRING' } },
+                targetOutcome: { type: 'STRING' }
+              }
+            }
+          }
+        }
+      }
+    },
+    lpGapRecommendations: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['lp', 'risk', 'suggestion'],
+        properties: {
+          lp: { type: 'STRING' },
+          risk: { type: 'STRING', enum: ['missing', 'single_point_of_failure', 'weak', 'overlap'] },
+          suggestion: { type: 'STRING' }
+        }
+      }
+    }
+  }
+};
+
+function scoreToGrade(score) {
+  if (score >= 93) return 'A+';
+  if (score >= 87) return 'A';
+  if (score >= 82) return 'A-';
+  if (score >= 76) return 'B+';
+  if (score >= 70) return 'B';
+  if (score >= 63) return 'B-';
+  return 'C';
+}
+
+function normalizeHealthAudit(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const overallScore = clampInt(raw.overallScore, 0, 100);
+  const overallGrade = HEALTH_GRADES.has(raw.overallGrade) ? raw.overallGrade : scoreToGrade(overallScore);
+  const loopFlowIssues = Array.isArray(raw.loopFlowIssues)
+    ? raw.loopFlowIssues
+      .filter(it => it && typeof it === 'object')
+      .slice(0, 6)
+      .map(it => ({
+        title: String(it.title || '').trim().slice(0, 140),
+        affectedStoryIds: Array.isArray(it.affectedStoryIds) ? it.affectedStoryIds.map(s => String(s || '').trim().slice(0, 64)).filter(Boolean).slice(0, 10) : [],
+        severity: HEALTH_SEVERITIES.has(it.severity) ? it.severity : 'medium',
+        diagnosis: String(it.diagnosis || '').trim().slice(0, 420),
+        fixStrategy: String(it.fixStrategy || '').trim().slice(0, 360)
+      }))
+      .filter(it => it.title && it.diagnosis)
+    : [];
+
+  const storyCards = Array.isArray(raw.storyCards)
+    ? raw.storyCards
+      .filter(sc => sc && typeof sc === 'object' && typeof sc.storyId === 'string' && sc.storyId.trim())
+      .slice(0, 30)
+      .map(sc => {
+        const sScore = clampInt(sc.score, 0, 100);
+        const prescriptions = Array.isArray(sc.prescriptions)
+          ? sc.prescriptions
+            .filter(p => p && typeof p === 'object')
+            .slice(0, 3)
+            .map(p => ({
+              category: HEALTH_CATEGORIES.has(p.category) ? p.category : 'imagery',
+              severity: HEALTH_SEVERITIES.has(p.severity) ? p.severity : 'medium',
+              diagnosis: String(p.diagnosis || '').trim().slice(0, 360),
+              clarifyingQuestions: Array.isArray(p.clarifyingQuestions)
+                ? p.clarifyingQuestions.map(q => String(q || '').trim().slice(0, 220)).filter(Boolean).slice(0, 4)
+                : [],
+              targetOutcome: String(p.targetOutcome || '').trim().slice(0, 240)
+            }))
+            .filter(p => p.diagnosis)
+          : [];
+        return {
+          storyId: sc.storyId.trim().slice(0, 64),
+          grade: HEALTH_GRADES.has(sc.grade) ? sc.grade : scoreToGrade(sScore),
+          score: sScore,
+          topIssue: String(sc.topIssue || '').trim().slice(0, 220),
+          imageryScore: clampInt(sc.imageryScore, 0, 100),
+          iOwnershipScore: clampInt(sc.iOwnershipScore, 0, 100),
+          situationRedundancyFlag: Boolean(sc.situationRedundancyFlag),
+          prescriptions
+        };
+      })
+    : [];
+
+  const lpGapRecommendations = Array.isArray(raw.lpGapRecommendations)
+    ? raw.lpGapRecommendations
+      .filter(g => g && typeof g === 'object' && typeof g.lp === 'string' && g.lp.trim())
+      .slice(0, 8)
+      .map(g => ({
+        lp: g.lp.trim().slice(0, 80),
+        risk: HEALTH_LP_RISKS.has(g.risk) ? g.risk : 'weak',
+        suggestion: String(g.suggestion || '').trim().slice(0, 320)
+      }))
+      .filter(g => g.suggestion)
+    : [];
+
+  return {
+    overallGrade,
+    overallScore,
+    executiveSummary: String(raw.executiveSummary || '').trim().slice(0, 600),
+    loopFlowIssues,
+    storyCards,
+    lpGapRecommendations,
+    auditedAt: Date.now()
+  };
+}
+
+function hexToUint8Array(hex) {
+  if (typeof hex !== 'string' || !/^[0-9a-f]{64}$/i.test(hex)) return null;
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) {
+    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function bytesToHex(bytes) {
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)));
+  return bytesToHex(new Uint8Array(buf));
+}
+
+function timingSafeHexEqual(hexA, hexB) {
+  const a = hexToUint8Array(hexA);
+  const b = hexToUint8Array(hexB);
+  if (!a || !b || a.byteLength !== b.byteLength) return false;
+  if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.timingSafeEqual === 'function') {
+    try { return crypto.subtle.timingSafeEqual(a, b); } catch (e) {}
+  }
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= (a[i] ^ b[i]);
+  return diff === 0;
+}
+
+function validateSyncEnvelope(envObj) {
+  if (!envObj || typeof envObj !== 'object' || Array.isArray(envObj)) return false;
+  if (envObj.v !== 1 || envObj.alg !== 'A256GCM') return false;
+  if (typeof envObj.iv !== 'string' || typeof envObj.ct !== 'string') return false;
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(envObj.iv) || !/^[A-Za-z0-9+/]+={0,2}$/.test(envObj.ct)) return false;
+  if (envObj.ct.length < 24 || envObj.ct.length > 1450000) return false;
+  try {
+    const ivBytes = base64ToUint8Array(envObj.iv);
+    return ivBytes.byteLength === 12;
+  } catch (e) {
+    return false;
+  }
+}
+
 function jsonResponse(body, status, headers = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -515,8 +716,8 @@ export default {
 
     const corsHeaders = {
       'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN,
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Vault, X-Sync-Auth',
       'Access-Control-Max-Age': '86400',
       'Vary': 'Origin'
     };
@@ -524,18 +725,173 @@ export default {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
-    if (request.method !== 'POST') {
-      return messageResponse('Method not allowed.', 405, corsHeaders);
-    }
 
     const pathname = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
+    const isSync = pathname === '/sync';
+    const isHealthAudit = pathname === '/health-audit';
     const isSpeechEval = pathname === '/evaluate-speech';
     const isMockInterview = pathname === '/mock-interview';
     const isTranscribe = pathname === '/transcribe';
     const isTts = pathname === '/tts';
     const isTtsStream = pathname === '/tts-stream';
     const isChat = pathname === '/' || pathname === '/chat';
-    if (!isSpeechEval && !isMockInterview && !isTranscribe && !isTts && !isTtsStream && !isChat) {
+
+    // ==================== ZERO-KNOWLEDGE E2E ENCRYPTED CLOUD SYNC (/sync) ====================
+    if (isSync) {
+      const syncCorsHeaders = { ...corsHeaders, 'Cache-Control': 'no-store' };
+      if (!['GET', 'PUT', 'DELETE'].includes(request.method)) {
+        return messageResponse('Method not allowed.', 405, syncCorsHeaders);
+      }
+      if (!env.SYNC_KV) {
+        return messageResponse('Cloud sync storage is not configured.', 503, syncCorsHeaders);
+      }
+      const syncIp = request.headers.get('CF-Connecting-IP');
+      if (!syncIp) {
+        return messageResponse('Client IP is unavailable for rate limiting.', 400, syncCorsHeaders);
+      }
+      const syncLimiter = env.SYNC_LIMITER || env.TTS_LIMITER || env.AI_LIMITER;
+      if (!syncLimiter) {
+        return messageResponse('Sync rate limiter is not configured.', 503, syncCorsHeaders);
+      }
+      try {
+        const rl = await syncLimiter.limit({ key: 'sync:' + syncIp });
+        if (!rl.success) return messageResponse('Sync rate limit reached. Retry shortly.', 429, syncCorsHeaders);
+      } catch (e) {
+        return messageResponse('Sync rate limiter is unavailable.', 503, syncCorsHeaders);
+      }
+
+      const vaultId = String(request.headers.get('X-Sync-Vault') || '').trim().toLowerCase();
+      const authToken = String(request.headers.get('X-Sync-Auth') || '').trim().toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(vaultId) || !/^[0-9a-f]{64}$/.test(authToken)) {
+        return messageResponse('Invalid sync authentication headers.', 400, syncCorsHeaders);
+      }
+
+      // Validate PUT payload BEFORE consuming a SYNC_KV.get() read
+      let putBody = null;
+      let expectedRev = 0;
+      let deviceId = '';
+      if (request.method === 'PUT') {
+        if (!request.headers.get('Content-Type')?.toLowerCase().includes('application/json')) {
+          return messageResponse('Content-Type must be application/json.', 415, syncCorsHeaders);
+        }
+        const clHeader = request.headers.get('Content-Length');
+        if (clHeader && Number.isFinite(Number(clHeader)) && Number(clHeader) > MAX_SYNC_BYTES) {
+          return messageResponse('Sync payload is too large.', 413, syncCorsHeaders);
+        }
+        const readRes = await readBoundedRequestText(request, MAX_SYNC_BYTES);
+        if (readRes.tooLarge) {
+          return messageResponse('Sync payload is too large.', 413, syncCorsHeaders);
+        }
+        try {
+          putBody = JSON.parse(readRes.text);
+        } catch (e) {
+          return messageResponse('Sync body must be valid JSON.', 400, syncCorsHeaders);
+        }
+        expectedRev = Number(putBody?.expectedRev);
+        if (!Number.isInteger(expectedRev) || expectedRev < 0 || expectedRev > 1000000) {
+          return messageResponse('Invalid expectedRev.', 400, syncCorsHeaders);
+        }
+        if (!validateSyncEnvelope(putBody?.envelope)) {
+          return messageResponse('Invalid encrypted sync envelope.', 400, syncCorsHeaders);
+        }
+        deviceId = typeof putBody?.deviceId === 'string' ? putBody.deviceId.trim().slice(0, 64) : '';
+      }
+
+      const authHash = await sha256Hex(authToken);
+      const kvKey = 'vault:' + vaultId;
+
+      let existing = null;
+      try {
+        existing = await env.SYNC_KV.get(kvKey, 'json');
+      } catch (e) {
+        return messageResponse('Could not read sync storage.', 502, syncCorsHeaders);
+      }
+
+      if (request.method === 'GET') {
+        if (!existing || typeof existing !== 'object') {
+          return jsonResponse({ exists: false, rev: 0, updatedAt: null, envelope: null }, 200, syncCorsHeaders);
+        }
+        if (!timingSafeHexEqual(existing.authHash, authHash)) {
+          return messageResponse('Sync authentication failed.', 401, syncCorsHeaders);
+        }
+        return jsonResponse({
+          exists: true,
+          rev: clampInt(existing.rev, 0, 1000000),
+          updatedAt: existing.updatedAt || null,
+          deviceId: existing.deviceId || '',
+          envelope: existing.envelope || null
+        }, 200, syncCorsHeaders);
+      }
+
+      if (request.method === 'DELETE') {
+        if (!existing || typeof existing !== 'object') {
+          return jsonResponse({ deleted: true }, 200, syncCorsHeaders);
+        }
+        if (!timingSafeHexEqual(existing.authHash, authHash)) {
+          return messageResponse('Sync authentication failed.', 401, syncCorsHeaders);
+        }
+        try {
+          await env.SYNC_KV.delete(kvKey);
+        } catch (e) {
+          return messageResponse('Could not clear sync storage.', 502, syncCorsHeaders);
+        }
+        return jsonResponse({ deleted: true }, 200, syncCorsHeaders);
+      }
+
+      // PUT /sync (CAS Optimistic Concurrency)
+      const currentRev = (existing && typeof existing === 'object') ? clampInt(existing.rev, 0, 1000000) : 0;
+
+      if (existing && typeof existing === 'object') {
+        if (!timingSafeHexEqual(existing.authHash, authHash)) {
+          return messageResponse('Sync authentication failed.', 401, syncCorsHeaders);
+        }
+        if (expectedRev !== currentRev) {
+          return jsonResponse({
+            conflict: true,
+            rev: currentRev,
+            updatedAt: existing.updatedAt || null,
+            deviceId: existing.deviceId || '',
+            envelope: existing.envelope || null
+          }, 409, syncCorsHeaders);
+        }
+      } else if (expectedRev !== 0) {
+        return jsonResponse({
+          conflict: true,
+          rev: 0,
+          updatedAt: null,
+          deviceId: '',
+          envelope: null
+        }, 409, syncCorsHeaders);
+      }
+
+      const nextRev = currentRev + 1;
+      const nowTs = Date.now();
+      const record = {
+        v: 1,
+        rev: nextRev,
+        updatedAt: nowTs,
+        deviceId,
+        authHash,
+        envelope: {
+          v: 1,
+          alg: 'A256GCM',
+          iv: putBody.envelope.iv,
+          ct: putBody.envelope.ct
+        }
+      };
+      try {
+        await env.SYNC_KV.put(kvKey, JSON.stringify(record));
+      } catch (e) {
+        return messageResponse('Could not write sync storage.', 502, syncCorsHeaders);
+      }
+      return jsonResponse({ rev: nextRev, updatedAt: nowTs }, 200, syncCorsHeaders);
+    }
+
+    if (request.method !== 'POST') {
+      return messageResponse('Method not allowed.', 405, corsHeaders);
+    }
+
+    if (!isHealthAudit && !isSpeechEval && !isMockInterview && !isTranscribe && !isTts && !isTtsStream && !isChat) {
       return messageResponse('Endpoint not found.', 404, corsHeaders);
     }
 
@@ -1110,6 +1466,66 @@ export default {
           }
         };
       }
+    } else if (isHealthAudit) {
+      const langMode = payload?.langMode === 'en' ? 'en' : 'bilingual';
+      const rawStories = Array.isArray(payload?.stories) ? payload.stories.slice(0, 24) : [];
+      if (!rawStories.length) {
+        return messageResponse('Provide at least one story to audit.', 400, corsHeaders);
+      }
+      const cleanStories = rawStories
+        .filter(s => s && typeof s === 'object' && typeof s.id === 'string')
+        .map(s => ({
+          id: String(s.id).slice(0, 64),
+          num: String(s.num || '').slice(0, 12),
+          title: String(s.title || '').slice(0, 160),
+          metric: String(s.metric || '').slice(0, 200),
+          hook: String(s.hook || '').slice(0, 320),
+          context: String(s.context || '').slice(0, 500),
+          beats: Array.isArray(s.beats) ? s.beats.slice(0, 4).map(b => String(b || '').slice(0, 220)) : [],
+          lps: Array.isArray(s.lps) ? s.lps.slice(0, 6).map(a => ({ lp: String(a?.lp || '').slice(0, 64), role: String(a?.role || '').slice(0, 16) })) : [],
+          probes: s.probes && typeof s.probes === 'object' ? {
+            iLine: String(s.probes.iLine || '').slice(0, 260),
+            tradeoff: String(s.probes.tradeoff || '').slice(0, 260),
+            data: String(s.probes.data || '').slice(0, 260)
+          } : {},
+          script: s.script && typeof s.script === 'object' ? {
+            open: String(s.script.open || '').slice(0, 600),
+            st: String(s.script.st || '').slice(0, 900),
+            action: String(s.script.action || '').slice(0, 1600),
+            result: String(s.script.result || '').slice(0, 700)
+          } : {}
+        }));
+      if (!cleanStories.length) {
+        return messageResponse('Provide at least one valid story to audit.', 400, corsHeaders);
+      }
+
+      const healthPrompt = [
+        'You are an ex-Amazon L8 Bar Raiser & Top-10 US MBA Behavioral Interview Coach performing a ruthless, high-signal "Health Checkup" across the candidate\'s ENTIRE Story Bank as one continuous 5-round interview loop.',
+        'AUDIT DIMENSIONS:',
+        '1. Back-to-Back Loop Continuity & Situation Redundancy: Check if multiple stories repeat the same company/startup introduction (e.g. repeatedly explaining "SoftBank autonomous-driving startup" or same role context in every story). When an interviewer hears 2-3 consecutive stories, repeated boilerplate wastes precious opening seconds! Flag affected stories in loopFlowIssues AND set situationRedundancyFlag=true on redundant stories, prescribing crisp bridge openers (e.g. "In a later phase at the same team...").',
+        '2. 5-Second Mental Imagery ("イメージの湧きやすさ", imageryScore 0-100): Score whether a US interviewer unfamiliar with the candidate\'s company can instantly picture the concrete scene, scale, and stakes within 5 seconds. Penalize untranslated internal jargon, vague abstractions, or unclear product/customer stakes.',
+        '3. Rigor & "I" Ownership (iOwnershipScore 0-100): Flag percentages lacking baseline denominators ("50% faster" from what to what?), missing rejected Option B / tradeoffs, or vague "we" masking the candidate\'s personal decision.',
+        '4. 16 Leadership Principles Portfolio Balance: Identify missing LPs, single-point-of-failure LPs, weak LP fit, or stories overlapping too heavily.',
+        'STRICT ANTI-HALLUCINATION RULE: NEVER invent missing numbers, headcounts, timelines, or facts. Turn every factual gap into 2-3 crisp, concrete clarifyingQuestions that an AI coach will ask the candidate via voice before rewriting the story to Grade A.',
+        'CONCISENESS BUDGET: Return one storyCard per input story (keep prescriptions <= 2 per story, clarifyingQuestions 2-3 short items), loopFlowIssues <= 4, lpGapRecommendations <= 6, executiveSummary <= 2 crisp sentences.',
+        langMode === 'en'
+          ? 'Write executiveSummary, loopFlowIssues, topIssue, prescriptions (diagnosis, clarifyingQuestions, targetOutcome), and lpGapRecommendations in crisp, direct English.'
+          : 'Write executiveSummary, loopFlowIssues, topIssue, prescriptions (diagnosis, clarifyingQuestions, targetOutcome), and lpGapRecommendations in natural, direct Japanese (keeping English interview terms & example bridge phrases in English where helpful).'
+      ].join(' ');
+
+      geminiRequestBody = {
+        systemInstruction: { parts: [{ text: healthPrompt }] },
+        contents: [{
+          role: 'user',
+          parts: [{ text: JSON.stringify({ stories: cleanStories }) }]
+        }],
+        generationConfig: {
+          temperature: 0.25,
+          responseMimeType: 'application/json',
+          responseSchema: HEALTH_AUDIT_SCHEMA,
+          maxOutputTokens: 8192
+        }
+      };
     } else if (isSpeechEval) {
       const audioBase64 = typeof payload?.audioBase64 === 'string'
         ? payload.audioBase64.replace(/\s+/g, '')
@@ -1366,7 +1782,7 @@ export default {
         body: JSON.stringify(geminiRequestBody)
       };
       if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-        fetchOpts.signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
+        fetchOpts.signal = AbortSignal.timeout(isHealthAudit ? 50000 : UPSTREAM_TIMEOUT_MS);
       }
       upstream = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
@@ -1411,11 +1827,25 @@ export default {
         .map(part => part.text)
         .join('')
       : '';
-    const cleanedText = (isSpeechEval || isMockInterview || (!isTranscribe && payload?.plainText !== true))
+    const cleanedText = (isHealthAudit || isSpeechEval || isMockInterview || (!isTranscribe && payload?.plainText !== true))
       ? stripJsonFences(rawText)
       : rawText.trim();
     if (!cleanedText) {
       return messageResponse('Gemini returned no text. Check the prompt and safety settings.', 502, corsHeaders);
+    }
+
+    if (isHealthAudit) {
+      let parsedHealth;
+      try {
+        parsedHealth = JSON.parse(cleanedText);
+      } catch (error) {
+        return messageResponse('Gemini returned malformed health audit JSON. Please retry.', 502, corsHeaders);
+      }
+      const normalizedHealth = normalizeHealthAudit(parsedHealth);
+      if (!normalizedHealth) {
+        return messageResponse('Health audit payload was incomplete. Please retry.', 502, corsHeaders);
+      }
+      return jsonResponse({ text: JSON.stringify(normalizedHealth) }, 200, corsHeaders);
     }
 
     if (isSpeechEval) {

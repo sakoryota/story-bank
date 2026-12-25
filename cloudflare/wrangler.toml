@@ -15,3 +15,12 @@ simple = { limit = 20, period = 60 }
 name = "TTS_LIMITER"
 namespace_id = "20261221"
 simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "SYNC_LIMITER"
+namespace_id = "20261222"
+simple = { limit = 60, period = 60 }
+
+[[kv_namespaces]]
+binding = "SYNC_KV"
+id = "5171038a87da4820b72dc4f0cd1e848e"
