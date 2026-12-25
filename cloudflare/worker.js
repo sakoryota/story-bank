@@ -321,8 +321,9 @@ export default {
     const isMockInterview = pathname === '/mock-interview';
     const isTranscribe = pathname === '/transcribe';
     const isTts = pathname === '/tts';
+    const isTtsStream = pathname === '/tts-stream';
     const isChat = pathname === '/' || pathname === '/chat';
-    if (!isSpeechEval && !isMockInterview && !isTranscribe && !isTts && !isChat) {
+    if (!isSpeechEval && !isMockInterview && !isTranscribe && !isTts && !isTtsStream && !isChat) {
       return messageResponse('Endpoint not found.', 404, corsHeaders);
     }
 
@@ -351,7 +352,7 @@ export default {
     }
     let rateLimit;
     try {
-      const limiter = isTts && env.TTS_LIMITER ? env.TTS_LIMITER : env.AI_LIMITER;
+      const limiter = (isTts || isTtsStream) && env.TTS_LIMITER ? env.TTS_LIMITER : env.AI_LIMITER;
       rateLimit = await limiter.limit({ key: clientIp });
     } catch (error) {
       return messageResponse('Rate limiter is unavailable.', 503, corsHeaders);
@@ -370,6 +371,136 @@ export default {
       payload = JSON.parse(rawBody);
     } catch (error) {
       return messageResponse('Request body must be valid JSON.', 400, corsHeaders);
+    }
+
+    if (isTtsStream) {
+      const text = typeof payload?.text === 'string' ? payload.text.trim() : '';
+      if (!text || text.length > MAX_TTS_TEXT_CHARS) {
+        return messageResponse(`Text must be between 1 and ${MAX_TTS_TEXT_CHARS} characters.`, 400, corsHeaders);
+      }
+      const requestedVoice = typeof payload?.voice === 'string' ? payload.voice.trim() : '';
+      const voiceName = ALLOWED_TTS_VOICES.has(requestedVoice) ? requestedVoice : 'Charon';
+
+      const ttsBody = {
+        contents: [{ role: 'user', parts: [{ text }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName }
+            }
+          }
+        }
+      };
+
+      let lastErrMsg = 'Gemini TTS stream failed.';
+      let lastErrStatus = 502;
+
+      for (const modelName of GEMINI_TTS_MODELS) {
+        let ttsUpstream;
+        try {
+          const fetchOpts = {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': env.GEMINI_API_KEY
+            },
+            body: JSON.stringify(ttsBody)
+          };
+          if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+            fetchOpts.signal = AbortSignal.timeout(TTS_TIMEOUT_MS);
+          }
+          ttsUpstream = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse`,
+            fetchOpts
+          );
+        } catch (error) {
+          if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+            lastErrMsg = 'Gemini TTS stream timed out.';
+            lastErrStatus = 504;
+            continue;
+          }
+          return messageResponse('Could not connect to Gemini TTS.', 502, corsHeaders);
+        }
+
+        if (!ttsUpstream.ok || !ttsUpstream.body) {
+          let msg = `Gemini TTS returned HTTP ${ttsUpstream.status}.`;
+          try {
+            const errJson = await ttsUpstream.json();
+            if (errJson?.error?.message) msg = errJson.error.message;
+          } catch (e) {}
+          lastErrMsg = msg;
+          lastErrStatus = ttsUpstream.status === 429 ? 429 : 502;
+          if (
+            ttsUpstream.status === 429 ||
+            ttsUpstream.status === 404 ||
+            ttsUpstream.status === 503 ||
+            (ttsUpstream.status === 400 && /not found|not supported|deprecated|no longer available/i.test(msg))
+          ) {
+            continue;
+          }
+          return messageResponse(msg, lastErrStatus, corsHeaders);
+        }
+
+        const decoder = new TextDecoder();
+        let lineBuf = '';
+        const { readable, writable } = new TransformStream();
+        const writer = writable.getWriter();
+
+        (async () => {
+          const reader = ttsUpstream.body.getReader();
+          const handleLine = async (rawLine) => {
+            const line = rawLine.trim();
+            if (!line.startsWith('data:')) return;
+            const jsonStr = line.slice(5).trim();
+            if (!jsonStr || jsonStr === '[DONE]') return;
+            try {
+              const chunk = JSON.parse(jsonStr);
+              const parts = chunk?.candidates?.[0]?.content?.parts;
+              if (!Array.isArray(parts)) return;
+              for (const part of parts) {
+                const b64 = part?.inlineData?.data;
+                if (typeof b64 === 'string' && b64.length > 0) {
+                  const bytes = base64ToUint8Array(b64);
+                  if (bytes.byteLength > 0) {
+                    await writer.write(bytes);
+                  }
+                }
+              }
+            } catch (e) {}
+          };
+          try {
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              lineBuf += decoder.decode(value, { stream: true });
+              const lines = lineBuf.split(/\r?\n/);
+              lineBuf = lines.pop() || '';
+              for (const l of lines) await handleLine(l);
+            }
+            lineBuf += decoder.decode();
+            if (lineBuf.trim()) await handleLine(lineBuf);
+          } catch (e) {
+          } finally {
+            try { await writer.close(); } catch (e) {}
+          }
+        })();
+
+        return new Response(readable, {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            'Access-Control-Expose-Headers': 'X-TTS-Model, X-TTS-Voice, X-TTS-Sample-Rate',
+            'Content-Type': 'application/octet-stream',
+            'Cache-Control': 'no-store',
+            'X-TTS-Model': modelName,
+            'X-TTS-Voice': voiceName,
+            'X-TTS-Sample-Rate': '24000'
+          }
+        });
+      }
+
+      return messageResponse(lastErrMsg, lastErrStatus, corsHeaders);
     }
 
     if (isTts) {

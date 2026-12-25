@@ -2046,7 +2046,8 @@
       webAudioOffsetAtMark: 0,
       webAudioRateAtMark: 1,
       webAudioDuration: 0,
-      webAudioTimer: null
+      webAudioTimer: null,
+      streamNodes: []
     };
 
     const ttsAudio = (typeof Audio !== 'undefined') ? new Audio() : null;
@@ -2132,6 +2133,16 @@
           scriptTts.webAudioSource.disconnect();
         } catch (e) {}
         scriptTts.webAudioSource = null;
+      }
+      if (Array.isArray(scriptTts.streamNodes) && scriptTts.streamNodes.length) {
+        scriptTts.streamNodes.forEach(node => {
+          try {
+            node.onended = null;
+            node.stop(0);
+            node.disconnect();
+          } catch (e) {}
+        });
+        scriptTts.streamNodes = [];
       }
     }
 
@@ -2464,6 +2475,250 @@
       }
     }
 
+    function buildWavFromPcmBytes(pcmBytes, sampleRate = 24000) {
+      const byteLen = pcmBytes.byteLength;
+      const wav = new Uint8Array(44 + byteLen);
+      const view = new DataView(wav.buffer);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) wav[off + i] = str.charCodeAt(i); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + byteLen, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, byteLen, true);
+      wav.set(pcmBytes, 44);
+      return wav.buffer;
+    }
+
+    async function persistTtsBufferToCache(rawText, voiceId, wavArrayBuffer) {
+      const text = String(rawText || '').trim();
+      if (!text || !wavArrayBuffer || wavArrayBuffer.byteLength <= 44) return;
+      const voice = getTtsVoiceMeta(voiceId).id;
+      const cacheKey = voice + '::' + hashTtsKey(text);
+      putTtsBuffer(cacheKey, { buffer: wavArrayBuffer, mimeType: 'audio/wav' });
+      if (typeof caches !== 'undefined') {
+        try {
+          const cache = await caches.open(TTS_AUDIO_CACHE_NAME);
+          const cacheReqUrl = 'https://story-bank-tts.local/v1/' + encodeURIComponent(voice) + '/' + hashTtsKey(text);
+          await cache.put(cacheReqUrl, new Response(wavArrayBuffer.slice(0), {
+            headers: { 'Content-Type': 'audio/wav' }
+          }));
+        } catch (e) {}
+      }
+    }
+
+    async function streamNeuralTtsRealtime(opts) {
+      const {
+        text,
+        voiceId,
+        runId,
+        signal,
+        cacheText = null,
+        onFirstAudio = null,
+        onProgress = null,
+        onComplete = null,
+        onError = null
+      } = opts;
+      const cleanText = String(text || '').trim();
+      const ctx = getOrCreateTtsAudioCtx();
+      if (!cleanText || !ctx) {
+        if (onError) onError(new Error('Streaming audio unavailable'));
+        return;
+      }
+      stopWebAudioPlayback();
+      revokeCurrentSliceUrl();
+      if (ttsAudio) { try { ttsAudio.pause(); } catch (e) {} }
+      if (ctx.state === 'suspended') {
+        try { await ctx.resume(); } catch (e) {}
+      }
+      const voice = getTtsVoiceMeta(voiceId).id;
+      const workerUrl = getWorkerUrlOrDefault();
+      if (!workerUrl) {
+        if (onError) onError(new Error('No Worker URL'));
+        return;
+      }
+
+      let res;
+      try {
+        res = await fetch(workerUrl + '/tts-stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: cleanText.slice(0, 4000), voice }),
+          signal
+        });
+      } catch (err) {
+        if (onError) onError(err);
+        return;
+      }
+
+      if (scriptTts.runId !== runId) return;
+      if (!res.ok || !res.body || !res.body.getReader) {
+        let errMsg = 'TTS HTTP ' + res.status;
+        try {
+          const errJson = await res.json();
+          if (errJson && errJson.error && errJson.error.message) errMsg = errJson.error.message;
+        } catch (e) {}
+        const err = new Error(errMsg);
+        err.status = res.status;
+        if (onError) onError(err);
+        return;
+      }
+
+      const sampleRate = Number(res.headers.get('X-TTS-Sample-Rate')) || 24000;
+      const preRollBytes = Math.floor(sampleRate * 2 * 0.35); // ~0.35s jitter buffer -> ~1.7s TTFA with zero stutter
+      const chunkTargetBytes = Math.floor(sampleRate * 2 * 0.40);
+      const reader = res.body.getReader();
+
+      const allPcmParts = [];
+      let totalPcmBytes = 0;
+      let pendingParts = [];
+      let pendingBytes = 0;
+      let leftoverByte = null;
+      let startedPlayback = false;
+      let nextCtxTime = 0;
+      let streamDone = false;
+      let lastScheduledNode = null;
+      let activePlaybackRate = state.ttsRate || 0.95;
+
+      const schedulePcmBlock = (pcmU8) => {
+        if (scriptTts.runId !== runId || !pcmU8 || pcmU8.byteLength < 2) return;
+        const sampleCount = Math.floor(pcmU8.byteLength / 2);
+        const audioBuf = ctx.createBuffer(1, sampleCount, sampleRate);
+        const ch = audioBuf.getChannelData(0);
+        const dv = new DataView(pcmU8.buffer, pcmU8.byteOffset, sampleCount * 2);
+        for (let i = 0; i < sampleCount; i++) {
+          ch[i] = dv.getInt16(i * 2, true) / 32768;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = audioBuf;
+        src.playbackRate.value = activePlaybackRate;
+        src.connect(ctx.destination);
+
+        const now = ctx.currentTime;
+        if (!startedPlayback) {
+          startedPlayback = true;
+          nextCtxTime = now + 0.05;
+          scriptTts.webAudioStartCtxTime = nextCtxTime;
+          scriptTts.webAudioOffsetAtMark = 0;
+          scriptTts.webAudioRateAtMark = activePlaybackRate;
+          if (onFirstAudio) onFirstAudio();
+          if (onProgress) {
+            scriptTts.webAudioTimer = setInterval(() => {
+              if (scriptTts.runId !== runId) { stopWebAudioPlayback(); return; }
+              const elapsed = Math.max(0, scriptTts.webAudioOffsetAtMark + (ctx.currentTime - scriptTts.webAudioStartCtxTime) * scriptTts.webAudioRateAtMark);
+              onProgress(elapsed);
+            }, 120);
+          }
+        } else if (nextCtxTime < now + 0.015) {
+          nextCtxTime = now + 0.02;
+        }
+
+        src.start(nextCtxTime);
+        nextCtxTime += audioBuf.duration / activePlaybackRate;
+        scriptTts.streamNodes.push(src);
+        lastScheduledNode = src;
+        src.onended = () => {
+          const idx = scriptTts.streamNodes.indexOf(src);
+          if (idx !== -1) scriptTts.streamNodes.splice(idx, 1);
+          if (streamDone && src === lastScheduledNode && scriptTts.runId === runId) {
+            stopWebAudioPlayback();
+            if (onComplete) onComplete();
+          }
+        };
+      };
+
+      const flushPending = (force = false) => {
+        const minThreshold = startedPlayback ? chunkTargetBytes : preRollBytes;
+        if (!force && pendingBytes < minThreshold) return;
+        if (pendingBytes < 2) return;
+        const usableBytes = pendingBytes - (pendingBytes % 2);
+        const merged = new Uint8Array(usableBytes);
+        let offset = 0;
+        let carry = null;
+        for (const part of pendingParts) {
+          if (offset + part.byteLength <= usableBytes) {
+            merged.set(part, offset);
+            offset += part.byteLength;
+          } else {
+            const take = usableBytes - offset;
+            if (take > 0) {
+              merged.set(part.subarray(0, take), offset);
+              offset += take;
+            }
+            carry = part.subarray(take);
+          }
+        }
+        pendingParts = carry && carry.byteLength ? [carry] : [];
+        pendingBytes = carry ? carry.byteLength : 0;
+        schedulePcmBlock(merged);
+      };
+
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (scriptTts.runId !== runId) {
+            try { reader.cancel(); } catch (e) {}
+            return;
+          }
+          if (done) break;
+          if (!value || !value.byteLength) continue;
+
+          let chunk = value;
+          if (leftoverByte !== null) {
+            const joined = new Uint8Array(1 + chunk.byteLength);
+            joined[0] = leftoverByte;
+            joined.set(chunk, 1);
+            chunk = joined;
+            leftoverByte = null;
+          }
+          if (chunk.byteLength % 2 === 1) {
+            leftoverByte = chunk[chunk.byteLength - 1];
+            chunk = chunk.subarray(0, chunk.byteLength - 1);
+          }
+          if (!chunk.byteLength) continue;
+
+          allPcmParts.push(chunk);
+          totalPcmBytes += chunk.byteLength;
+          pendingParts.push(chunk);
+          pendingBytes += chunk.byteLength;
+          flushPending(false);
+        }
+
+        if (scriptTts.runId !== runId) return;
+        streamDone = true;
+        flushPending(true);
+
+        if (totalPcmBytes < 40) {
+          if (onError) onError(new Error('Empty audio stream'));
+          return;
+        }
+
+        // Save full concatenated WAV permanently in memory + Cache API so replays & seeking are 0ms instant!
+        const allPcm = new Uint8Array(totalPcmBytes);
+        let off = 0;
+        for (const p of allPcmParts) { allPcm.set(p, off); off += p.byteLength; }
+        const fullWav = buildWavFromPcmBytes(allPcm, sampleRate);
+        persistTtsBufferToCache(cacheText || cleanText, voiceId, fullWav);
+
+        // If the final node already finished before streamDone flipped, complete cleanly
+        if (!scriptTts.streamNodes.length && scriptTts.runId === runId) {
+          stopWebAudioPlayback();
+          if (onComplete) onComplete();
+        }
+      } catch (err) {
+        if (scriptTts.runId !== runId) return;
+        stopWebAudioPlayback();
+        if (onError) onError(err);
+      }
+    }
+
     function playBufferWithWebAudio(arrayBuffer, runId, onProgress, onEnd, onError) {
       const ctx = getOrCreateTtsAudioCtx();
       if (!ctx) {
@@ -2645,27 +2900,46 @@
         speakWithDeviceFallback(clean);
         return;
       }
+      const voiceId = getTtsVoiceMeta(state.ttsVoice).id;
+      const cacheKey = voiceId + '::' + hashTtsKey(clean);
+      if (ttsBufferCache.has(cacheKey)) {
+        const cached = ttsBufferCache.get(cacheKey);
+        playWavBytesReliably(cached.buffer, cached.mimeType, runId, null, null, () => {
+          if (scriptTts.runId !== runId) return;
+          showToast('Audio playback failed — tap again');
+        });
+        return;
+      }
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       scriptTts.abortCtrl = ctrl;
-      fetchNeuralTtsBuffer(clean, state.ttsVoice, ctrl ? ctrl.signal : undefined)
-        .then(({ buffer, mimeType }) => {
-          if (scriptTts.runId !== runId) return;
-          scriptTts.abortCtrl = null;
-          playWavBytesReliably(buffer, mimeType, runId, null, null, () => {
-            if (scriptTts.runId !== runId) return;
-            showToast('Audio playback failed — tap again');
-          });
-        })
-        .catch((err) => {
-          if (scriptTts.runId !== runId) return;
-          if (err && err.name === 'AbortError') return;
-          scriptTts.abortCtrl = null;
-          if (err && err.status === 429) {
-            showToast('AI voice daily limit reached — retry shortly or switch to Device');
-          } else {
-            showToast('AI voice temporarily unavailable — retry or switch to Device');
+      hasCachedNeuralTts(clean, voiceId).then((isCached) => {
+        if (scriptTts.runId !== runId) return;
+        if (isCached) {
+          fetchNeuralTtsBuffer(clean, voiceId, ctrl ? ctrl.signal : undefined)
+            .then(({ buffer, mimeType }) => {
+              if (scriptTts.runId !== runId) return;
+              scriptTts.abortCtrl = null;
+              playWavBytesReliably(buffer, mimeType, runId, null, null, () => {});
+            })
+            .catch(() => {});
+          return;
+        }
+        streamNeuralTtsRealtime({
+          text: clean,
+          voiceId,
+          runId,
+          signal: ctrl ? ctrl.signal : undefined,
+          onError: (err) => {
+            if (scriptTts.runId !== runId || (err && err.name === 'AbortError')) return;
+            scriptTts.abortCtrl = null;
+            if (err && err.status === 429) {
+              showToast('AI voice daily limit reached — retry shortly or switch to Device');
+            } else {
+              showToast('AI voice temporarily unavailable — retry or switch to Device');
+            }
           }
         });
+      });
     }
 
     function getFlatPlayableSentences(story) {
@@ -2854,32 +3128,122 @@
         return;
       }
 
-      hasCachedNeuralTts(plan.fullText, voiceId).then((isCached) => {
+      // Check persistent Cache API first; if uncached, stream real-time PCM so audio begins in ~1.5-2s!
+      hasCachedNeuralTts(plan.fullText, voiceId).then((isFullCached) => {
         if (!scriptTts.active || scriptTts.runId !== runId) return;
-        if (!isCached) {
-          scriptTts.loading = true;
-          syncScriptTtsUiInPlace(containerId);
-          showToast('Generating studio voice (~12s first time, then instant)');
-        }
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         scriptTts.abortCtrl = ctrl;
-        fetchNeuralTtsBuffer(plan.fullText, voiceId, ctrl ? ctrl.signal : undefined)
-          .then(({ buffer, mimeType }) => {
-            if (!scriptTts.active || scriptTts.runId !== runId) return;
-            scriptTts.abortCtrl = null;
-            launchFromBuffer(buffer, mimeType);
-          })
-          .catch((err) => {
-            if (!scriptTts.active || scriptTts.runId !== runId) return;
-            if (err && err.name === 'AbortError') return;
-            scriptTts.abortCtrl = null;
-            stopScriptTts();
-            if (err && err.status === 429) {
-              showToast('AI voice quota reached — try again later or switch voice to Device');
-            } else {
-              showToast('Could not generate AI voice — tap Play to retry');
+
+        if (isFullCached) {
+          fetchNeuralTtsBuffer(plan.fullText, voiceId, ctrl ? ctrl.signal : undefined)
+            .then(({ buffer, mimeType }) => {
+              if (!scriptTts.active || scriptTts.runId !== runId) return;
+              scriptTts.abortCtrl = null;
+              launchFromBuffer(buffer, mimeType);
+            })
+            .catch(() => {
+              if (!scriptTts.active || scriptTts.runId !== runId) return;
+              stopScriptTts();
+            });
+          return;
+        }
+
+        // Uncached story: build the exact text to stream (full story if from start, or exact slice if user tapped a middle sentence!)
+        const targetIdx = Math.max(0, Math.min(plan.queue.length - 1, scriptTts.pendingStartIdx));
+        const isSingle = Boolean(scriptTts.pendingSingle);
+        let streamQueue = isSingle ? [plan.queue[targetIdx]] : plan.queue.slice(targetIdx);
+        let streamText = '';
+        if (targetIdx === 0 && !isSingle) {
+          streamText = plan.fullText;
+        } else {
+          const grouped = [];
+          let lastSec = null;
+          streamQueue.forEach(item => {
+            if (lastSec !== null && item.secKey !== lastSec) grouped.push('\n\n' + item.text);
+            else if (grouped.length) grouped.push(' ' + item.text);
+            else grouped.push(item.text);
+            lastSec = item.secKey;
+          });
+          streamText = grouped.join('');
+        }
+
+        // Check if this specific slice/sentence was already cached earlier
+        hasCachedNeuralTts(streamText, voiceId).then((isSliceCached) => {
+          if (!scriptTts.active || scriptTts.runId !== runId) return;
+          if (isSliceCached) {
+            fetchNeuralTtsBuffer(streamText, voiceId, ctrl ? ctrl.signal : undefined)
+              .then(({ buffer, mimeType }) => {
+                if (!scriptTts.active || scriptTts.runId !== runId) return;
+                scriptTts.abortCtrl = null;
+                scriptTts.loading = false;
+                scriptTts.currentKey = plan.queue[targetIdx].mapKey;
+                syncScriptTtsUiInPlace(containerId);
+                playWavBytesReliably(buffer, mimeType, runId, null, () => {
+                  if (scriptTts.active && scriptTts.runId === runId) stopScriptTts(false, isSingle);
+                }, () => {
+                  if (scriptTts.active && scriptTts.runId === runId) stopScriptTts();
+                });
+              })
+              .catch(() => { if (scriptTts.active && scriptTts.runId === runId) stopScriptTts(); });
+            return;
+          }
+
+          scriptTts.loading = true;
+          syncScriptTtsUiInPlace(containerId);
+
+          // Estimate sentence timeline during real-time streaming (avg ~14.5 chars/sec)
+          let estAcc = 0;
+          const estTimings = streamQueue.map((item, idx) => {
+            const estDur = Math.max(1.0, item.text.length / 15.2);
+            const startSec = estAcc;
+            estAcc += estDur + (streamQueue[idx + 1] && streamQueue[idx + 1].secKey !== item.secKey ? 0.6 : 0.25);
+            return { mapKey: item.mapKey, startSec, endSec: estAcc };
+          });
+
+          streamNeuralTtsRealtime({
+            text: streamText,
+            voiceId,
+            runId,
+            signal: ctrl ? ctrl.signal : undefined,
+            cacheText: (targetIdx === 0 && !isSingle) ? plan.fullText : streamText,
+            onFirstAudio: () => {
+              if (!scriptTts.active || scriptTts.runId !== runId) return;
+              scriptTts.loading = false;
+              scriptTts.currentKey = streamQueue[0].mapKey;
+              syncScriptTtsUiInPlace(containerId);
+            },
+            onProgress: (elapsedSec) => {
+              if (!scriptTts.active || scriptTts.runId !== runId || isSingle) return;
+              const found = estTimings.find(r => elapsedSec >= r.startSec && elapsedSec < r.endSec)
+                || estTimings[estTimings.length - 1];
+              if (found && found.mapKey !== scriptTts.currentKey) {
+                scriptTts.currentKey = found.mapKey;
+                syncScriptTtsUiInPlace(containerId);
+                const c = document.getElementById(containerId);
+                if (c) {
+                  const el = c.querySelector('[data-sent-key="' + CSS.escape(found.mapKey) + '"]');
+                  if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }
+                }
+              }
+            },
+            onComplete: () => {
+              if (!scriptTts.active || scriptTts.runId !== runId) return;
+              scriptTts.abortCtrl = null;
+              stopScriptTts(false, isSingle);
+            },
+            onError: (err) => {
+              if (!scriptTts.active || scriptTts.runId !== runId) return;
+              if (err && err.name === 'AbortError') return;
+              scriptTts.abortCtrl = null;
+              stopScriptTts();
+              if (err && err.status === 429) {
+                showToast('AI voice quota reached — try again later or switch voice to Device');
+              } else {
+                showToast('Could not play AI voice — tap Play to retry');
+              }
             }
           });
+        });
       });
     }
 
@@ -2897,13 +3261,8 @@
         if (found !== -1) startIdx = found;
       }
 
-      // If this same story is currently generating, do NOT abort — just retarget the start sentence!
-      if (scriptTts.active && scriptTts.loading && scriptTts.storyId === story.id && scriptTts.containerId === containerId) {
-        scriptTts.pendingStartIdx = startIdx;
-        scriptTts.pendingSingle = single;
-        scriptTts.currentKey = plan.queue[startIdx].mapKey;
-        syncScriptTtsUiInPlace(containerId);
-        showToast('Generating voice… will start from this sentence');
+      // Ignore accidental double-tap on the exact same sentence while its stream is connecting (~1.5s)
+      if (scriptTts.active && scriptTts.loading && scriptTts.storyId === story.id && scriptTts.containerId === containerId && scriptTts.currentKey === plan.queue[startIdx].mapKey) {
         return;
       }
 
@@ -6473,18 +6832,26 @@
         speakWithDeviceFallback(clean, doneOnce, doneOnce);
         return;
       }
-      fetchNeuralTtsBuffer(clean, state.ttsVoice)
-        .then(({ buffer, mimeType }) => {
-          if (scriptTts.runId !== runId) { doneOnce(); return; }
-          playWavBytesReliably(buffer, mimeType, runId, null, doneOnce, () => {
-            if (scriptTts.runId !== runId) { doneOnce(); return; }
-            speakWithDeviceFallback(clean, doneOnce, doneOnce);
-          });
-        })
-        .catch(() => {
+      const voiceId = getTtsVoiceMeta(state.ttsVoice).id;
+      const cacheKey = voiceId + '::' + hashTtsKey(clean);
+      if (ttsBufferCache.has(cacheKey)) {
+        const cached = ttsBufferCache.get(cacheKey);
+        playWavBytesReliably(cached.buffer, cached.mimeType, runId, null, doneOnce, () => {
           if (scriptTts.runId !== runId) { doneOnce(); return; }
           speakWithDeviceFallback(clean, doneOnce, doneOnce);
         });
+        return;
+      }
+      streamNeuralTtsRealtime({
+        text: clean,
+        voiceId,
+        runId,
+        onComplete: doneOnce,
+        onError: () => {
+          if (scriptTts.runId !== runId) { doneOnce(); return; }
+          speakWithDeviceFallback(clean, doneOnce, doneOnce);
+        }
+      });
     }
 
     function cancelMockRecording(silent = false) {
