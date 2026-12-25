@@ -1921,8 +1921,17 @@
       queue: [],
       index: 0,
       storyAudioKey: null,
-      storyRanges: [],
-      stopAtFrac: null
+      storyTimings: [],
+      sliceStartSec: 0,
+      sliceUrl: null,
+      pendingStartIdx: 0,
+      pendingSingle: false,
+      webAudioSource: null,
+      webAudioStartCtxTime: 0,
+      webAudioOffsetAtMark: 0,
+      webAudioRateAtMark: 1,
+      webAudioDuration: 0,
+      webAudioTimer: null
     };
 
     const ttsAudio = (typeof Audio !== 'undefined') ? new Audio() : null;
@@ -1930,11 +1939,41 @@
       ttsAudio.preload = 'auto';
       try { ttsAudio.playsInline = true; } catch (e) {}
     }
+    let ttsAudioCtx = null;
     let ttsAudioUnlocked = false;
-    const ttsBlobUrlCache = new Map();
+    const ttsBufferCache = new Map();
+    const ttsTimingCache = new Map();
     const ttsInFlight = new Map();
 
+    function getOrCreateTtsAudioCtx() {
+      if (ttsAudioCtx) return ttsAudioCtx;
+      const Ctx = (typeof window !== 'undefined') && (window.AudioContext || window.webkitAudioContext);
+      if (!Ctx) return null;
+      try {
+        ttsAudioCtx = new Ctx();
+      } catch (e) {
+        ttsAudioCtx = null;
+      }
+      return ttsAudioCtx;
+    }
+
+    function unlockTtsAudioContext() {
+      const ctx = getOrCreateTtsAudioCtx();
+      if (!ctx) return;
+      try {
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch (e) {}
+    }
+
     function primeTtsAudioOnGesture() {
+      unlockTtsAudioContext();
       if (!ttsAudio || ttsAudioUnlocked) return;
       try {
         ttsAudio.src = SILENT_WAV_DATA_URI;
@@ -1959,6 +1998,28 @@
       }
     }
 
+    function revokeCurrentSliceUrl() {
+      if (scriptTts.sliceUrl) {
+        try { URL.revokeObjectURL(scriptTts.sliceUrl); } catch (e) {}
+        scriptTts.sliceUrl = null;
+      }
+    }
+
+    function stopWebAudioPlayback() {
+      if (scriptTts.webAudioTimer) {
+        clearInterval(scriptTts.webAudioTimer);
+        scriptTts.webAudioTimer = null;
+      }
+      if (scriptTts.webAudioSource) {
+        try {
+          scriptTts.webAudioSource.onended = null;
+          scriptTts.webAudioSource.stop(0);
+          scriptTts.webAudioSource.disconnect();
+        } catch (e) {}
+        scriptTts.webAudioSource = null;
+      }
+    }
+
     function getTtsVoiceMeta(id) {
       return TTS_VOICES.find(v => v.id === id) || TTS_VOICES[0];
     }
@@ -1976,22 +2037,19 @@
       return (h2 >>> 0).toString(36) + '-' + (h1 >>> 0).toString(36);
     }
 
-    function putTtsBlobUrl(cacheKey, blob) {
-      if (ttsBlobUrlCache.has(cacheKey)) {
-        const existing = ttsBlobUrlCache.get(cacheKey);
-        ttsBlobUrlCache.delete(cacheKey);
-        ttsBlobUrlCache.set(cacheKey, existing);
-        return existing;
+    function putTtsBuffer(cacheKey, entry) {
+      if (ttsBufferCache.has(cacheKey)) {
+        ttsBufferCache.delete(cacheKey);
+        ttsBufferCache.set(cacheKey, entry);
+        return entry;
       }
-      if (ttsBlobUrlCache.size >= 60) {
-        const oldestKey = ttsBlobUrlCache.keys().next().value;
-        const oldestUrl = ttsBlobUrlCache.get(oldestKey);
-        ttsBlobUrlCache.delete(oldestKey);
-        try { if (oldestUrl) URL.revokeObjectURL(oldestUrl); } catch (e) {}
+      if (ttsBufferCache.size >= 24) {
+        const oldestKey = ttsBufferCache.keys().next().value;
+        ttsBufferCache.delete(oldestKey);
+        ttsTimingCache.delete(oldestKey);
       }
-      const objUrl = URL.createObjectURL(blob);
-      ttsBlobUrlCache.set(cacheKey, objUrl);
-      return objUrl;
+      ttsBufferCache.set(cacheKey, entry);
+      return entry;
     }
 
     async function hasCachedNeuralTts(rawText, voiceId) {
@@ -1999,7 +2057,7 @@
       if (!text) return false;
       const voice = getTtsVoiceMeta(voiceId).id;
       const cacheKey = voice + '::' + hashTtsKey(text);
-      if (ttsBlobUrlCache.has(cacheKey)) return true;
+      if (ttsBufferCache.has(cacheKey)) return true;
       if (typeof caches !== 'undefined') {
         try {
           const cache = await caches.open(TTS_AUDIO_CACHE_NAME);
@@ -2010,13 +2068,13 @@
       return false;
     }
 
-    async function fetchNeuralTtsBlobUrl(rawText, voiceId, signal) {
+    async function fetchNeuralTtsBuffer(rawText, voiceId, signal) {
       const text = String(rawText || '').trim();
       if (!text) throw new Error('Empty text');
       const voice = getTtsVoiceMeta(voiceId).id;
       const cacheKey = voice + '::' + hashTtsKey(text);
-      if (ttsBlobUrlCache.has(cacheKey)) {
-        return ttsBlobUrlCache.get(cacheKey);
+      if (ttsBufferCache.has(cacheKey)) {
+        return ttsBufferCache.get(cacheKey);
       }
       const cacheReqUrl = 'https://story-bank-tts.local/v1/' + encodeURIComponent(voice) + '/' + hashTtsKey(text);
       if (typeof caches !== 'undefined') {
@@ -2024,8 +2082,11 @@
           const cache = await caches.open(TTS_AUDIO_CACHE_NAME);
           const hit = await cache.match(cacheReqUrl);
           if (hit) {
-            const blob = await hit.blob();
-            if (blob && blob.size > 44) return putTtsBlobUrl(cacheKey, blob);
+            const buffer = await hit.arrayBuffer();
+            const mimeType = hit.headers.get('Content-Type') || 'audio/wav';
+            if (buffer && buffer.byteLength > 44) {
+              return putTtsBuffer(cacheKey, { buffer, mimeType });
+            }
           }
         } catch (e) {}
       }
@@ -2052,17 +2113,18 @@
           err.status = res.status;
           throw err;
         }
-        const blob = await res.blob();
-        if (!blob || blob.size <= 44) throw new Error('Empty audio payload');
+        const mimeType = res.headers.get('Content-Type') || 'audio/wav';
+        const buffer = await res.arrayBuffer();
+        if (!buffer || buffer.byteLength <= 44) throw new Error('Empty audio payload');
         if (typeof caches !== 'undefined') {
           try {
             const cache = await caches.open(TTS_AUDIO_CACHE_NAME);
-            await cache.put(cacheReqUrl, new Response(blob, {
-              headers: { 'Content-Type': blob.type || 'audio/wav' }
+            await cache.put(cacheReqUrl, new Response(buffer.slice(0), {
+              headers: { 'Content-Type': mimeType }
             }));
           } catch (e) {}
         }
-        return putTtsBlobUrl(cacheKey, blob);
+        return putTtsBuffer(cacheKey, { buffer, mimeType });
       })();
 
       ttsInFlight.set(cacheKey, reqPromise);
@@ -2071,6 +2133,162 @@
       } finally {
         if (ttsInFlight.get(cacheKey) === reqPromise) ttsInFlight.delete(cacheKey);
       }
+    }
+
+    function parseWavInfo(buffer) {
+      if (!buffer || buffer.byteLength < 44) return null;
+      const view = new DataView(buffer);
+      const read4 = (off) => String.fromCharCode(
+        view.getUint8(off), view.getUint8(off + 1), view.getUint8(off + 2), view.getUint8(off + 3)
+      );
+      if (read4(0) !== 'RIFF' || read4(8) !== 'WAVE') return null;
+      let offset = 12;
+      let audioFormat = 1;
+      let channels = 1;
+      let sampleRate = 24000;
+      let bitsPerSample = 16;
+      let dataOffset = -1;
+      let dataLength = 0;
+      while (offset + 8 <= buffer.byteLength) {
+        const id = read4(offset);
+        const size = view.getUint32(offset + 4, true);
+        if (id === 'fmt ' && size >= 16) {
+          audioFormat = view.getUint16(offset + 8, true);
+          channels = view.getUint16(offset + 10, true);
+          sampleRate = view.getUint32(offset + 12, true);
+          bitsPerSample = view.getUint16(offset + 22, true);
+        } else if (id === 'data') {
+          dataOffset = offset + 8;
+          dataLength = Math.min(size, buffer.byteLength - dataOffset);
+          break;
+        }
+        offset += 8 + size + (size % 2);
+      }
+      if (audioFormat !== 1 || bitsPerSample !== 16 || dataOffset < 0 || dataLength <= 0) return null;
+      const blockAlign = channels * 2;
+      const totalFrames = Math.floor(dataLength / blockAlign);
+      return {
+        channels,
+        sampleRate,
+        bitsPerSample,
+        blockAlign,
+        dataOffset,
+        dataLength: totalFrames * blockAlign,
+        totalFrames,
+        durationSec: totalFrames / sampleRate
+      };
+    }
+
+    function sliceWavBuffer(buffer, startSec, endSec) {
+      const info = parseWavInfo(buffer);
+      if (!info) return null;
+      const startFrame = Math.max(0, Math.min(info.totalFrames - 1, Math.floor(startSec * info.sampleRate)));
+      const rawEndFrame = (typeof endSec === 'number' && Number.isFinite(endSec))
+        ? Math.ceil(endSec * info.sampleRate)
+        : info.totalFrames;
+      const endFrame = Math.max(startFrame + Math.min(info.sampleRate * 0.15, info.totalFrames - startFrame), Math.min(info.totalFrames, rawEndFrame));
+      const frameCount = Math.max(1, Math.floor(endFrame - startFrame));
+      const byteLen = frameCount * info.blockAlign;
+      const srcStartByte = info.dataOffset + startFrame * info.blockAlign;
+
+      const out = new Uint8Array(44 + byteLen);
+      const view = new DataView(out.buffer);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) out[off + i] = str.charCodeAt(i); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + byteLen, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, info.channels, true);
+      view.setUint32(24, info.sampleRate, true);
+      view.setUint32(28, info.sampleRate * info.blockAlign, true);
+      view.setUint16(32, info.blockAlign, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, byteLen, true);
+      out.set(new Uint8Array(buffer, srcStartByte, byteLen), 44);
+
+      // Apply gentle 8ms fade-in/out on slice edges so jumping mid-story never clicks/pops
+      const fadeSamples = Math.min(Math.floor(info.sampleRate * 0.008), Math.floor(frameCount / 4));
+      if (fadeSamples > 0) {
+        const pcmView = new DataView(out.buffer, 44, byteLen);
+        for (let f = 0; f < fadeSamples; f++) {
+          const gainIn = f / fadeSamples;
+          const gainOut = (fadeSamples - 1 - f) / fadeSamples;
+          for (let c = 0; c < info.channels; c++) {
+            const offIn = (f * info.channels + c) * 2;
+            pcmView.setInt16(offIn, Math.round(pcmView.getInt16(offIn, true) * gainIn), true);
+            const offOut = ((frameCount - fadeSamples + f) * info.channels + c) * 2;
+            pcmView.setInt16(offOut, Math.round(pcmView.getInt16(offOut, true) * gainOut), true);
+          }
+        }
+      }
+      return { bytes: out, actualStartSec: startFrame / info.sampleRate, durationSec: frameCount / info.sampleRate };
+    }
+
+    function computeSnappedSentenceTimings(cacheKey, buffer, plan) {
+      if (ttsTimingCache.has(cacheKey)) return ttsTimingCache.get(cacheKey);
+      const info = parseWavInfo(buffer);
+      if (!info) return null;
+      const duration = info.durationSec;
+      const estStarts = plan.ranges.map(r => r.startFrac * duration);
+
+      // Scan 20ms PCM frames to locate real silence pauses between sentences
+      const frameStep = Math.max(1, Math.round(info.sampleRate * 0.02));
+      const dataView = new DataView(buffer, info.dataOffset, info.dataLength);
+      const silences = [];
+      let inSil = false;
+      let silStart = 0;
+      for (let f = 0; f + frameStep <= info.totalFrames; f += frameStep) {
+        let sumSq = 0;
+        for (let j = 0; j < frameStep; j++) {
+          const sample = dataView.getInt16((f + j) * info.blockAlign, true) / 32768;
+          sumSq += sample * sample;
+        }
+        const rms = Math.sqrt(sumSq / frameStep);
+        const tSec = f / info.sampleRate;
+        if (rms < 0.015) {
+          if (!inSil) { inSil = true; silStart = tSec; }
+        } else if (inSil) {
+          const len = tSec - silStart;
+          if (len >= 0.16 && silStart > 0.22) {
+            silences.push({ start: silStart, end: tSec, len, snap: Math.max(silStart, tSec - 0.06) });
+          }
+          inSil = false;
+        }
+      }
+
+      const snappedStarts = [0];
+      let minTime = 0.2;
+      const searchRadius = Math.max(3.5, duration * 0.09);
+      for (let i = 1; i < plan.queue.length; i++) {
+        const est = estStarts[i];
+        const isSecBoundary = plan.queue[i].secKey !== plan.queue[i - 1].secKey;
+        let best = null;
+        let bestScore = Infinity;
+        for (const gap of silences) {
+          if (gap.snap <= minTime + 0.2) continue;
+          const dist = Math.abs(gap.snap - est);
+          if (dist > searchRadius) continue;
+          const score = dist - gap.len * (isSecBoundary ? 3.5 : 2.0);
+          if (score < bestScore) {
+            bestScore = score;
+            best = gap;
+          }
+        }
+        const chosen = best ? best.snap : Math.max(minTime + 0.2, Math.min(duration - 0.2, est));
+        snappedStarts.push(chosen);
+        minTime = chosen;
+      }
+
+      const timings = plan.queue.map((item, idx) => ({
+        mapKey: item.mapKey,
+        startSec: snappedStarts[idx],
+        endSec: idx + 1 < plan.queue.length ? snappedStarts[idx + 1] : duration
+      }));
+      ttsTimingCache.set(cacheKey, timings);
+      return timings;
     }
 
     function buildWholeStoryAudioPlan(story) {
@@ -2090,7 +2308,6 @@
         if (cleanTexts.length) sectionBlocks.push(cleanTexts.join(' '));
       });
       const fullText = sectionBlocks.join('\n\n');
-      // Weighted timing model for accurate proportional seek & live sentence highlight
       let totalWeight = 0;
       const weights = queue.map((item, idx) => {
         const clean = item.text.replace(/\s+/g, ' ');
@@ -2114,45 +2331,131 @@
     }
 
     function applyLivePlaybackRate() {
-      if (!ttsAudio) return;
-      try {
-        ttsAudio.playbackRate = state.ttsRate;
-        if ('preservesPitch' in ttsAudio) ttsAudio.preservesPitch = true;
-        if ('webkitPreservesPitch' in ttsAudio) ttsAudio.webkitPreservesPitch = true;
-      } catch (e) {}
+      if (ttsAudio) {
+        try {
+          ttsAudio.playbackRate = state.ttsRate;
+          if ('preservesPitch' in ttsAudio) ttsAudio.preservesPitch = true;
+          if ('webkitPreservesPitch' in ttsAudio) ttsAudio.webkitPreservesPitch = true;
+        } catch (e) {}
+      }
+      if (scriptTts.webAudioSource && ttsAudioCtx) {
+        try {
+          const now = ttsAudioCtx.currentTime;
+          scriptTts.webAudioOffsetAtMark += (now - scriptTts.webAudioStartCtxTime) * scriptTts.webAudioRateAtMark;
+          scriptTts.webAudioStartCtxTime = now;
+          scriptTts.webAudioRateAtMark = state.ttsRate;
+          scriptTts.webAudioSource.playbackRate.setValueAtTime(state.ttsRate, now);
+        } catch (e) {}
+      }
     }
 
-    function playAudioUrl(url, onEnd, onError) {
-      if (!ttsAudio) {
-        if (onError) onError(new Error('Audio element unavailable'));
+    function playBufferWithWebAudio(arrayBuffer, runId, onProgress, onEnd, onError) {
+      const ctx = getOrCreateTtsAudioCtx();
+      if (!ctx) {
+        if (onError) onError(new Error('Web Audio unavailable'));
         return;
       }
+      stopWebAudioPlayback();
+      const startDecode = () => {
+        ctx.decodeAudioData(arrayBuffer.slice(0))
+          .then((audioBuf) => {
+            if (scriptTts.runId !== runId) return;
+            const src = ctx.createBufferSource();
+            src.buffer = audioBuf;
+            src.playbackRate.value = state.ttsRate;
+            src.connect(ctx.destination);
+            scriptTts.webAudioSource = src;
+            scriptTts.webAudioStartCtxTime = ctx.currentTime;
+            scriptTts.webAudioOffsetAtMark = 0;
+            scriptTts.webAudioRateAtMark = state.ttsRate;
+            scriptTts.webAudioDuration = audioBuf.duration;
+            src.onended = () => {
+              if (scriptTts.webAudioSource !== src) return;
+              stopWebAudioPlayback();
+              if (scriptTts.runId !== runId) return;
+              if (onEnd) onEnd();
+            };
+            if (onProgress) {
+              scriptTts.webAudioTimer = setInterval(() => {
+                if (scriptTts.runId !== runId || !scriptTts.webAudioSource) {
+                  stopWebAudioPlayback();
+                  return;
+                }
+                const elapsed = scriptTts.webAudioOffsetAtMark + (ctx.currentTime - scriptTts.webAudioStartCtxTime) * scriptTts.webAudioRateAtMark;
+                onProgress(elapsed, scriptTts.webAudioDuration);
+              }, 100);
+            }
+            src.start(0);
+          })
+          .catch((err) => {
+            if (scriptTts.runId !== runId) return;
+            if (onError) onError(err);
+          });
+      };
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(startDecode).catch(startDecode);
+      } else {
+        startDecode();
+      }
+    }
+
+    function playWavBytesReliably(wavBytes, mimeType, runId, onProgress, onEnd, onError) {
+      const rawBuf = wavBytes instanceof Uint8Array
+        ? wavBytes.buffer.slice(wavBytes.byteOffset, wavBytes.byteOffset + wavBytes.byteLength)
+        : wavBytes;
+      revokeCurrentSliceUrl();
+      stopWebAudioPlayback();
+
+      if (!ttsAudio) {
+        playBufferWithWebAudio(rawBuf, runId, onProgress, onEnd, onError);
+        return;
+      }
+
+      const blob = new Blob([rawBuf], { type: mimeType || 'audio/wav' });
+      const url = URL.createObjectURL(blob);
+      scriptTts.sliceUrl = url;
+
       ttsAudio.onended = null;
       ttsAudio.onerror = null;
+      ttsAudio.ontimeupdate = null;
       try { ttsAudio.pause(); } catch (e) {}
       ttsAudio.muted = false;
       ttsAudio.src = url;
       applyLivePlaybackRate();
-      ttsAudio.onended = () => {
+
+      let fellBack = false;
+      const triggerWebAudioFallback = (err) => {
+        if (fellBack || scriptTts.runId !== runId) return;
+        fellBack = true;
         ttsAudio.onended = null;
         ttsAudio.onerror = null;
+        ttsAudio.ontimeupdate = null;
+        try { ttsAudio.pause(); } catch (e) {}
+        playBufferWithWebAudio(rawBuf, runId, onProgress, onEnd, onError);
+      };
+
+      ttsAudio.ontimeupdate = () => {
+        if (fellBack || scriptTts.runId !== runId) return;
+        if (onProgress && Number.isFinite(ttsAudio.duration) && ttsAudio.duration > 0) {
+          onProgress(ttsAudio.currentTime, ttsAudio.duration);
+        }
+      };
+      ttsAudio.onended = () => {
+        if (fellBack || scriptTts.runId !== runId) return;
+        ttsAudio.onended = null;
+        ttsAudio.onerror = null;
+        ttsAudio.ontimeupdate = null;
         if (onEnd) onEnd();
       };
-      ttsAudio.onerror = (ev) => {
-        ttsAudio.onended = null;
-        ttsAudio.onerror = null;
-        if (onError) onError(ev || new Error('Audio playback failed'));
-      };
+      ttsAudio.onerror = (ev) => triggerWebAudioFallback(ev);
+
       const playPromise = ttsAudio.play();
       if (playPromise && typeof playPromise.then === 'function') {
         playPromise.then(() => {
+          if (fellBack || scriptTts.runId !== runId) return;
           ttsAudioUnlocked = true;
           applyLivePlaybackRate();
-        }).catch((err) => {
-          ttsAudio.onended = null;
-          ttsAudio.onerror = null;
-          if (onError) onError(err);
-        });
+        }).catch((err) => triggerWebAudioFallback(err));
       }
     }
 
@@ -2223,17 +2526,17 @@
       primeTtsAudioOnGesture();
       stopScriptTts();
       const runId = ++scriptTts.runId;
-      if (state.ttsVoice === 'device' || !ttsAudio || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      if (state.ttsVoice === 'device' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
         speakWithDeviceFallback(clean);
         return;
       }
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       scriptTts.abortCtrl = ctrl;
-      fetchNeuralTtsBlobUrl(clean, state.ttsVoice, ctrl ? ctrl.signal : undefined)
-        .then((url) => {
+      fetchNeuralTtsBuffer(clean, state.ttsVoice, ctrl ? ctrl.signal : undefined)
+        .then(({ buffer, mimeType }) => {
           if (scriptTts.runId !== runId) return;
           scriptTts.abortCtrl = null;
-          playAudioUrl(url, null, () => {
+          playWavBytesReliably(buffer, mimeType, runId, null, null, () => {
             if (scriptTts.runId !== runId) return;
             showToast('Audio playback failed — tap again');
           });
@@ -2313,8 +2616,10 @@
       scriptTts.storyId = null;
       scriptTts.containerId = null;
       scriptTts.queue = [];
-      scriptTts.storyRanges = [];
-      scriptTts.stopAtFrac = null;
+      scriptTts.storyTimings = [];
+      scriptTts.sliceStartSec = 0;
+      stopWebAudioPlayback();
+      revokeCurrentSliceUrl();
       if (ttsAudio) {
         try {
           ttsAudio.onended = null;
@@ -2359,108 +2664,95 @@
     }
 
     function playFullStoryNeural(story, plan, startIdx, containerId, single, runId) {
-      const targetRange = plan.ranges[startIdx] || plan.ranges[0];
-      const storyAudioKey = state.ttsVoice + '::' + hashTtsKey(plan.fullText);
+      const voiceId = getTtsVoiceMeta(state.ttsVoice).id;
+      const storyAudioKey = voiceId + '::' + hashTtsKey(plan.fullText);
+      scriptTts.pendingStartIdx = startIdx;
+      scriptTts.pendingSingle = single;
 
-      const attachAndPlay = (url) => {
-        if (!scriptTts.active || scriptTts.runId !== runId || !ttsAudio) return;
+      const launchFromBuffer = (buffer, mimeType) => {
+        if (!scriptTts.active || scriptTts.runId !== runId) return;
+        const targetIdx = Math.max(0, Math.min(plan.queue.length - 1, scriptTts.pendingStartIdx));
+        const isSingle = Boolean(scriptTts.pendingSingle);
+        const timings = computeSnappedSentenceTimings(storyAudioKey, buffer, plan);
         scriptTts.loading = false;
         scriptTts.storyAudioKey = storyAudioKey;
-        scriptTts.storyRanges = plan.ranges;
-        scriptTts.stopAtFrac = single ? targetRange.endFrac : null;
-        scriptTts.currentKey = targetRange.mapKey;
+        scriptTts.storyTimings = timings || [];
+        scriptTts.singleSentence = isSingle;
+        scriptTts.index = targetIdx;
+        scriptTts.currentKey = plan.queue[targetIdx].mapKey;
         syncScriptTtsUiInPlace(containerId);
 
-        const seekAndStart = () => {
-          if (!scriptTts.active || scriptTts.runId !== runId) return;
-          const dur = ttsAudio.duration;
-          if (Number.isFinite(dur) && dur > 0) {
-            const seekSec = startIdx === 0 ? 0 : Math.max(0, targetRange.startFrac * dur - 0.15);
-            try { ttsAudio.currentTime = Math.min(seekSec, Math.max(0, dur - 0.25)); } catch (e) {}
+        let bytesToPlay = buffer;
+        let outMime = mimeType || 'audio/wav';
+        let sliceStartSec = 0;
+
+        if (timings && timings[targetIdx]) {
+          const t = timings[targetIdx];
+          const endSec = isSingle ? (t.endSec + 0.08) : null;
+          const sliced = sliceWavBuffer(buffer, t.startSec, endSec);
+          if (sliced) {
+            bytesToPlay = sliced.bytes;
+            outMime = 'audio/wav';
+            sliceStartSec = sliced.actualStartSec;
           }
-          applyLivePlaybackRate();
-          ttsAudio.ontimeupdate = () => {
-            if (!scriptTts.active || scriptTts.runId !== runId) return;
-            const d = ttsAudio.duration;
-            if (!Number.isFinite(d) || d <= 0) return;
-            const frac = ttsAudio.currentTime / d;
-            if (scriptTts.stopAtFrac !== null && frac >= scriptTts.stopAtFrac + (0.2 / d)) {
-              stopScriptTts(false, true);
-              return;
+        }
+        scriptTts.sliceStartSec = sliceStartSec;
+
+        const onProgress = (elapsedSec) => {
+          if (!scriptTts.active || scriptTts.runId !== runId) return;
+          if (!scriptTts.storyTimings.length || scriptTts.singleSentence) return;
+          const absSec = scriptTts.sliceStartSec + elapsedSec;
+          const found = scriptTts.storyTimings.find(r => absSec >= r.startSec - 0.05 && absSec < r.endSec)
+            || scriptTts.storyTimings[scriptTts.storyTimings.length - 1];
+          if (found && found.mapKey !== scriptTts.currentKey) {
+            scriptTts.currentKey = found.mapKey;
+            syncScriptTtsUiInPlace(containerId);
+            const c = document.getElementById(containerId);
+            if (c) {
+              const el = c.querySelector('[data-sent-key="' + CSS.escape(found.mapKey) + '"]');
+              if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }
             }
-            const found = scriptTts.storyRanges.find(r => frac >= r.startFrac && frac < r.endFrac)
-              || scriptTts.storyRanges[scriptTts.storyRanges.length - 1];
-            if (found && found.mapKey !== scriptTts.currentKey) {
-              scriptTts.currentKey = found.mapKey;
-              syncScriptTtsUiInPlace(containerId);
-              const c = document.getElementById(containerId);
-              if (c) {
-                const el = c.querySelector('[data-sent-key="' + CSS.escape(found.mapKey) + '"]');
-                if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }
-              }
-            }
-          };
-          ttsAudio.onended = () => {
-            if (!scriptTts.active || scriptTts.runId !== runId) return;
-            stopScriptTts();
-          };
-          ttsAudio.onerror = () => {
-            if (!scriptTts.active || scriptTts.runId !== runId) return;
-            stopScriptTts();
-            showToast('Audio playback error — tap Play to retry');
-          };
-          const p = ttsAudio.play();
-          if (p && typeof p.then === 'function') {
-            p.then(() => {
-              ttsAudioUnlocked = true;
-              applyLivePlaybackRate();
-            }).catch(() => {
-              if (!scriptTts.active || scriptTts.runId !== runId) return;
-              stopScriptTts();
-              showToast('Tap Play again to start audio');
-            });
           }
         };
 
-        ttsAudio.onended = null;
-        ttsAudio.onerror = null;
-        ttsAudio.ontimeupdate = null;
-        ttsAudio.muted = false;
-
-        // If the exact same story WAV is already loaded in ttsAudio, seek instantaneously without reloading!
-        if (ttsAudio.src === url && ttsAudio.readyState >= 1 && Number.isFinite(ttsAudio.duration) && ttsAudio.duration > 0) {
-          seekAndStart();
-          return;
-        }
-        try { ttsAudio.pause(); } catch (e) {}
-        ttsAudio.src = url;
-        if (ttsAudio.readyState >= 1 && Number.isFinite(ttsAudio.duration) && ttsAudio.duration > 0) {
-          seekAndStart();
-        } else {
-          const onMeta = () => {
-            ttsAudio.removeEventListener('loadedmetadata', onMeta);
-            seekAndStart();
-          };
-          ttsAudio.addEventListener('loadedmetadata', onMeta, { once: true });
-          try { ttsAudio.load(); } catch (e) {}
-        }
+        playWavBytesReliably(
+          bytesToPlay,
+          outMime,
+          runId,
+          onProgress,
+          () => {
+            if (!scriptTts.active || scriptTts.runId !== runId) return;
+            stopScriptTts(false, isSingle);
+          },
+          () => {
+            if (!scriptTts.active || scriptTts.runId !== runId) return;
+            stopScriptTts();
+            showToast('Audio playback failed — tap Play to retry');
+          }
+        );
       };
 
-      // Check cache first: if not cached yet, show gentle one-time generating notice
-      hasCachedNeuralTts(plan.fullText, state.ttsVoice).then((isCached) => {
+      // Instant in-memory hit: play synchronously inside the user gesture with ZERO delay!
+      if (ttsBufferCache.has(storyAudioKey)) {
+        const cached = ttsBufferCache.get(storyAudioKey);
+        launchFromBuffer(cached.buffer, cached.mimeType);
+        return;
+      }
+
+      hasCachedNeuralTts(plan.fullText, voiceId).then((isCached) => {
         if (!scriptTts.active || scriptTts.runId !== runId) return;
         if (!isCached) {
           scriptTts.loading = true;
           syncScriptTtsUiInPlace(containerId);
-          showToast('Generating studio voice (~15s once, then instant)');
+          showToast('Generating studio voice (~12s first time, then instant)');
         }
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         scriptTts.abortCtrl = ctrl;
-        fetchNeuralTtsBlobUrl(plan.fullText, state.ttsVoice, ctrl ? ctrl.signal : undefined)
-          .then((url) => {
+        fetchNeuralTtsBuffer(plan.fullText, voiceId, ctrl ? ctrl.signal : undefined)
+          .then(({ buffer, mimeType }) => {
             if (!scriptTts.active || scriptTts.runId !== runId) return;
             scriptTts.abortCtrl = null;
-            attachAndPlay(url);
+            launchFromBuffer(buffer, mimeType);
           })
           .catch((err) => {
             if (!scriptTts.active || scriptTts.runId !== runId) return;
@@ -2479,10 +2771,6 @@
     function startScriptTts(story, startKey, containerId, forceSingle = null) {
       primeTtsAudioOnGesture();
       const single = forceSingle !== null ? forceSingle : (Boolean(startKey) && state.ttsShadowMode);
-      if (scriptTts.active && scriptTts.storyId === story.id && scriptTts.containerId === containerId && startKey && scriptTts.currentKey === startKey && !single) {
-        stopScriptTts();
-        return;
-      }
       const plan = buildWholeStoryAudioPlan(story);
       if (!plan.queue.length) {
         showToast('No script text to play');
@@ -2493,7 +2781,23 @@
         const found = plan.queue.findIndex(item => item.mapKey === startKey);
         if (found !== -1) startIdx = found;
       }
-      const useDevice = state.ttsVoice === 'device' || !ttsAudio || (typeof navigator !== 'undefined' && navigator.onLine === false);
+
+      // If this same story is currently generating, do NOT abort — just retarget the start sentence!
+      if (scriptTts.active && scriptTts.loading && scriptTts.storyId === story.id && scriptTts.containerId === containerId) {
+        scriptTts.pendingStartIdx = startIdx;
+        scriptTts.pendingSingle = single;
+        scriptTts.currentKey = plan.queue[startIdx].mapKey;
+        syncScriptTtsUiInPlace(containerId);
+        showToast('Generating voice… will start from this sentence');
+        return;
+      }
+
+      if (scriptTts.active && !scriptTts.loading && scriptTts.storyId === story.id && scriptTts.containerId === containerId && startKey && scriptTts.currentKey === startKey && !single) {
+        stopScriptTts();
+        return;
+      }
+
+      const useDevice = state.ttsVoice === 'device' || (typeof navigator !== 'undefined' && navigator.onLine === false);
       const wasBusy = Boolean(scriptTts.active || ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)));
       stopScriptTts(true);
       const runId = ++scriptTts.runId;
@@ -4752,7 +5056,7 @@
         state.ttsRate = TTS_RATES[(TTS_RATES.indexOf(state.ttsRate) + 1) % TTS_RATES.length];
         savePersisted();
         if (scriptTts.active && story && scriptTts.containerId === 'reveal-script-body') {
-          if (state.ttsVoice !== 'device' && ttsAudio && !ttsAudio.paused) {
+          if (state.ttsVoice !== 'device' && (scriptTts.loading || scriptTts.webAudioSource || (ttsAudio && !ttsAudio.paused))) {
             applyLivePlaybackRate();
           } else {
             startScriptTts(story, scriptTts.currentKey, 'reveal-script-body');
@@ -4989,7 +5293,7 @@
         state.ttsRate = TTS_RATES[(TTS_RATES.indexOf(state.ttsRate) + 1) % TTS_RATES.length];
         savePersisted();
         if (scriptTts.active && scriptTts.containerId === 'ws-panel-script') {
-          if (state.ttsVoice !== 'device' && ttsAudio && !ttsAudio.paused) {
+          if (state.ttsVoice !== 'device' && (scriptTts.loading || scriptTts.webAudioSource || (ttsAudio && !ttsAudio.paused))) {
             applyLivePlaybackRate();
           } else {
             startScriptTts(story, scriptTts.currentKey, 'ws-panel-script');
