@@ -407,8 +407,13 @@
           <button id="tab-matrix" data-view="matrix" class="view-tab tab-pill-idle rounded-lg px-3.5 py-1.5 transition">16 LP Map</button>
         </nav>
 
-        <!-- Right Calm Actions: Quick Jump (Cmd+K) + Overflow Menu -->
+        <!-- Right Calm Actions: Quick Jump (Cmd+K) + AI Coach + Overflow Menu -->
         <div class="relative flex shrink-0 items-center gap-1.5">
+          <button id="header-ai-chat-btn" type="button" class="btn-ghost flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition" aria-label="Open AI Coach Chat" title="Ask AI Coach anything across your Story Bank">
+            <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span class="hidden sm:inline">AI Coach</span>
+          </button>
+
           <button id="cmdk-open-btn" type="button" class="btn-ghost flex h-10 items-center gap-2 rounded-xl px-3 text-xs font-medium transition" aria-label="Quick search stories and Leadership Principles">
             <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
             <span class="hidden sm:inline ink-muted">Jump LP / Story</span>
@@ -1167,8 +1172,8 @@
     <section class="surface relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border shadow-2xl">
       <header class="flex items-center justify-between gap-2 border-b p-4" style="border-color: var(--border);">
         <div>
-          <h2 id="ai-chat-title" class="text-sm font-bold ink-primary">AI Story Coach</h2>
-          <p class="mt-0.5 text-xs ink-secondary">Refine STAR stories without inventing facts. Drafts load into Edit for review.</p>
+          <h2 id="ai-chat-title" class="text-sm font-bold ink-primary">AI Interview Coach</h2>
+          <p class="mt-0.5 text-xs ink-secondary">Ask anything across all your stories, LPs, TMAY, or interview strategy (JP / EN).</p>
         </div>
         <div class="flex items-center gap-1.5">
           <button id="ai-chat-clear-btn" type="button" class="btn-ghost h-8 rounded-lg px-2.5 text-xs font-medium">Clear</button>
@@ -1176,23 +1181,33 @@
         </div>
       </header>
 
-      <div class="border-b px-4 py-3" style="border-color: var(--border);">
-        <label class="block text-xs font-semibold ink-secondary">
-          Target Story
-          <select id="ai-target-story" class="input-calm mt-1 h-10 w-full rounded-xl px-3 text-xs"></select>
+      <div class="border-b px-4 py-2.5" style="border-color: var(--border);">
+        <label class="flex flex-wrap items-center gap-2 text-xs font-semibold ink-secondary">
+          <span class="shrink-0">Focus (optional)</span>
+          <select id="ai-target-story" class="input-calm h-9 min-w-0 flex-1 rounded-xl px-3 text-xs"></select>
         </label>
       </div>
 
       <div id="ai-chat-messages" class="min-h-40 flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-live="polite"></div>
 
-      <div class="space-y-2.5 border-t p-4" style="border-color: var(--border);">
+      <div id="ai-chat-quick-prompts" class="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pb-2">
+        <button type="button" data-ai-quick="今のストーリー全体を見て、Amazon面接で弱いLPや穴があれば辛口で教えて" class="btn-ghost shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium">全体の弱点チェック</button>
+        <button type="button" data-ai-quick="今開いている（または注目中の）ストーリーのLPアングル、今の文章で本当に刺さる？改善案も教えて" class="btn-ghost shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium">LPの刺さり具合レビュー</button>
+        <button type="button" data-ai-quick="Bar Raiser ならどのポイントを一番厳しく深掘りしてくる？想定問答も出して" class="btn-ghost shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium">Bar Raiser 深掘り予想</button>
+        <button type="button" data-ai-quick="もっと自然で簡潔なネイティブ英語にブラッシュアップして。エディタに反映できるドラフトも作って" class="btn-ghost shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium">英語を自然にブラッシュアップ</button>
+      </div>
+
+      <div class="space-y-2 border-t p-4" style="border-color: var(--border);">
         <p id="ai-chat-status" class="min-h-4 text-xs ink-secondary" role="status"></p>
         <form id="ai-chat-form" class="space-y-2">
-          <label for="ai-chat-input" class="sr-only">Message the AI story coach</label>
-          <textarea id="ai-chat-input" rows="3" class="input-calm w-full rounded-xl p-3 text-sm leading-relaxed" placeholder="Describe what you want to tighten or update (EN or JP)..."></textarea>
-          <div class="flex flex-wrap justify-end gap-2">
-            <button id="ai-apply-draft-btn" type="button" class="btn-ghost h-10 rounded-xl px-3.5 text-xs font-semibold" disabled>Apply Draft to Editor</button>
-            <button id="ai-chat-send" type="submit" class="btn-primary h-10 rounded-xl px-5 text-xs font-semibold">Send</button>
+          <label for="ai-chat-input" class="sr-only">Message the AI interview coach</label>
+          <textarea id="ai-chat-input" rows="3" class="input-calm w-full rounded-xl p-3 text-sm leading-relaxed" placeholder="例: AI passenger の Frugality 今の文章でいいのかな？ / どのストーリーが一番強い？ (⌘+Enterで送信)"></textarea>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] ink-muted">Full Story Bank &amp; TMAY loaded automatically</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="ai-apply-draft-btn" type="button" class="btn-ghost hidden h-10 rounded-xl px-3.5 text-xs font-semibold" disabled>Apply Draft to Editor</button>
+              <button id="ai-chat-send" type="submit" class="btn-primary h-10 rounded-xl px-5 text-xs font-semibold">Send</button>
+            </div>
           </div>
         </form>
       </div>
@@ -5567,23 +5582,70 @@
       }
     });
 
-    // AI Story Coach Chat (Preserves history on close; explicit Clear button)
+    // AI Interview Coach Chat (Full Story Bank context, natural conversation, optional draft apply)
     let aiChatHistory = [];
     let latestAiDraft = null;
     let latestAiDraftStoryId = null;
     let aiRequestController = null;
     let aiChatRequestId = 0;
 
+    function formatAiMarkdownSafe(raw) {
+      let safe = escapeHtml(String(raw || ''));
+      // Inline code
+      safe = safe.replace(/`([^`\n]+)`/g, '<code class="rounded px-1 py-0.5 text-[12px]" style="background-color: var(--bg-hover);">$1</code>');
+      // Bold
+      safe = safe.replace(/\*\*([^*\n]+)\*\*/g, '<strong class="font-semibold">$1</strong>');
+      // Headings (### / ##)
+      safe = safe.replace(/^###\s+(.+)$/gm, '<div class="mt-2 font-bold ink-primary">$1</div>');
+      safe = safe.replace(/^##\s+(.+)$/gm, '<div class="mt-2.5 font-bold ink-primary">$1</div>');
+      return safe;
+    }
+
+    function extractStoryDraftBlock(rawText) {
+      const text = String(rawText || '');
+      const fenceRegex = /```story-draft\s*([\s\S]*?)```/i;
+      const match = text.match(fenceRegex);
+      if (!match) return { displayText: text.trim(), draft: null };
+      const displayText = text.replace(fenceRegex, '').trim();
+      try {
+        const parsed = JSON.parse(match[1].trim());
+        if (parsed && typeof parsed === 'object') {
+          return { displayText, draft: parsed };
+        }
+      } catch (e) {}
+      return { displayText, draft: null };
+    }
+
     function renderAiChatMessage(role, text) {
       const row = document.createElement('div');
       row.className = role === 'user' ? 'flex justify-end' : 'flex justify-start';
       const bubble = document.createElement('div');
-      bubble.className = 'max-w-[90%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ' + (role === 'user' ? 'btn-primary' : 'surface-subtle ink-primary');
-      bubble.textContent = text;
+      bubble.className = 'max-w-[92%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ' + (role === 'user' ? 'btn-primary' : 'surface-subtle ink-primary');
+      if (role === 'assistant') {
+        bubble.innerHTML = formatAiMarkdownSafe(text);
+      } else {
+        bubble.textContent = text;
+      }
       row.appendChild(bubble);
       const list = document.getElementById('ai-chat-messages');
       list.appendChild(row);
       list.scrollTop = list.scrollHeight;
+    }
+
+    function updateApplyDraftButtonUi() {
+      const btn = document.getElementById('ai-apply-draft-btn');
+      if (!latestAiDraft) {
+        btn.disabled = true;
+        btn.classList.add('hidden');
+        btn.textContent = 'Apply Draft to Editor';
+        return;
+      }
+      const selectedId = document.getElementById('ai-target-story').value;
+      const resolvedId = latestAiDraftStoryId || selectedId || '';
+      const story = resolvedId ? getStoryById(resolvedId) : null;
+      btn.classList.remove('hidden');
+      btn.disabled = !story;
+      btn.textContent = story ? ('Apply Draft → ' + story.num + ' ' + story.title.slice(0, 18)) : 'Select Story to Apply Draft';
     }
 
     function clearAiChat() {
@@ -5596,19 +5658,21 @@
       document.getElementById('ai-chat-input').value = '';
       document.getElementById('ai-chat-messages').replaceChildren();
       document.getElementById('ai-chat-status').textContent = '';
-      document.getElementById('ai-apply-draft-btn').disabled = true;
+      document.getElementById('ai-chat-quick-prompts').classList.remove('hidden');
+      updateApplyDraftButtonUi();
       document.getElementById('ai-chat-send').disabled = false;
     }
 
     function openAiChat() {
       closeOverflowMenu();
       const targetSelect = document.getElementById('ai-target-story');
-      const selectedId = state.drawerStoryId || targetSelect.value || '';
+      const prevVal = targetSelect.value;
+      const selectedId = state.drawerStoryId || prevVal || '';
       targetSelect.replaceChildren();
-      const noTarget = document.createElement('option');
-      noTarget.value = '';
-      noTarget.textContent = 'Draft only — no story selected';
-      targetSelect.appendChild(noTarget);
+      const allOpt = document.createElement('option');
+      allOpt.value = '';
+      allOpt.textContent = 'All Stories & General Consultation (full bank loaded)';
+      targetSelect.appendChild(allOpt);
       state.stories.forEach(story => {
         const option = document.createElement('option');
         option.value = story.id;
@@ -5616,12 +5680,16 @@
         targetSelect.appendChild(option);
       });
       targetSelect.value = selectedId;
+      updateApplyDraftButtonUi();
       const modal = document.getElementById('ai-chat-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
       document.getElementById('ai-chat-input').focus();
       if (!aiChatHistory.length && !document.getElementById('ai-chat-messages').children.length) {
-        renderAiChatMessage('assistant', 'Share the story or facts you want to refine. I will ask clarifying questions if needed and draft a crisp STAR version without inventing facts.');
+        renderAiChatMessage(
+          'assistant',
+          '全ストーリーと TMAY を読み込んだ状態なので、何でも気軽に相談してください！\n例：「AI passenger の Frugality、今の文章でいいのかな？」「Frugality はどのストーリーが一番強い？」「Bar Raiser にこう突っ込まれたらどう返す？」「もっと簡潔に書き直して」など。'
+        );
       }
     }
 
@@ -5632,12 +5700,53 @@
       if (wipe) clearAiChat();
     }
 
+    function buildFullBankContextForChat(focusedStoryId) {
+      const allStories = state.stories.map(s => ({
+        id: s.id,
+        num: s.num,
+        title: s.title,
+        metric: s.metric,
+        hook: s.hook,
+        context: s.context,
+        beats: s.beats,
+        close: s.close,
+        lps: (s.lps || []).map(a => ({ lp: a.lp, jp: a.jp, leadEn: a.leadEn, closeEn: a.closeEn })),
+        probes: s.probes || [],
+        script: s.script || {}
+      }));
+      const focused = focusedStoryId ? allStories.find(s => s.id === focusedStoryId) : null;
+      return JSON.stringify({
+        focusedStoryId: focused ? focused.id : null,
+        focusedStoryTitle: focused ? focused.title : null,
+        stories: allStories,
+        tmay: state.tmay || {}
+      });
+    }
+
     document.getElementById('ai-chat-btn').addEventListener('click', openAiChat);
+    const headerAiChatBtn = document.getElementById('header-ai-chat-btn');
+    if (headerAiChatBtn) headerAiChatBtn.addEventListener('click', openAiChat);
     document.getElementById('ai-chat-close').addEventListener('click', () => closeAiChat(false));
     document.getElementById('ai-chat-backdrop').addEventListener('click', () => closeAiChat(false));
     document.getElementById('ai-chat-clear-btn').addEventListener('click', () => {
       clearAiChat();
-      renderAiChatMessage('assistant', 'Chat cleared. What story would you like to work on next?');
+      renderAiChatMessage('assistant', '履歴をクリアしました。どのストーリーや面接の相談でも気軽にどうぞ！');
+    });
+
+    document.getElementById('ai-chat-quick-prompts').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ai-quick]');
+      if (!btn) return;
+      const input = document.getElementById('ai-chat-input');
+      input.value = btn.dataset.aiQuick;
+      input.focus();
+      document.getElementById('ai-chat-form').requestSubmit();
+    });
+
+    document.getElementById('ai-chat-input').addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('ai-chat-form').requestSubmit();
+      }
     });
 
     document.getElementById('ai-chat-form').addEventListener('submit', async (e) => {
@@ -5650,29 +5759,24 @@
 
       const workerUrl = getWorkerUrlOrDefault();
       const targetId = document.getElementById('ai-target-story').value;
-      const targetStory = targetId ? getStoryById(targetId) : null;
       const systemPrompt = [
-        'You are a concise Amazon/MBA behavioral interview coach. Converse naturally in the user’s language. Do not invent facts, metrics, names, or outcomes; ask a clarifying question when needed.',
-        'Return exactly one JSON object with keys "message" (string) and "draft" (object or null).',
-        'When enough facts are available, draft a polished English STAR answer with fields: title, metric, hook, context, beats (exactly three short strings), close, and script containing open, st, action, result (all strings). Preserve the user’s facts.',
-        'Do not produce a draft until enough facts are supplied.'
-      ].join(' ');
-      const targetSummary = targetStory ? {
-        id: targetStory.id, title: targetStory.title, metric: targetStory.metric, hook: targetStory.hook,
-        context: targetStory.context, beats: targetStory.beats, close: targetStory.close,
-        lps: targetStory.lps, probes: targetStory.probes, script: targetStory.script
-      } : null;
-      const systemContent = targetSummary
-        ? systemPrompt + ' Selected story: ' + JSON.stringify(targetSummary)
-        : systemPrompt;
-      const conversation = aiChatHistory.slice(-12);
+        'You are a candid, sharp, supportive Amazon Bar Raiser & MBA behavioral interview coach having an open, general conversation with the candidate.',
+        'Respond naturally in the user’s language (Japanese or English). Answer ANY question freely and directly: critiquing a specific story or LP angle (e.g. whether a story truly proves Frugality or Ownership), comparing multiple stories, suggesting sharper phrasing or tradeoffs, simulating Bar Raiser probes, reviewing TMAY, or giving general interview/career advice.',
+        'Do NOT be overly rigid or refuse to help waiting for extra facts—always give honest, concrete, immediately actionable feedback and examples right away. Keep the candidate’s real facts intact; if you suggest adding a detail or metric that is not in their bank yet, simply mark it clearly as a placeholder like [例: ○○] so they can confirm or swap it.',
+        'You have the candidate’s complete Story Bank and TMAY below. Even if focusedStoryId is null or points to another story, always look up whichever story the user mentions by name/keyword.',
+        'Write a normal, easy-to-read conversational response (plain text / light markdown bullets). Do NOT wrap your normal answer in JSON.',
+        'ONLY when the user asks to rewrite, edit, or produce an updated version of a story that they might load into the editor, optionally append ONE fenced block at the very end of your reply:',
+        '```story-draft\n{"storyId":"S1","title":"...","metric":"...","hook":"...","context":"...","beats":["...","...","..."],"close":"...","script":{"open":"...","st":"...","action":"...","result":"..."}}\n```',
+        'Include only the fields you changed (plus storyId matching the story’s id), and omit the ```story-draft block completely for normal discussion or advice.'
+      ].join('\n');
 
+      const systemContent = systemPrompt + '\n\nUSER STORY BANK DATA:\n' + buildFullBankContextForChat(targetId);
+      const conversation = aiChatHistory.slice(-16);
+
+      document.getElementById('ai-chat-quick-prompts').classList.add('hidden');
       renderAiChatMessage('user', userMessage);
       aiChatHistory.push({ role: 'user', content: userMessage });
       input.value = '';
-      latestAiDraft = null;
-      latestAiDraftStoryId = null;
-      document.getElementById('ai-apply-draft-btn').disabled = true;
       sendButton.disabled = true;
       status.textContent = 'Thinking…';
       const requestId = ++aiChatRequestId;
@@ -5685,6 +5789,7 @@
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
           body: JSON.stringify({
+            plainText: true,
             systemInstruction: { parts: [{ text: systemContent }] },
             contents: [
               ...conversation.map(message => ({
@@ -5705,25 +5810,42 @@
         }
         const content = result && result.text;
         if (!content) throw new Error('Gemini returned an empty response.');
-        const parsed = JSON.parse(content);
-        if (typeof parsed.message !== 'string') throw new Error('Gemini response did not include a message.');
 
-        renderAiChatMessage('assistant', parsed.message);
-        aiChatHistory.push({ role: 'assistant', content });
-        if (parsed.draft && typeof parsed.draft === 'object') {
-          const draft = parsed.draft;
-          const script = draft.script;
-          if (typeof draft.title !== 'string' || typeof draft.metric !== 'string' ||
-              typeof draft.hook !== 'string' || typeof draft.context !== 'string' ||
-              !Array.isArray(draft.beats) || draft.beats.length !== 3 || draft.beats.some(beat => typeof beat !== 'string') ||
-              typeof draft.close !== 'string' || !script ||
-              ['open', 'st', 'action', 'result'].some(key => typeof script[key] !== 'string')) {
-            throw new Error('Unexpected draft structure; ask the coach to regenerate.');
+        // Support both natural conversational text (+ optional ```story-draft```) and legacy JSON gracefully
+        let displayText = content;
+        let extractedDraft = null;
+        if (content.trim().startsWith('{')) {
+          try {
+            const legacy = JSON.parse(content);
+            if (typeof legacy.message === 'string') {
+              displayText = legacy.message;
+              extractedDraft = legacy.draft || null;
+            }
+          } catch (e) {}
+        }
+        if (!extractedDraft) {
+          const res = extractStoryDraftBlock(displayText);
+          displayText = res.displayText;
+          extractedDraft = res.draft;
+        }
+
+        renderAiChatMessage('assistant', displayText || 'ドラフトを作成しました。');
+        aiChatHistory.push({ role: 'assistant', content: displayText || content });
+
+        if (extractedDraft && typeof extractedDraft === 'object') {
+          latestAiDraft = extractedDraft;
+          const draftStoryId = (typeof extractedDraft.storyId === 'string' && getStoryById(extractedDraft.storyId))
+            ? extractedDraft.storyId
+            : (targetId || null);
+          latestAiDraftStoryId = draftStoryId;
+          if (draftStoryId) {
+            document.getElementById('ai-target-story').value = draftStoryId;
           }
-          latestAiDraft = draft;
-          latestAiDraftStoryId = targetId || null;
-          document.getElementById('ai-apply-draft-btn').disabled = !targetId;
-          status.textContent = targetId ? 'Draft ready — click Apply Draft to Editor.' : 'Draft ready — pick a Target Story above to apply.';
+          updateApplyDraftButtonUi();
+          const st = draftStoryId ? getStoryById(draftStoryId) : null;
+          status.textContent = st
+            ? ('Draft ready for ' + st.num + ' · ' + st.title + ' — click Apply Draft to review in Edit.')
+            : 'Draft ready — pick a Focus story above to apply.';
         } else {
           status.textContent = '';
         }
@@ -5743,29 +5865,38 @@
 
     document.getElementById('ai-target-story').addEventListener('change', () => {
       const selectedId = document.getElementById('ai-target-story').value;
-      if (latestAiDraft && !latestAiDraftStoryId && selectedId) latestAiDraftStoryId = selectedId;
-      const canApply = Boolean(latestAiDraft && latestAiDraftStoryId && selectedId === latestAiDraftStoryId);
-      document.getElementById('ai-apply-draft-btn').disabled = !canApply;
+      if (latestAiDraft && selectedId) latestAiDraftStoryId = selectedId;
+      updateApplyDraftButtonUi();
     });
 
     document.getElementById('ai-apply-draft-btn').addEventListener('click', () => {
-      if (!latestAiDraft || !latestAiDraftStoryId) return;
-      const targetId = document.getElementById('ai-target-story').value;
-      const story = getStoryById(targetId);
-      if (!story || targetId !== latestAiDraftStoryId) return;
+      if (!latestAiDraft) return;
+      const targetId = latestAiDraftStoryId || document.getElementById('ai-target-story').value;
+      const story = targetId ? getStoryById(targetId) : null;
+      if (!story) {
+        showToast('Select a Focus story above to apply this draft');
+        return;
+      }
       const draft = latestAiDraft;
+      const script = (draft.script && typeof draft.script === 'object') ? draft.script : {};
       closeAiChat(false);
       openDrawer(story.id, (story.lps && story.lps[0]) ? story.lps[0].lp : null, 'edit');
-      document.getElementById('edit-title').value = draft.title;
-      document.getElementById('edit-metric').value = draft.metric;
-      document.getElementById('edit-hook').value = draft.hook;
-      document.getElementById('edit-context').value = draft.context;
-      draft.beats.forEach((beat, index) => { document.getElementById('edit-beat-' + index).value = beat; });
-      document.getElementById('edit-close').value = draft.close;
-      document.getElementById('edit-script-open').value = draft.script.open;
-      document.getElementById('edit-script-st').value = draft.script.st;
-      document.getElementById('edit-script-action').value = draft.script.action;
-      document.getElementById('edit-script-result').value = draft.script.result;
+      if (typeof draft.title === 'string' && draft.title.trim()) document.getElementById('edit-title').value = draft.title;
+      if (typeof draft.metric === 'string' && draft.metric.trim()) document.getElementById('edit-metric').value = draft.metric;
+      if (typeof draft.hook === 'string' && draft.hook.trim()) document.getElementById('edit-hook').value = draft.hook;
+      if (typeof draft.context === 'string' && draft.context.trim()) document.getElementById('edit-context').value = draft.context;
+      if (Array.isArray(draft.beats)) {
+        draft.beats.slice(0, 3).forEach((beat, index) => {
+          const el = document.getElementById('edit-beat-' + index);
+          if (el && typeof beat === 'string' && beat.trim()) el.value = beat;
+        });
+      }
+      if (typeof draft.close === 'string' && draft.close.trim()) document.getElementById('edit-close').value = draft.close;
+      if (typeof script.open === 'string' && script.open.trim()) document.getElementById('edit-script-open').value = script.open;
+      if (typeof script.st === 'string' && script.st.trim()) document.getElementById('edit-script-st').value = script.st;
+      if (typeof script.action === 'string' && script.action.trim()) document.getElementById('edit-script-action').value = script.action;
+      if (typeof script.result === 'string' && script.result.trim()) document.getElementById('edit-script-result').value = script.result;
+      updateEditWordStats();
       showToast('Draft loaded into Edit — review and click Save Changes');
     });
 

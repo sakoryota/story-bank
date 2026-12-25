@@ -16,12 +16,12 @@ const ALLOWED_TTS_VOICES = new Set([
   'Umbriel'
 ]);
 const MAX_TTS_TEXT_CHARS = 4000;
-const MAX_BODY_CHARS = 32000;
+const MAX_BODY_CHARS = 120000;
 const MAX_AUDIO_BODY_CHARS = 5000000;
 const MAX_AUDIO_BASE64_CHARS = 4500000;
 const MIN_AUDIO_BASE64_CHARS = 100;
-const MAX_TEXT_CHARS = 28000;
-const MAX_MESSAGES = 24;
+const MAX_TEXT_CHARS = 100000;
+const MAX_MESSAGES = 40;
 const UPSTREAM_TIMEOUT_MS = 35000;
 const TTS_TIMEOUT_MS = 55000;
 
@@ -508,13 +508,13 @@ export default {
         return messageResponse('Chat content is too large.', 413, corsHeaders);
       }
 
+      const usePlainText = payload.plainText === true;
       geminiRequestBody = {
         systemInstruction: payload.systemInstruction,
         contents: payload.contents,
-        generationConfig: {
-          responseMimeType: 'application/json',
-          maxOutputTokens: 3072
-        }
+        generationConfig: usePlainText
+          ? { maxOutputTokens: 4096 }
+          : { responseMimeType: 'application/json', maxOutputTokens: 4096 }
       };
     }
 
@@ -574,7 +574,7 @@ export default {
         .map(part => part.text)
         .join('')
       : '';
-    const cleanedText = stripJsonFences(rawText);
+    const cleanedText = (isSpeechEval || payload?.plainText !== true) ? stripJsonFences(rawText) : rawText.trim();
     if (!cleanedText) {
       return messageResponse('Gemini returned no text. Check the prompt and safety settings.', 502, corsHeaders);
     }
