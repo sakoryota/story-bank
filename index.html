@@ -1208,20 +1208,24 @@
           </div>
         </div>
 
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5">
-            <button id="dock-listen-btn" type="button" class="btn-ghost flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition">
-              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <div class="flex items-center justify-between gap-1.5 sm:gap-2">
+          <div class="flex items-center gap-1 sm:gap-1.5">
+            <button id="dock-listen-btn" type="button" class="btn-ghost flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition sm:px-3">
+              <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               <span id="dock-listen-label">Listen</span>
             </button>
-            <button id="dock-recall-btn" type="button" class="btn-ghost flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition">
-              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+            <button id="dock-recall-btn" type="button" class="btn-ghost flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition sm:px-3">
+              <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
               <span id="dock-recall-label">Mask</span>
             </button>
+            <button id="dock-ai-btn" type="button" class="btn-ghost flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition sm:px-3" aria-label="Open AI Coach for this story" title="Ask AI Coach about this story">
+              <span class="ai-sparkle flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold" aria-hidden="true">✦</span>
+              <span>AI</span>
+            </button>
           </div>
-          <div class="flex items-center gap-1.5">
+          <div class="flex shrink-0 items-center gap-1.5">
             <button id="drawer-rec-cancel-btn" type="button" class="btn-ghost hidden h-10 rounded-xl px-3 text-xs font-semibold">Cancel</button>
-            <button id="drawer-rec-main-btn" type="button" class="btn-primary flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold transition">
+            <button id="drawer-rec-main-btn" type="button" class="btn-primary flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition sm:px-4">
               <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
               <span id="drawer-rec-main-label">Record &amp; Score</span>
             </button>
@@ -3110,7 +3114,7 @@
       const activeInDrawer = scriptTts.active && scriptTts.containerId === 'ws-panel-script';
       if (dockLbl) dockLbl.textContent = activeInDrawer ? (scriptTts.loading ? 'Loading…' : 'Stop') : 'Listen';
       if (dockBtn) {
-        dockBtn.className = (activeInDrawer ? 'btn-primary' : 'btn-ghost') + ' flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition';
+        dockBtn.className = (activeInDrawer ? 'btn-primary' : 'btn-ghost') + ' flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition sm:px-3';
       }
     }
 
@@ -3775,11 +3779,13 @@
       const evalInDrawer = state.drawerStoryId && Boolean(speechCoach.evaluatingByKey['drawer:' + state.drawerStoryId]);
       const dockPacer = document.getElementById('drawer-dock-pacer');
       const dockListen = document.getElementById('dock-listen-btn');
+      const dockAi = document.getElementById('dock-ai-btn');
       const dockCancel = document.getElementById('drawer-rec-cancel-btn');
       const dockMain = document.getElementById('drawer-rec-main-btn');
       const dockLbl = document.getElementById('drawer-rec-main-label');
       if (dockPacer) dockPacer.classList.toggle('hidden', !recInDrawer);
       if (dockListen) dockListen.classList.toggle('hidden', recInDrawer);
+      if (dockAi) dockAi.classList.toggle('hidden', recInDrawer);
       if (dockCancel) dockCancel.classList.toggle('hidden', !recInDrawer);
       if (dockMain) dockMain.disabled = Boolean(evalInDrawer || speechCoach.starting);
       if (dockLbl) {
@@ -5084,7 +5090,7 @@
       const lbl = lvl === 0 ? 'Recall: Off' : lvl === 1 ? 'Mask: Beats' : 'Mask: Full Blind';
       document.getElementById('drawer-recall-cycle-btn').textContent = lbl;
       document.getElementById('dock-recall-label').textContent = lvl === 0 ? 'Mask' : lvl === 1 ? 'Beats' : 'Blind';
-      document.getElementById('dock-recall-btn').className = (lvl > 0 ? 'btn-primary' : 'btn-ghost') + ' flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition';
+      document.getElementById('dock-recall-btn').className = (lvl > 0 ? 'btn-primary' : 'btn-ghost') + ' flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition sm:px-3';
 
       const metricEl = document.getElementById('drawer-metric');
       const hookEl = document.getElementById('drawer-hook');
@@ -6033,6 +6039,7 @@
     });
 
     // Bottom Sticky Practice Dock Buttons
+    document.getElementById('dock-ai-btn').addEventListener('click', openAiChat);
     document.getElementById('dock-listen-btn').addEventListener('click', () => {
       const story = getStoryById(state.drawerStoryId);
       if (!story) return;
