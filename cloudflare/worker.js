@@ -513,7 +513,7 @@ export default {
         systemInstruction: payload.systemInstruction,
         contents: payload.contents,
         generationConfig: usePlainText
-          ? { maxOutputTokens: 4096 }
+          ? { responseMimeType: 'text/plain', maxOutputTokens: 4096 }
           : { responseMimeType: 'application/json', maxOutputTokens: 4096 }
       };
     }
