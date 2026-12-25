@@ -1288,82 +1288,104 @@
   <!-- ==================== GEMINI-STYLE AI COACH CHAT MODAL ==================== -->
   <div id="ai-chat-modal" class="fixed inset-0 z-[60] hidden items-center justify-center p-0 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="ai-chat-title">
     <div id="ai-chat-backdrop" class="fixed inset-0 backdrop-blur-[2px]" style="background-color: var(--backdrop);"></div>
-    <section class="surface relative z-10 flex h-[100dvh] w-full max-w-3xl flex-col overflow-hidden rounded-none border-0 shadow-2xl sm:h-[88dvh] sm:max-h-[820px] sm:rounded-3xl sm:border">
-      <!-- Minimal Gemini-style Top Bar -->
-      <header class="safe-top-pad flex items-center justify-between gap-2 border-b px-4 pb-3 sm:px-5 sm:pt-3" style="border-color: var(--border);">
-        <div class="flex min-w-0 items-center gap-2.5">
-          <span class="ai-sparkle flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold" aria-hidden="true">✦</span>
-          <div class="min-w-0">
-            <h2 id="ai-chat-title" class="truncate text-sm font-bold ink-primary">AI Coach</h2>
-          </div>
-          <select id="ai-target-story" class="input-calm ml-1 hidden h-8 max-w-[230px] rounded-full px-3 text-[11px] font-medium sm:block" aria-label="Optional story focus"></select>
-        </div>
-        <div class="flex shrink-0 items-center gap-1.5">
-          <button id="ai-chat-clear-btn" type="button" class="btn-ghost flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium" title="Start a new chat">
-            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-            <span>New chat</span>
+    <section class="surface relative z-10 flex h-[100dvh] w-full max-w-5xl overflow-hidden rounded-none border-0 shadow-2xl sm:h-[88dvh] sm:max-h-[840px] sm:rounded-3xl sm:border">
+      <!-- Mobile Sidebar Backdrop -->
+      <div id="ai-sidebar-backdrop" class="absolute inset-0 z-20 hidden bg-black/35 md:hidden"></div>
+
+      <!-- Gemini-Style Left History Sidebar -->
+      <aside id="ai-chat-sidebar" class="surface-subtle absolute inset-y-0 left-0 z-30 flex w-64 shrink-0 -translate-x-full flex-col border-r transition-transform duration-200 md:static md:translate-x-0" style="border-color: var(--border);" aria-label="Chat history">
+        <div class="safe-top-pad flex items-center justify-between gap-2 px-3 pb-2.5 sm:pt-3">
+          <button id="ai-sidebar-new-btn" type="button" class="btn-primary flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span id="ai-sidebar-new-label">New chat</span>
           </button>
-          <button id="ai-chat-close" type="button" class="btn-ghost flex h-8 w-8 items-center justify-center rounded-full text-xs" aria-label="Close AI chat">✕</button>
+          <button id="ai-sidebar-close-mobile" type="button" class="btn-ghost flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs md:hidden" aria-label="Close history">✕</button>
         </div>
-      </header>
+        <div id="ai-sidebar-heading" class="px-3.5 pb-1.5 pt-1 text-[10px] font-bold uppercase tracking-wider ink-muted">Recent</div>
+        <div id="ai-chat-history-list" class="flex-1 space-y-1 overflow-y-auto px-2 pb-4"></div>
+      </aside>
 
-      <!-- Mobile Story Focus Selector (compact) -->
-      <div class="border-b px-4 py-2 sm:hidden" style="border-color: var(--border);">
-        <select id="ai-target-story-mobile" class="input-calm h-9 w-full rounded-full px-3 text-xs font-medium" aria-label="Optional story focus"></select>
-      </div>
-
-      <!-- Spacious Message Stream + Gemini Empty Welcome State -->
-      <div id="ai-chat-scroll" class="flex-1 overflow-y-auto px-4 py-5 sm:px-7">
-        <div id="ai-chat-welcome" class="mx-auto flex h-full max-w-xl flex-col justify-center py-6 space-y-5">
-          <div class="space-y-1.5">
-            <div class="inline-flex items-center gap-2 text-xs font-semibold" style="color: var(--p-indigo-ink);">
-              <span aria-hidden="true">✦</span>
-              <span>Full Story Bank &amp; TMAY Loaded</span>
+      <!-- Main Chat Column -->
+      <div class="flex min-w-0 flex-1 flex-col">
+        <!-- Minimal Gemini-style Top Bar -->
+        <header class="safe-top-pad flex items-center justify-between gap-2 border-b px-3.5 pb-3 sm:px-5 sm:pt-3" style="border-color: var(--border);">
+          <div class="flex min-w-0 items-center gap-2">
+            <button id="ai-sidebar-toggle-btn" type="button" class="btn-ghost flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs transition" aria-label="Toggle chat history" title="Chat history">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
+            </button>
+            <span class="ai-sparkle flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold" aria-hidden="true">✦</span>
+            <div class="min-w-0">
+              <h2 id="ai-chat-title" class="truncate text-sm font-bold ink-primary">AI Coach</h2>
             </div>
-            <h3 id="ai-welcome-heading" class="text-2xl font-bold tracking-tight ink-primary sm:text-3xl">何でも相談してください</h3>
-            <p id="ai-welcome-sub" class="text-xs leading-relaxed ink-secondary sm:text-sm">特定のストーリーや LP の評価、Bar Raiser の想定質問、英語表現のブラッシュアップまで自由に話しかけられます。</p>
+            <select id="ai-target-story" class="input-calm ml-1 hidden h-8 max-w-[230px] rounded-full px-3 text-[11px] font-medium sm:block" aria-label="Optional story focus"></select>
           </div>
-          <div id="ai-chat-quick-prompts" class="grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <button id="ai-chat-clear-btn" type="button" class="btn-ghost flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium" title="Start a new chat (current chat is kept in history)">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+              <span>New chat</span>
+            </button>
+            <button id="ai-chat-close" type="button" class="btn-ghost flex h-8 w-8 items-center justify-center rounded-full text-xs" aria-label="Close AI chat">✕</button>
+          </div>
+        </header>
+
+        <!-- Mobile Story Focus Selector (compact) -->
+        <div class="border-b px-4 py-2 sm:hidden" style="border-color: var(--border);">
+          <select id="ai-target-story-mobile" class="input-calm h-9 w-full rounded-full px-3 text-xs font-medium" aria-label="Optional story focus"></select>
         </div>
 
-        <div id="ai-chat-messages" class="mx-auto max-w-2xl space-y-6" role="log" aria-live="polite"></div>
-      </div>
-
-      <!-- Gemini-Style Floating Pill Composer -->
-      <div class="safe-bottom px-3 pt-2 sm:px-6">
-        <div class="mx-auto max-w-2xl space-y-2">
-          <!-- Optional Draft Apply Banner (shown only when AI produces a story draft) -->
-          <div id="ai-draft-banner" class="pillar-indigo-chip hidden items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-xs">
-            <div class="min-w-0 flex-1">
-              <div id="ai-draft-banner-text" class="truncate font-semibold">Draft ready</div>
-              <div id="ai-draft-banner-fields" class="truncate text-[11px] opacity-80"></div>
+        <!-- Spacious Message Stream + Gemini Empty Welcome State -->
+        <div id="ai-chat-scroll" class="flex-1 overflow-y-auto px-4 py-5 sm:px-7">
+          <div id="ai-chat-welcome" class="mx-auto flex h-full max-w-xl flex-col justify-center py-6 space-y-5">
+            <div class="space-y-1.5">
+              <div class="inline-flex items-center gap-2 text-xs font-semibold" style="color: var(--p-indigo-ink);">
+                <span aria-hidden="true">✦</span>
+                <span>Full Story Bank &amp; TMAY Loaded</span>
+              </div>
+              <h3 id="ai-welcome-heading" class="text-2xl font-bold tracking-tight ink-primary sm:text-3xl">何でも相談してください</h3>
+              <p id="ai-welcome-sub" class="text-xs leading-relaxed ink-secondary sm:text-sm">特定のストーリーや LP の評価、Bar Raiser の想定質問、英語表現のブラッシュアップまで自由に話しかけられます。</p>
             </div>
-            <div class="flex shrink-0 items-center gap-1.5">
-              <button id="ai-apply-draft-btn" type="button" class="btn-primary h-8 rounded-xl px-3 text-xs font-semibold" disabled>Apply to Editor</button>
-              <button id="ai-draft-dismiss-btn" type="button" class="btn-ghost flex h-8 w-8 items-center justify-center rounded-xl text-xs" aria-label="Dismiss draft" title="Dismiss draft">✕</button>
-            </div>
+            <div id="ai-chat-quick-prompts" class="grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
           </div>
 
-          <form id="ai-chat-form" class="surface-subtle rounded-3xl border px-3.5 pb-2.5 pt-3 shadow-sm transition focus-within:ring-2" style="border-color: var(--border); --tw-ring-color: color-mix(in srgb, var(--p-indigo-bar) 35%, transparent);">
-            <label for="ai-chat-input" class="sr-only">Ask AI Coach</label>
-            <textarea id="ai-chat-input" rows="1" class="w-full resize-none bg-transparent px-1 text-sm leading-relaxed ink-primary outline-none placeholder:opacity-60" style="max-height: 168px;" placeholder="Ask anything about your stories, LPs, or English phrasing..."></textarea>
-            <div class="mt-2 flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5">
-                <button id="ai-chat-mic-lang" type="button" class="btn-ghost h-8 rounded-full px-2.5 text-[11px] font-semibold" title="Switch voice input language (JP / EN)">JP</button>
-                <span id="ai-chat-status" class="truncate text-[11px] ink-muted" role="status"></span>
+          <div id="ai-chat-messages" class="mx-auto max-w-2xl space-y-6" role="log" aria-live="polite"></div>
+        </div>
+
+        <!-- Gemini-Style Floating Pill Composer -->
+        <div class="safe-bottom px-3 pt-2 sm:px-6">
+          <div class="mx-auto max-w-2xl space-y-2">
+            <!-- Optional Draft Apply Banner (shown only when AI produces a story draft) -->
+            <div id="ai-draft-banner" class="pillar-indigo-chip hidden items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-xs">
+              <div class="min-w-0 flex-1">
+                <div id="ai-draft-banner-text" class="truncate font-semibold">Draft ready</div>
+                <div id="ai-draft-banner-fields" class="truncate text-[11px] opacity-80"></div>
               </div>
-              <div class="flex items-center gap-1.5">
-                <button id="ai-chat-mic-btn" type="button" class="btn-ghost flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition" aria-label="Real-time voice input" aria-pressed="false" title="Real-time voice input">
-                  <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-                  <span id="ai-chat-mic-label" class="hidden sm:inline"></span>
-                </button>
-                <button id="ai-chat-send" type="submit" class="btn-primary flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold transition" aria-label="Send message" title="Send (Enter)">
-                  <svg id="ai-chat-send-icon" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-                  <svg id="ai-chat-stop-icon" class="hidden h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
-                </button>
+              <div class="flex shrink-0 items-center gap-1.5">
+                <button id="ai-apply-draft-btn" type="button" class="btn-primary h-8 rounded-xl px-3 text-xs font-semibold" disabled>Apply to Editor</button>
+                <button id="ai-draft-dismiss-btn" type="button" class="btn-ghost flex h-8 w-8 items-center justify-center rounded-xl text-xs" aria-label="Dismiss draft" title="Dismiss draft">✕</button>
               </div>
             </div>
-          </form>
+
+            <form id="ai-chat-form" class="surface-subtle rounded-3xl border px-3.5 pb-2.5 pt-3 shadow-sm transition focus-within:ring-2" style="border-color: var(--border); --tw-ring-color: color-mix(in srgb, var(--p-indigo-bar) 35%, transparent);">
+              <label for="ai-chat-input" class="sr-only">Ask AI Coach</label>
+              <textarea id="ai-chat-input" rows="1" class="w-full resize-none bg-transparent px-1 text-sm leading-relaxed ink-primary outline-none placeholder:opacity-60" style="max-height: 168px;" placeholder="Ask anything about your stories, LPs, or English phrasing..."></textarea>
+              <div class="mt-2 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <button id="ai-chat-mic-lang" type="button" class="btn-ghost h-8 rounded-full px-2.5 text-[11px] font-semibold" title="Switch voice input language (JP / EN)">JP</button>
+                  <span id="ai-chat-status" class="truncate text-[11px] ink-muted" role="status"></span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button id="ai-chat-mic-btn" type="button" class="btn-ghost flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition" aria-label="Real-time voice input" aria-pressed="false" title="Real-time voice input">
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                    <span id="ai-chat-mic-label" class="hidden sm:inline"></span>
+                  </button>
+                  <button id="ai-chat-send" type="submit" class="btn-primary flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold transition" aria-label="Send message" title="Send (Enter)">
+                    <svg id="ai-chat-send-icon" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                    <svg id="ai-chat-stop-icon" class="hidden h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
         </div>
       </div>
     </section>
@@ -1379,6 +1401,7 @@
     const LEGACY_KEYS = ['story_bank_hub_v5', 'story_bank_hub_v4', 'story_bank_hub_v3'];
     const REFRESHED_IPT_IDS = new Set(['S4', 'S5', 'S6']);
     const AI_WORKER_URL_KEY = 'story_bank_ai_worker_url_v1';
+    const AI_CHATS_STORAGE_KEY = 'story_bank_ai_chats_v1';
     const DEFAULT_AI_WORKER_URL = 'https://story-bank-ai.ryotasako.workers.dev';
     const VAULT_REMEMBER_KEY = 'story_bank_vault_key_v1';
     const THEME_PREF_KEY = 'story_bank_theme_v1';
@@ -6409,7 +6432,11 @@
       showToast('AI endpoint saved');
     });
 
-    // ==================== GEMINI-STYLE AI COACH CHAT (REAL-TIME STREAMING VOICE + SSE STREAMING) ====================
+    // ==================== GEMINI-STYLE AI COACH CHAT (MULTI-THREAD HISTORY + REAL-TIME VOICE + SSE) ====================
+    let aiChatSessions = []; // { id, title, storyId, updatedAt, messages: [{ role, content, draft?, draftStoryId? }] }
+    let activeAiChatId = null;
+    let aiSidebarDesktopOpen = true;
+    let aiSidebarMobileOpen = false;
     let aiChatHistory = [];
     let latestAiDraft = null;
     let latestAiDraftStoryId = null;
@@ -6418,6 +6445,207 @@
     let aiChatStreaming = false;
     let lastAiChatCompEndAt = 0;
     let aiChatPrevFocus = null;
+
+    function loadAiChatSessions() {
+      try {
+        const raw = localStorage.getItem(AI_CHATS_STORAGE_KEY);
+        if (!raw) { aiChatSessions = []; return; }
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) { aiChatSessions = []; return; }
+        aiChatSessions = parsed
+          .filter(s => s && typeof s === 'object' && typeof s.id === 'string' && Array.isArray(s.messages) && s.messages.length > 0)
+          .slice(0, 30)
+          .map(s => ({
+            id: s.id,
+            title: String(s.title || 'Chat').slice(0, 80),
+            storyId: typeof s.storyId === 'string' ? s.storyId : '',
+            updatedAt: Number.isFinite(Number(s.updatedAt)) ? Number(s.updatedAt) : Date.now(),
+            messages: s.messages
+              .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+              .slice(-40)
+              .map(m => ({
+                role: m.role,
+                content: m.content,
+                draft: (m.draft && typeof m.draft === 'object') ? m.draft : null,
+                draftStoryId: typeof m.draftStoryId === 'string' ? m.draftStoryId : null
+              }))
+          }))
+          .filter(s => s.messages.length > 0)
+          .sort((a, b) => b.updatedAt - a.updatedAt);
+      } catch (e) {
+        aiChatSessions = [];
+      }
+    }
+
+    function saveAiChatSessions() {
+      try {
+        const trimmed = aiChatSessions
+          .filter(s => s && Array.isArray(s.messages) && s.messages.length > 0)
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+          .slice(0, 30)
+          .map(s => Object.assign({}, s, { messages: s.messages.slice(-40) }));
+        aiChatSessions = trimmed;
+        localStorage.setItem(AI_CHATS_STORAGE_KEY, JSON.stringify(trimmed));
+      } catch (e) {
+        // If quota tight, keep most recent 10 threads
+        try {
+          aiChatSessions = aiChatSessions.slice(0, 10);
+          localStorage.setItem(AI_CHATS_STORAGE_KEY, JSON.stringify(aiChatSessions));
+        } catch (err) {}
+      }
+    }
+
+    function deriveAiChatTitle(firstUserMsg) {
+      const clean = String(firstUserMsg || '').replace(/\s+/g, ' ').trim();
+      if (!clean) return 'New chat';
+      return clean.length > 38 ? (clean.slice(0, 38) + '…') : clean;
+    }
+
+    function formatRelativeChatTime(ts) {
+      const diffSec = Math.max(0, Math.floor((Date.now() - (Number(ts) || 0)) / 1000));
+      if (diffSec < 60) return state.langMode === 'en' ? 'Just now' : 'たった今';
+      const mins = Math.floor(diffSec / 60);
+      if (mins < 60) return mins + (state.langMode === 'en' ? 'm' : '分前');
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return hrs + (state.langMode === 'en' ? 'h' : '時間前');
+      const days = Math.floor(hrs / 24);
+      if (days < 7) return days + (state.langMode === 'en' ? 'd' : '日前');
+      const d = new Date(ts);
+      return (d.getMonth() + 1) + '/' + d.getDate();
+    }
+
+    function syncAiSidebarVisibility() {
+      const sidebar = document.getElementById('ai-chat-sidebar');
+      const backdrop = document.getElementById('ai-sidebar-backdrop');
+      if (!sidebar) return;
+      sidebar.classList.toggle('-translate-x-full', !aiSidebarMobileOpen);
+      sidebar.classList.toggle('translate-x-0', aiSidebarMobileOpen);
+      sidebar.classList.toggle('md:hidden', !aiSidebarDesktopOpen);
+      if (backdrop) backdrop.classList.toggle('hidden', !aiSidebarMobileOpen);
+    }
+
+    function renderAiChatSidebar() {
+      const listEl = document.getElementById('ai-chat-history-list');
+      const headEl = document.getElementById('ai-sidebar-heading');
+      const newLbl = document.getElementById('ai-sidebar-new-label');
+      if (headEl) headEl.textContent = state.langMode === 'en' ? 'Recent' : '最近のチャット';
+      if (newLbl) newLbl.textContent = state.langMode === 'en' ? 'New chat' : '新しいチャット';
+      if (!listEl) return;
+      if (!aiChatSessions.length) {
+        listEl.innerHTML = '<div class="px-3 py-6 text-center text-[11px] ink-muted">' +
+          escapeHtml(state.langMode === 'en' ? 'Your conversations will appear here.' : '会話するとここに履歴が残ります。') +
+        '</div>';
+        return;
+      }
+      listEl.innerHTML = aiChatSessions.map(sess => {
+        const isActive = sess.id === activeAiChatId;
+        const st = sess.storyId ? getStoryById(sess.storyId) : null;
+        const storyTag = st ? (st.num + ' ' + st.title) : (state.langMode === 'en' ? 'All Stories' : '全ストーリー');
+        const timeTag = formatRelativeChatTime(sess.updatedAt);
+        return (
+          '<div class="group relative flex items-center rounded-xl transition ' +
+            (isActive ? 'surface border shadow-sm' : 'hover:bg-black/5 dark:hover:bg-white/5') + '" ' +
+            (isActive ? 'style="border-color: var(--p-indigo-border);"' : '') + '>' +
+            '<button type="button" data-select-chat-id="' + escapeHtml(sess.id) + '" class="min-w-0 flex-1 px-2.5 py-2 pr-8 text-left">' +
+              '<div class="truncate text-xs ' + (isActive ? 'font-bold ink-primary' : 'font-medium ink-primary') + '">' + escapeHtml(sess.title) + '</div>' +
+              '<div class="mt-0.5 flex items-center gap-1.5 text-[10px] ink-muted">' +
+                '<span class="truncate">' + escapeHtml(storyTag) + '</span>' +
+                '<span class="shrink-0">·</span>' +
+                '<span class="shrink-0">' + escapeHtml(timeTag) + '</span>' +
+              '</div>' +
+            '</button>' +
+            '<button type="button" data-delete-chat-id="' + escapeHtml(sess.id) + '" class="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-lg text-[11px] ink-muted opacity-70 transition hover:opacity-100 hover:bg-black/10 sm:opacity-0 sm:group-hover:opacity-100" aria-label="Delete chat" title="Delete chat">✕</button>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    function commitAiChatTurnToSession(userMsg, assistantMsg, draft = null, draftStoryId = null, targetStoryId = '') {
+      let sess = activeAiChatId ? aiChatSessions.find(s => s.id === activeAiChatId) : null;
+      if (!sess) {
+        sess = {
+          id: 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          title: deriveAiChatTitle(userMsg),
+          storyId: targetStoryId || '',
+          updatedAt: Date.now(),
+          messages: []
+        };
+        aiChatSessions.unshift(sess);
+        activeAiChatId = sess.id;
+      } else {
+        sess.updatedAt = Date.now();
+        if (targetStoryId) sess.storyId = targetStoryId;
+        aiChatSessions = [sess, ...aiChatSessions.filter(s => s.id !== sess.id)];
+      }
+      sess.messages.push({ role: 'user', content: userMsg });
+      sess.messages.push({
+        role: 'assistant',
+        content: assistantMsg,
+        draft: draft || null,
+        draftStoryId: draftStoryId || null
+      });
+      aiChatHistory = sess.messages.map(m => ({ role: m.role, content: m.content }));
+      saveAiChatSessions();
+      renderAiChatSidebar();
+    }
+
+    function selectAiChatSession(sessionId) {
+      const sess = aiChatSessions.find(s => s.id === sessionId);
+      if (!sess) return;
+      stopAiChatVoiceInput(true);
+      aiChatRequestId += 1;
+      if (aiRequestController) aiRequestController.abort();
+      aiRequestController = null;
+      setAiChatSendMode(false);
+
+      activeAiChatId = sess.id;
+      aiChatHistory = sess.messages.map(m => ({ role: m.role, content: m.content }));
+      latestAiDraft = null;
+      latestAiDraftStoryId = null;
+
+      const validStoryId = (sess.storyId && getStoryById(sess.storyId)) ? sess.storyId : '';
+      syncAiTargetSelects(validStoryId);
+
+      const list = document.getElementById('ai-chat-messages');
+      list.replaceChildren();
+      const welcome = document.getElementById('ai-chat-welcome');
+      if (welcome) welcome.classList.add('hidden');
+      document.getElementById('ai-chat-status').textContent = '';
+
+      sess.messages.forEach(msg => {
+        if (msg.role === 'user') {
+          createAiChatMessageRow('user', msg.content, false);
+        } else {
+          const aiRow = createAiChatMessageRow('assistant', msg.content, false);
+          if (msg.draft && typeof msg.draft === 'object') {
+            const resolvedStory = resolveStoryFromDraft(msg.draft, msg.draftStoryId || validStoryId);
+            aiRow.draftSlot.appendChild(renderInlineDraftPreviewCard(msg.draft, resolvedStory));
+            latestAiDraft = msg.draft;
+            latestAiDraftStoryId = resolvedStory ? resolvedStory.id : (msg.draftStoryId || validStoryId || null);
+          }
+          attachAssistantActions(aiRow.actionsEl, msg.content, msg.draft || null);
+        }
+      });
+
+      updateApplyDraftButtonUi();
+      renderAiChatSidebar();
+      aiSidebarMobileOpen = false;
+      syncAiSidebarVisibility();
+      scrollAiChatToBottom(true);
+    }
+
+    function deleteAiChatSession(sessionId) {
+      const idx = aiChatSessions.findIndex(s => s.id === sessionId);
+      if (idx === -1) return;
+      aiChatSessions.splice(idx, 1);
+      saveAiChatSessions();
+      if (activeAiChatId === sessionId) {
+        startNewAiChat();
+      } else {
+        renderAiChatSidebar();
+      }
+      showToast(state.langMode === 'en' ? 'Chat deleted' : '履歴を削除しました');
+    }
 
     function autoResizeAiChatInput() {
       const el = document.getElementById('ai-chat-input');
@@ -6923,14 +7151,16 @@
           '</button>'
         ).join('');
       }
+      renderAiChatSidebar();
     }
 
-    function clearAiChat() {
+    function startNewAiChat() {
       stopAiChatVoiceInput(true);
       aiChatRequestId += 1;
       if (aiRequestController) aiRequestController.abort();
       aiRequestController = null;
       setAiChatSendMode(false);
+      activeAiChatId = null;
       aiChatHistory = [];
       latestAiDraft = null;
       latestAiDraftStoryId = null;
@@ -6941,6 +7171,21 @@
       if (welcome) welcome.classList.remove('hidden');
       document.getElementById('ai-chat-status').textContent = '';
       updateApplyDraftButtonUi();
+      renderAiChatSidebar();
+      aiSidebarMobileOpen = false;
+      syncAiSidebarVisibility();
+      if (input && !document.getElementById('ai-chat-modal').classList.contains('hidden')) {
+        input.focus();
+      }
+    }
+
+    function clearAiChat(wipeInMemorySessions = false) {
+      startNewAiChat();
+      if (wipeInMemorySessions) {
+        aiChatSessions = [];
+        const listEl = document.getElementById('ai-chat-history-list');
+        if (listEl) listEl.innerHTML = '';
+      }
     }
 
     function openAiChat() {
@@ -6950,8 +7195,13 @@
       stopPacer();
       stopProbeSprint();
       aiChatPrevFocus = document.activeElement;
+      if (!aiChatSessions.length) loadAiChatSessions();
+
+      const activeSess = activeAiChatId ? aiChatSessions.find(s => s.id === activeAiChatId) : null;
       const prevVal = getAiTargetStoryId();
-      const selectedId = state.drawerStoryId || prevVal || '';
+      const drawerId = state.drawerStoryId || '';
+      const selectedId = drawerId || (activeSess ? activeSess.storyId : prevVal) || '';
+
       ['ai-target-story', 'ai-target-story-mobile'].forEach(selId => {
         const el = document.getElementById(selId);
         if (!el) return;
@@ -6968,6 +7218,15 @@
         });
         el.value = selectedId;
       });
+
+      // If user opened AI Coach from a different story drawer, start a fresh thread for that story (previous thread stays saved in sidebar!)
+      if (drawerId && activeSess && activeSess.storyId !== drawerId) {
+        startNewAiChat();
+        syncAiTargetSelects(drawerId);
+      }
+
+      aiSidebarMobileOpen = false;
+      syncAiSidebarVisibility();
       renderAiChatLocale();
       if (!aiChatMic.recording) {
         aiChatMic.langIdx = state.langMode === 'en' ? 1 : 0;
@@ -6988,11 +7247,13 @@
     function closeAiChat(wipe = false) {
       if (typeof stopAiChatVoiceInput === 'function') stopAiChatVoiceInput(true);
       stopAllAudioOutput();
+      aiSidebarMobileOpen = false;
+      syncAiSidebarVisibility();
       const modal = document.getElementById('ai-chat-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
       modal.setAttribute('aria-hidden', 'true');
-      if (wipe) clearAiChat();
+      if (wipe) clearAiChat(true);
       syncBodyScrollLock();
       if (aiChatPrevFocus && typeof aiChatPrevFocus.focus === 'function') {
         try { aiChatPrevFocus.focus(); } catch (e) {}
@@ -7137,7 +7398,36 @@
     if (headerAiChatBtn) headerAiChatBtn.addEventListener('click', openAiChat);
     document.getElementById('ai-chat-close').addEventListener('click', () => closeAiChat(false));
     document.getElementById('ai-chat-backdrop').addEventListener('click', () => closeAiChat(false));
-    document.getElementById('ai-chat-clear-btn').addEventListener('click', clearAiChat);
+    document.getElementById('ai-chat-clear-btn').addEventListener('click', startNewAiChat);
+    document.getElementById('ai-sidebar-new-btn').addEventListener('click', startNewAiChat);
+    document.getElementById('ai-sidebar-toggle-btn').addEventListener('click', () => {
+      if (window.innerWidth >= 768) {
+        aiSidebarDesktopOpen = !aiSidebarDesktopOpen;
+      } else {
+        aiSidebarMobileOpen = !aiSidebarMobileOpen;
+      }
+      syncAiSidebarVisibility();
+    });
+    document.getElementById('ai-sidebar-close-mobile').addEventListener('click', () => {
+      aiSidebarMobileOpen = false;
+      syncAiSidebarVisibility();
+    });
+    document.getElementById('ai-sidebar-backdrop').addEventListener('click', () => {
+      aiSidebarMobileOpen = false;
+      syncAiSidebarVisibility();
+    });
+    document.getElementById('ai-chat-history-list').addEventListener('click', (e) => {
+      const delBtn = e.target.closest('[data-delete-chat-id]');
+      if (delBtn) {
+        e.stopPropagation();
+        deleteAiChatSession(delBtn.dataset.deleteChatId);
+        return;
+      }
+      const selBtn = e.target.closest('[data-select-chat-id]');
+      if (selBtn) {
+        selectAiChatSession(selBtn.dataset.selectChatId);
+      }
+    });
     document.getElementById('ai-draft-dismiss-btn').addEventListener('click', () => {
       latestAiDraft = null;
       latestAiDraftStoryId = null;
@@ -7150,6 +7440,10 @@
       el.addEventListener('change', (e) => {
         const val = e.target.value;
         syncAiTargetSelects(val);
+        if (activeAiChatId) {
+          const sess = aiChatSessions.find(s => s.id === activeAiChatId);
+          if (sess) { sess.storyId = val; saveAiChatSessions(); renderAiChatSidebar(); }
+        }
         if (latestAiDraft && val) latestAiDraftStoryId = val;
         updateApplyDraftButtonUi();
       });
@@ -7188,7 +7482,6 @@
     document.getElementById('ai-chat-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (aiChatStreaming) {
-        aiChatRequestId += 1;
         if (aiRequestController) aiRequestController.abort();
         aiRequestController = null;
         setAiChatSendMode(false);
@@ -7377,19 +7670,24 @@
         attachAssistantActions(aiRow.actionsEl, finalDisplay, extractedDraft);
         scrollAiChatToBottom(false);
 
-        // Commit BOTH user + assistant turns only after a real reply arrives (keeps history strictly alternating!)
-        aiChatHistory.push({ role: 'user', content: userMessage });
-        aiChatHistory.push({ role: 'assistant', content: finalDisplay });
+        // Commit BOTH user + assistant turns into persistent session history!
+        commitAiChatTurnToSession(
+          userMessage,
+          finalDisplay,
+          extractedDraft && typeof extractedDraft === 'object' ? extractedDraft : null,
+          latestAiDraftStoryId || targetId || null,
+          targetId || ''
+        );
       } catch (err) {
+        if (requestId !== aiChatRequestId) return;
         if (aiRow.avatar) aiRow.avatar.classList.remove('animate-pulse');
         if (aiRow.draftStatusEl) { aiRow.draftStatusEl.className = 'hidden'; aiRow.draftStatusEl.innerHTML = ''; }
-        if (requestId !== aiChatRequestId || (err && err.name === 'AbortError')) {
+        if (err && err.name === 'AbortError') {
           if (fullStreamText.trim()) {
             const partial = extractStoryDraftBlock(fullStreamText, true).displayText || fullStreamText.trim();
             aiRow.bodyEl.innerHTML = formatAiMarkdownSafe(partial);
             attachAssistantActions(aiRow.actionsEl, partial, null);
-            aiChatHistory.push({ role: 'user', content: userMessage });
-            aiChatHistory.push({ role: 'assistant', content: partial });
+            commitAiChatTurnToSession(userMessage, partial, null, null, targetId || '');
           } else {
             aiRow.bodyEl.innerHTML = '<span class="text-xs ink-muted">Stopped.</span>';
           }
@@ -8673,6 +8971,7 @@
       document.getElementById('app-shell').classList.remove('hidden');
 
       applyTheme();
+      loadAiChatSessions();
       if (!appBooted) {
         initLpSelects();
         appBooted = true;
@@ -8751,7 +9050,7 @@
       ttsBufferCache.clear();
       ttsTimingCache.clear();
       ttsInFlight.clear();
-      ['clusters-container', 'today-focus-grid', 'matrix-tbody', 'matrix-mobile-cards', 'tmay-beats', 'cmdk-results', 'mock-feed', 'mock-debrief', 'ws-panel-script', 'ai-chat-messages'].forEach(id => {
+      ['clusters-container', 'today-focus-grid', 'matrix-tbody', 'matrix-mobile-cards', 'tmay-beats', 'cmdk-results', 'mock-feed', 'mock-debrief', 'ws-panel-script', 'ai-chat-messages', 'ai-chat-history-list'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.innerHTML = '';
       });
