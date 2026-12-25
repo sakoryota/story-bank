@@ -9,7 +9,7 @@ ALLOWED_ORIGIN = "https://sakoryota.github.io"
 [[ratelimits]]
 name = "AI_LIMITER"
 namespace_id = "20261220"
-simple = { limit = 10, period = 60 }
+simple = { limit = 20, period = 60 }
 
 [[ratelimits]]
 name = "TTS_LIMITER"

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'story-bank-pwa-v13';
+const CACHE_NAME = 'story-bank-pwa-v14';
 const ASSETS = [
   './',
   './index.html',

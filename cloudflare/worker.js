@@ -95,6 +95,88 @@ const SPEECH_EVAL_SCHEMA = {
   }
 };
 
+const MOCK_TURN_SCHEMA = {
+  type: 'OBJECT',
+  required: ['candidateTranscript', 'interviewerReply', 'probeFocus', 'deliveryNoteInternal', 'isInterviewComplete'],
+  properties: {
+    candidateTranscript: { type: 'STRING' },
+    interviewerReply: { type: 'STRING' },
+    probeFocus: { type: 'STRING' },
+    deliveryNoteInternal: { type: 'STRING' },
+    isInterviewComplete: { type: 'BOOLEAN' }
+  }
+};
+
+const MOCK_DEBRIEF_SCHEMA = {
+  type: 'OBJECT',
+  required: [
+    'totalScore',
+    'verdict',
+    'scores',
+    'summary',
+    'probeHandlingNote',
+    'strengths',
+    'deliveryAndPronunciation',
+    'improvements',
+    'nextAction'
+  ],
+  properties: {
+    totalScore: { type: 'INTEGER' },
+    verdict: { type: 'STRING' },
+    scores: {
+      type: 'OBJECT',
+      required: ['lpAlignment', 'starStructure', 'probeDepth', 'pronunciationFluency', 'impactSpecificity'],
+      properties: {
+        lpAlignment: { type: 'INTEGER' },
+        starStructure: { type: 'INTEGER' },
+        probeDepth: { type: 'INTEGER' },
+        pronunciationFluency: { type: 'INTEGER' },
+        impactSpecificity: { type: 'INTEGER' }
+      }
+    },
+    summary: { type: 'STRING' },
+    probeHandlingNote: { type: 'STRING' },
+    strengths: { type: 'ARRAY', items: { type: 'STRING' } },
+    deliveryAndPronunciation: { type: 'ARRAY', items: { type: 'STRING' } },
+    improvements: { type: 'ARRAY', items: { type: 'STRING' } },
+    nextAction: { type: 'STRING' }
+  }
+};
+
+function normalizeMockDebrief(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = raw.scores && typeof raw.scores === 'object' ? raw.scores : {};
+  const scores = {
+    lpAlignment: clampInt(s.lpAlignment, 0, 20),
+    starStructure: clampInt(s.starStructure, 0, 20),
+    probeDepth: clampInt(s.probeDepth, 0, 20),
+    pronunciationFluency: clampInt(s.pronunciationFluency, 0, 20),
+    impactSpecificity: clampInt(s.impactSpecificity, 0, 20)
+  };
+  const totalScore = scores.lpAlignment + scores.starStructure + scores.probeDepth + scores.pronunciationFluency + scores.impactSpecificity;
+  const verdict = totalScore >= 88
+    ? 'Bar Raiser Ready'
+    : totalScore >= 76
+      ? 'Strong Hire'
+      : totalScore >= 64
+        ? 'Inclined'
+        : 'Needs Drill';
+  const cleanList = (arr) => Array.isArray(arr)
+    ? arr.map(v => String(v || '').trim()).filter(Boolean).slice(0, 5)
+    : [];
+  return {
+    totalScore,
+    verdict,
+    scores,
+    summary: String(raw.summary || '').trim(),
+    probeHandlingNote: String(raw.probeHandlingNote || '').trim(),
+    strengths: cleanList(raw.strengths),
+    deliveryAndPronunciation: cleanList(raw.deliveryAndPronunciation),
+    improvements: cleanList(raw.improvements),
+    nextAction: String(raw.nextAction || '').trim()
+  };
+}
+
 function jsonResponse(body, status, headers = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -236,9 +318,11 @@ export default {
 
     const pathname = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
     const isSpeechEval = pathname === '/evaluate-speech';
+    const isMockInterview = pathname === '/mock-interview';
+    const isTranscribe = pathname === '/transcribe';
     const isTts = pathname === '/tts';
     const isChat = pathname === '/' || pathname === '/chat';
-    if (!isSpeechEval && !isTts && !isChat) {
+    if (!isSpeechEval && !isMockInterview && !isTranscribe && !isTts && !isChat) {
       return messageResponse('Endpoint not found.', 404, corsHeaders);
     }
 
@@ -252,7 +336,7 @@ export default {
       return messageResponse('AI rate limit binding is not configured.', 503, corsHeaders);
     }
 
-    const maxLen = isSpeechEval ? MAX_AUDIO_BODY_CHARS : MAX_BODY_CHARS;
+    const maxLen = (isSpeechEval || isMockInterview || isTranscribe) ? MAX_AUDIO_BODY_CHARS : MAX_BODY_CHARS;
     const contentLengthHeader = request.headers.get('Content-Length');
     if (contentLengthHeader) {
       const contentLength = Number(contentLengthHeader);
@@ -406,7 +490,154 @@ export default {
     }
 
     let geminiRequestBody;
-    if (isSpeechEval) {
+    let mockAction = null;
+    if (isTranscribe) {
+      const audioBase64 = typeof payload?.audioBase64 === 'string'
+        ? payload.audioBase64.replace(/\s+/g, '')
+        : '';
+      const rawMime = typeof payload?.mimeType === 'string'
+        ? payload.mimeType.split(';')[0].trim().toLowerCase()
+        : '';
+      const langHint = typeof payload?.langHint === 'string' ? payload.langHint.slice(0, 24) : 'auto';
+      if (audioBase64.length < MIN_AUDIO_BASE64_CHARS || audioBase64.length > MAX_AUDIO_BASE64_CHARS) {
+        return messageResponse('Audio data is missing, too short, or too large.', 400, corsHeaders);
+      }
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(audioBase64)) {
+        return messageResponse('Audio data must be valid base64.', 400, corsHeaders);
+      }
+      const normalizedMime = MIME_NORMALIZE_MAP[rawMime];
+      if (!normalizedMime) {
+        return messageResponse(`Unsupported audio format: ${rawMime || 'unknown'}.`, 415, corsHeaders);
+      }
+      geminiRequestBody = {
+        systemInstruction: {
+          parts: [{
+            text: `Transcribe the spoken audio accurately and verbatim in whatever language is spoken (Japanese, English, or mixed Japanese/English; hint: ${langHint}). Preserve English terms like Frugality, Bar Raiser, Ownership, STAR, AWS, AppSync naturally. Output ONLY the clean transcript text with no extra commentary or quotation marks.`
+          }]
+        },
+        contents: [{
+          role: 'user',
+          parts: [
+            { inlineData: { mimeType: normalizedMime, data: audioBase64 } },
+            { text: 'Transcribe this recording.' }
+          ]
+        }],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: 'text/plain',
+          maxOutputTokens: 2048
+        }
+      };
+    } else if (isMockInterview) {
+      mockAction = payload?.action === 'debrief' ? 'debrief' : 'turn';
+      const targetLp = typeof payload?.targetLp === 'string' ? payload.targetLp.slice(0, 120) : 'General Amazon Behavioral';
+      const langMode = payload?.langMode === 'en' ? 'en' : 'bilingual';
+      const history = Array.isArray(payload?.history)
+        ? payload.history.slice(-16).map(h => ({
+          role: h?.role === 'interviewer' ? 'interviewer' : 'candidate',
+          text: String(h?.text || '').slice(0, 2500),
+          durationSec: typeof h?.durationSec === 'number' ? Math.round(h.durationSec) : undefined
+        })).filter(h => h.text)
+        : [];
+
+      if (mockAction === 'debrief') {
+        const deliveryNotes = Array.isArray(payload?.deliveryNotes)
+          ? payload.deliveryNotes.slice(-12).map(n => String(n || '').slice(0, 400)).filter(Boolean)
+          : [];
+        const debriefPrompt = [
+          'You are a seasoned Amazon Bar Raiser delivering a candid, constructive post-interview debrief after a multi-turn behavioral mock interview.',
+          'Score strictly on a 100-point rubric (5 axes, 0-20 each): lpAlignment, starStructure, probeDepth (how well they handled follow-up questions with specifics & "I" ownership), pronunciationFluency (using the per-turn audio delivery notes), impactSpecificity.',
+          langMode === 'en'
+            ? 'Write summary, probeHandlingNote, strengths, deliveryAndPronunciation, improvements, and nextAction in crisp, direct English.'
+            : 'Write summary, probeHandlingNote, strengths, deliveryAndPronunciation, improvements, and nextAction in natural, direct Japanese (keeping English interview terms where helpful).',
+          'Be specific to the exact Q&A turns and audio observations provided.'
+        ].join(' ');
+        geminiRequestBody = {
+          systemInstruction: { parts: [{ text: debriefPrompt }] },
+          contents: [{
+            role: 'user',
+            parts: [{
+              text: JSON.stringify({
+                targetLp,
+                transcriptTurns: history,
+                perTurnAudioDeliveryNotes: deliveryNotes
+              })
+            }]
+          }],
+          generationConfig: {
+            temperature: 0.25,
+            responseMimeType: 'application/json',
+            responseSchema: MOCK_DEBRIEF_SCHEMA,
+            maxOutputTokens: 4096
+          }
+        };
+      } else {
+        const turnNumber = clampInt(payload?.turnNumber ?? 1, 1, 10);
+        const maxTurns = clampInt(payload?.maxTurns ?? 4, 2, 8);
+        const durationSec = typeof payload?.durationSec === 'number' && Number.isFinite(payload.durationSec)
+          ? Math.max(0, Math.min(600, Math.round(payload.durationSec)))
+          : 0;
+        const audioBase64 = typeof payload?.audioBase64 === 'string'
+          ? payload.audioBase64.replace(/\s+/g, '')
+          : '';
+        const rawMime = typeof payload?.mimeType === 'string'
+          ? payload.mimeType.split(';')[0].trim().toLowerCase()
+          : '';
+        const candidateText = typeof payload?.candidateText === 'string' ? payload.candidateText.trim().slice(0, 3500) : '';
+
+        const userParts = [];
+        if (audioBase64) {
+          if (audioBase64.length < MIN_AUDIO_BASE64_CHARS || audioBase64.length > MAX_AUDIO_BASE64_CHARS) {
+            return messageResponse('Audio data is missing, too short, or too large.', 400, corsHeaders);
+          }
+          if (!/^[A-Za-z0-9+/]+={0,2}$/.test(audioBase64)) {
+            return messageResponse('Audio data must be valid base64.', 400, corsHeaders);
+          }
+          const normalizedMime = MIME_NORMALIZE_MAP[rawMime];
+          if (!normalizedMime) {
+            return messageResponse(`Unsupported audio format: ${rawMime || 'unknown'}.`, 415, corsHeaders);
+          }
+          userParts.push({ inlineData: { mimeType: normalizedMime, data: audioBase64 } });
+        } else if (!candidateText) {
+          return messageResponse('Provide either audio or text for the candidate turn.', 400, corsHeaders);
+        }
+
+        const isFinalTurn = turnNumber >= maxTurns;
+        const turnPrompt = [
+          'You are a realistic, calm, attentive Amazon Bar Raiser conducting a live English behavioral interview.',
+          'CRITICAL RULES FOR INTERVIEWER REALISM:',
+          '1. Stay 100% in character as the interviewer. NEVER give coaching, praise like "Great STAR structure!", scores, or pronunciation feedback during the interview.',
+          '2. Do NOT cut the candidate down or lecture them. Respond naturally in 1-2 spoken English sentences (under ~35 words total) so it sounds crisp when spoken aloud.',
+          isFinalTurn
+            ? '3. This is the final turn of this behavioral deep-dive. Briefly thank the candidate naturally in 1-2 sentences and wrap up this story cleanly. Set isInterviewComplete to true.'
+            : '3. Briefly acknowledge what they actually said (half a sentence, e.g. "Got it, thanks for walking through that.") and ask ONE sharp, realistic Amazon Bar Raiser follow-up probe digging deeper into a specific gap, tradeoff, pushback, data/metric, "I vs We" personal role, or lesson from THEIR ACTUAL ANSWER. Set isInterviewComplete to false.',
+          '4. In candidateTranscript, transcribe accurately what the candidate said in English.',
+          '5. In deliveryNoteInternal (hidden from the candidate until the post-interview debrief), note 1 concise factual observation about their spoken pronunciation, clarity, pauses/hesitations, pacing, and "I vs We" ownership on this turn.'
+        ].join(' ');
+
+        userParts.push({
+          text: JSON.stringify({
+            targetLp,
+            turnNumber,
+            maxTurns,
+            recordedDurationSec: durationSec,
+            priorConversation: history,
+            candidateTextFallback: candidateText || undefined
+          })
+        });
+
+        geminiRequestBody = {
+          systemInstruction: { parts: [{ text: turnPrompt }] },
+          contents: [{ role: 'user', parts: userParts }],
+          generationConfig: {
+            temperature: 0.35,
+            responseMimeType: 'application/json',
+            responseSchema: MOCK_TURN_SCHEMA,
+            maxOutputTokens: 2048
+          }
+        };
+      }
+    } else if (isSpeechEval) {
       const audioBase64 = typeof payload?.audioBase64 === 'string'
         ? payload.audioBase64.replace(/\s+/g, '')
         : '';
@@ -574,7 +805,9 @@ export default {
         .map(part => part.text)
         .join('')
       : '';
-    const cleanedText = (isSpeechEval || payload?.plainText !== true) ? stripJsonFences(rawText) : rawText.trim();
+    const cleanedText = (isSpeechEval || isMockInterview || (!isTranscribe && payload?.plainText !== true))
+      ? stripJsonFences(rawText)
+      : rawText.trim();
     if (!cleanedText) {
       return messageResponse('Gemini returned no text. Check the prompt and safety settings.', 502, corsHeaders);
     }
@@ -591,6 +824,31 @@ export default {
         return messageResponse('Gemini evaluation payload was incomplete. Please retry.', 502, corsHeaders);
       }
       return jsonResponse({ text: JSON.stringify(normalized) }, 200, corsHeaders);
+    }
+
+    if (isMockInterview) {
+      let parsedMock;
+      try {
+        parsedMock = JSON.parse(cleanedText);
+      } catch (error) {
+        return messageResponse('Gemini returned malformed mock interview JSON. Please retry.', 502, corsHeaders);
+      }
+      if (mockAction === 'debrief') {
+        const normalizedDebrief = normalizeMockDebrief(parsedMock);
+        if (!normalizedDebrief) {
+          return messageResponse('Mock interview debrief was incomplete. Please retry.', 502, corsHeaders);
+        }
+        return jsonResponse({ text: JSON.stringify(normalizedDebrief) }, 200, corsHeaders);
+      }
+      return jsonResponse({
+        text: JSON.stringify({
+          candidateTranscript: String(parsedMock.candidateTranscript || '').trim(),
+          interviewerReply: String(parsedMock.interviewerReply || '').trim(),
+          probeFocus: String(parsedMock.probeFocus || '').trim(),
+          deliveryNoteInternal: String(parsedMock.deliveryNoteInternal || '').trim(),
+          isInterviewComplete: Boolean(parsedMock.isInterviewComplete)
+        })
+      }, 200, corsHeaders);
     }
 
     return jsonResponse({ text: cleanedText }, 200, corsHeaders);

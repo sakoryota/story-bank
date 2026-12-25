@@ -573,6 +573,7 @@
         <div class="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3">
           <div class="surface-subtle inline-flex rounded-xl p-1 text-xs font-semibold">
             <button id="pmode-drill" data-pmode="drill" class="pmode-btn tab-pill-active rounded-lg px-3.5 py-2 transition">Blind Drill</button>
+            <button id="pmode-mock" data-pmode="mock" class="pmode-btn tab-pill-idle rounded-lg px-3.5 py-2 transition">Live Mock</button>
             <button id="pmode-tmay" data-pmode="tmay" class="pmode-btn tab-pill-idle rounded-lg px-3.5 py-2 transition">TMAY (100s)</button>
           </div>
 
@@ -747,6 +748,58 @@
             </div>
           </article>
           <p class="kbd-hint text-center text-xs ink-muted">Space: start / stop · H: LP hint · P: pause · S: script · 1 / 2 / 3: rate · ⌘K: jump</p>
+        </div>
+
+        <!-- SUB-VIEW 2M: CONTINUOUS ZERO-INTERRUPT LIVE VOICE MOCK INTERVIEW -->
+        <div id="panel-mock" class="mx-auto hidden max-w-2xl space-y-4">
+          <article class="surface rounded-2xl border p-5 shadow-sm sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-base font-bold ink-primary">Live Voice Mock Interview</h2>
+                  <span id="mock-turn-badge" class="pillar-indigo-chip rounded-full border px-2.5 py-0.5 text-[11px] font-semibold">Ready</span>
+                </div>
+                <p class="mt-1 text-xs ink-secondary">No auto-cutoff — 詰まったり考え込んでも面接官は途中で割り込みません。話し終えたら「Done Speaking」を押してください。</p>
+              </div>
+              <button id="mock-restart-btn" type="button" class="btn-ghost h-9 rounded-xl px-3 text-xs font-semibold">New Mock</button>
+            </div>
+
+            <div class="surface-subtle flex flex-wrap items-center gap-2 rounded-xl border p-3 text-xs">
+              <select id="mock-lp-select" class="input-calm h-9 min-w-[170px] flex-1 rounded-lg px-2.5 text-xs font-semibold" aria-label="Mock interview LP focus">
+                <option value="">Random Amazon LP</option>
+              </select>
+              <select id="mock-turns-select" class="input-calm h-9 rounded-lg px-2.5 text-xs font-semibold" aria-label="Number of interview turns">
+                <option value="3">3 turns · Quick</option>
+                <option value="4" selected>4 turns · Standard</option>
+                <option value="5">5 turns · Bar Raiser Deep</option>
+              </select>
+              <button id="mock-start-btn" type="button" class="btn-primary h-9 rounded-lg px-4 text-xs font-semibold">Start Interview</button>
+            </div>
+
+            <!-- Live Interview Conversation Feed -->
+            <div id="mock-feed" class="min-h-[180px] max-h-[420px] space-y-3 overflow-y-auto rounded-2xl border p-4" style="border-color: var(--border); background-color: var(--bg-canvas);">
+              <div class="py-6 text-center text-xs ink-muted space-y-1.5">
+                <p class="font-semibold ink-secondary">本番と同じ「質問 → 回答 → 深掘り」の連続音声ロールプレイ</p>
+                <p>途中で採点やアドバイスは挟まず、面接終了後にまとめて Bar Raiser デブリーフを出します。</p>
+              </div>
+            </div>
+
+            <!-- Zero-Interrupt Voice Turn Controls -->
+            <div id="mock-turn-controls" class="space-y-2.5"></div>
+
+            <!-- Optional Quiet-Mode Text Input (hidden unless toggled) -->
+            <form id="mock-text-form" class="hidden space-y-2">
+              <textarea id="mock-text-input" rows="3" class="input-calm w-full rounded-xl p-3 text-sm leading-relaxed" placeholder="Type your English answer if you cannot speak aloud right now..."></textarea>
+              <div class="flex justify-end gap-2">
+                <button id="mock-text-cancel" type="button" class="btn-ghost h-9 rounded-xl px-3 text-xs font-semibold">Hide</button>
+                <button id="mock-text-send" type="submit" class="btn-primary h-9 rounded-xl px-4 text-xs font-semibold">Submit Turn</button>
+              </div>
+            </form>
+          </article>
+
+          <!-- Post-Interview Bar Raiser Debrief -->
+          <div id="mock-debrief" class="hidden"></div>
+          <p class="kbd-hint text-center text-xs ink-muted">Space: start answering / done speaking (no automatic interruption)</p>
         </div>
 
         <!-- SUB-VIEW 2B: TMAY (100s PACER + AI COACH) + GLOBAL NOTES -->
@@ -1203,7 +1256,13 @@
           <label for="ai-chat-input" class="sr-only">Message the AI interview coach</label>
           <textarea id="ai-chat-input" rows="3" class="input-calm w-full rounded-xl p-3 text-sm leading-relaxed" placeholder="例: AI passenger の Frugality 今の文章でいいのかな？ / どのストーリーが一番強い？ (⌘+Enterで送信)"></textarea>
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-[11px] ink-muted">Full Story Bank &amp; TMAY loaded automatically</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="ai-chat-mic-btn" type="button" class="btn-ghost flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition" title="Voice input (JP / EN mixed — tap to start, tap again to stop)">
+                <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                <span id="ai-chat-mic-label">Voice</span>
+              </button>
+              <button id="ai-chat-mic-lang" type="button" class="btn-ghost h-10 rounded-xl px-2.5 text-[11px] font-semibold" title="Voice language hint">JP/EN</button>
+            </div>
             <div class="flex flex-wrap items-center gap-2">
               <button id="ai-apply-draft-btn" type="button" class="btn-ghost hidden h-10 rounded-xl px-3.5 text-xs font-semibold" disabled>Apply Draft to Editor</button>
               <button id="ai-chat-send" type="submit" class="btn-primary h-10 rounded-xl px-5 text-xs font-semibold">Send</button>
@@ -3619,6 +3678,8 @@
       const opts = LP_ORDER.map(lp => '<option value="' + escapeHtml(lp) + '">' + escapeHtml(lp) + '</option>').join('');
       document.getElementById('lp-select').innerHTML = '<option value="">All 16 LPs</option>' + opts;
       document.getElementById('drill-lp-filter').innerHTML = '<option value="">All LPs</option>' + opts;
+      const mockLpEl = document.getElementById('mock-lp-select');
+      if (mockLpEl) mockLpEl.innerHTML = '<option value="">Random Amazon LP</option>' + opts;
       document.getElementById('edit-new-lp-select').innerHTML = opts;
     }
 
@@ -4664,6 +4725,7 @@
     function switchView(view) {
       stopScriptTts(true);
       if (speechCoach.recording) cancelSpeechRecording(true);
+      if (typeof cancelMockRecording === 'function') cancelMockRecording(true);
       stopPacer();
       stopProbeSprint();
       state.view = view;
@@ -4688,8 +4750,11 @@
 
     function renderPracticeSubmode() {
       const isDrill = state.practiceMode === 'drill';
+      const isMock = state.practiceMode === 'mock';
+      const isTmay = state.practiceMode === 'tmay';
       document.getElementById('panel-drill').classList.toggle('hidden', !isDrill);
-      document.getElementById('panel-tmay').classList.toggle('hidden', isDrill);
+      document.getElementById('panel-mock').classList.toggle('hidden', !isMock);
+      document.getElementById('panel-tmay').classList.toggle('hidden', !isTmay);
       document.getElementById('drill-controls-right').classList.toggle('hidden', !isDrill);
       document.querySelectorAll('.pmode-btn').forEach(btn => {
         btn.className = btn.dataset.pmode === state.practiceMode
@@ -4697,6 +4762,7 @@
           : 'pmode-btn tab-pill-idle rounded-lg px-3.5 py-2 transition';
       });
       if (isDrill) renderDrill();
+      else if (isMock) renderMockInterviewUi();
       else renderTmay();
     }
 
@@ -4812,6 +4878,7 @@
     document.querySelectorAll('.pmode-btn').forEach(btn => btn.addEventListener('click', () => {
       stopScriptTts(true);
       if (speechCoach.recording) cancelSpeechRecording(true);
+      if (typeof cancelMockRecording === 'function') cancelMockRecording(true);
       stopPacer();
       stopProbeSprint();
       state.practiceMode = btn.dataset.pmode;
@@ -5694,6 +5761,7 @@
     }
 
     function closeAiChat(wipe = false) {
+      if (typeof stopAiChatVoiceInput === 'function') stopAiChatVoiceInput(true);
       const modal = document.getElementById('ai-chat-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
@@ -5900,6 +5968,670 @@
       showToast('Draft loaded into Edit — review and click Save Changes');
     });
 
+    // ==================== AI CHAT VOICE INPUT (JP / EN MIXED, NO AUTO-CUTOFF) ====================
+    const aiChatMic = {
+      recording: false,
+      transcribing: false,
+      recorder: null,
+      stream: null,
+      chunks: [],
+      startedAt: 0,
+      timerId: null,
+      speechRec: null,
+      langModes: [
+        { id: 'auto', label: 'JP/EN', bcp: 'ja-JP' },
+        { id: 'ja', label: 'JP', bcp: 'ja-JP' },
+        { id: 'en', label: 'EN', bcp: 'en-US' }
+      ],
+      langIdx: 0
+    };
+
+    function updateAiChatMicUi() {
+      const btn = document.getElementById('ai-chat-mic-btn');
+      const lbl = document.getElementById('ai-chat-mic-label');
+      const langBtn = document.getElementById('ai-chat-mic-lang');
+      if (!btn || !lbl) return;
+      if (langBtn) langBtn.textContent = aiChatMic.langModes[aiChatMic.langIdx].label;
+      if (aiChatMic.recording) {
+        const sec = Math.max(0, Math.floor((Date.now() - aiChatMic.startedAt) / 1000));
+        btn.className = 'btn-primary flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition';
+        lbl.textContent = 'Stop (' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + ')';
+        btn.disabled = false;
+      } else if (aiChatMic.transcribing) {
+        btn.className = 'btn-ghost flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition';
+        lbl.textContent = 'Transcribing…';
+        btn.disabled = true;
+      } else {
+        btn.className = 'btn-ghost flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition';
+        lbl.textContent = 'Voice';
+        btn.disabled = false;
+      }
+    }
+
+    function stopAiChatVoiceInput(cancel = false) {
+      if (aiChatMic.timerId) { clearInterval(aiChatMic.timerId); aiChatMic.timerId = null; }
+      if (aiChatMic.speechRec) {
+        try {
+          aiChatMic.speechRec.onresult = null;
+          aiChatMic.speechRec.onerror = null;
+          aiChatMic.speechRec.onend = null;
+          aiChatMic.speechRec.stop();
+        } catch (e) {}
+        aiChatMic.speechRec = null;
+      }
+      if (aiChatMic.recorder) {
+        const rec = aiChatMic.recorder;
+        aiChatMic.recorder = null;
+        if (cancel) rec.onstop = null;
+        if (rec.state !== 'inactive') {
+          try { rec.stop(); } catch (e) {}
+        }
+      }
+      if (cancel && aiChatMic.stream) {
+        aiChatMic.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+        aiChatMic.stream = null;
+      }
+      aiChatMic.recording = false;
+      if (cancel) aiChatMic.transcribing = false;
+      updateAiChatMicUi();
+    }
+
+    async function toggleAiChatVoiceInput() {
+      if (aiChatMic.transcribing) return;
+      if (aiChatMic.recording) {
+        stopAiChatVoiceInput(false);
+        return;
+      }
+      stopScriptTts(true);
+      const status = document.getElementById('ai-chat-status');
+      const input = document.getElementById('ai-chat-input');
+      const langMeta = aiChatMic.langModes[aiChatMic.langIdx];
+
+      // Primary: MediaRecorder -> Gemini /transcribe (handles mixed JP + English terms cleanly with zero premature cutoff)
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined') {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const mime = pickRecorderMimeType();
+          const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+          aiChatMic.stream = stream;
+          aiChatMic.recorder = rec;
+          aiChatMic.chunks = [];
+          aiChatMic.recording = true;
+          aiChatMic.startedAt = Date.now();
+          if (status) status.textContent = 'Listening… speak naturally (JP/EN), then tap Stop.';
+          rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) aiChatMic.chunks.push(ev.data); };
+          rec.onstop = async () => {
+            if (aiChatMic.stream) {
+              aiChatMic.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+              aiChatMic.stream = null;
+            }
+            const blob = new Blob(aiChatMic.chunks, { type: rec.mimeType || mime || 'audio/mp4' });
+            aiChatMic.chunks = [];
+            if (!blob || blob.size < 400) {
+              aiChatMic.transcribing = false;
+              updateAiChatMicUi();
+              if (status) status.textContent = '';
+              return;
+            }
+            aiChatMic.transcribing = true;
+            updateAiChatMicUi();
+            if (status) status.textContent = 'Transcribing voice…';
+            try {
+              const audioBase64 = await blobToBase64(blob);
+              const res = await fetch(getWorkerUrlOrDefault() + '/transcribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  audioBase64,
+                  mimeType: normalizeRecordedMime(blob.type || rec.mimeType || mime),
+                  langHint: langMeta.id
+                })
+              });
+              const data = await res.json().catch(() => null);
+              if (!res.ok || !data || !data.text) {
+                throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
+              }
+              const transcript = data.text.trim();
+              if (transcript) {
+                input.value = input.value.trim() ? (input.value.trim() + ' ' + transcript) : transcript;
+                input.focus();
+                if (status) status.textContent = 'Voice transcribed — edit or press Send.';
+              } else if (status) {
+                status.textContent = 'No speech detected.';
+              }
+            } catch (err) {
+              if (status) status.textContent = 'Voice transcription failed: ' + (err && err.message ? err.message : 'retry');
+            } finally {
+              aiChatMic.transcribing = false;
+              updateAiChatMicUi();
+            }
+          };
+          rec.start();
+          aiChatMic.timerId = setInterval(updateAiChatMicUi, 500);
+          updateAiChatMicUi();
+          return;
+        } catch (err) {
+          showToast('Microphone permission required for voice input');
+          return;
+        }
+      }
+
+      // Fallback: Browser SpeechRecognition
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showToast('Voice input is unavailable in this browser');
+        return;
+      }
+      const sr = new SR();
+      sr.lang = langMeta.bcp;
+      sr.continuous = true;
+      sr.interimResults = true;
+      const baseText = input.value.trim();
+      aiChatMic.speechRec = sr;
+      aiChatMic.recording = true;
+      aiChatMic.startedAt = Date.now();
+      if (status) status.textContent = 'Listening… tap Stop when finished.';
+      sr.onresult = (ev) => {
+        let finalStr = '';
+        let interimStr = '';
+        for (let i = 0; i < ev.results.length; i++) {
+          if (ev.results[i].isFinal) finalStr += ev.results[i][0].transcript;
+          else interimStr += ev.results[i][0].transcript;
+        }
+        input.value = (baseText ? baseText + ' ' : '') + (finalStr + interimStr).trim();
+      };
+      sr.onerror = () => { stopAiChatVoiceInput(true); };
+      sr.onend = () => {
+        aiChatMic.recording = false;
+        aiChatMic.speechRec = null;
+        if (aiChatMic.timerId) { clearInterval(aiChatMic.timerId); aiChatMic.timerId = null; }
+        updateAiChatMicUi();
+        if (status) status.textContent = '';
+      };
+      sr.start();
+      aiChatMic.timerId = setInterval(updateAiChatMicUi, 500);
+      updateAiChatMicUi();
+    }
+
+    document.getElementById('ai-chat-mic-btn').addEventListener('click', toggleAiChatVoiceInput);
+    document.getElementById('ai-chat-mic-lang').addEventListener('click', () => {
+      aiChatMic.langIdx = (aiChatMic.langIdx + 1) % aiChatMic.langModes.length;
+      updateAiChatMicUi();
+      showToast('Voice input language: ' + aiChatMic.langModes[aiChatMic.langIdx].label);
+    });
+
+    // ==================== CONTINUOUS ZERO-INTERRUPT LIVE VOICE MOCK INTERVIEW ====================
+    const mockSession = {
+      active: false,
+      completed: false,
+      targetLp: '',
+      maxTurns: 4,
+      turnNumber: 0,
+      phase: 'idle', // 'idle' | 'speaking_q' | 'ready' | 'recording' | 'thinking' | 'debriefing' | 'done'
+      history: [], // { role: 'interviewer'|'candidate', text, durationSec?, probeFocus? }
+      deliveryNotes: [],
+      debrief: null,
+      recorder: null,
+      stream: null,
+      chunks: [],
+      recStartedAt: 0,
+      recTimerId: null,
+      runId: 0
+    };
+
+    function pickOpeningMockQuestion(selectedLp) {
+      const pool = Array.isArray(BLIND_PROMPTS) && BLIND_PROMPTS.length
+        ? (selectedLp ? BLIND_PROMPTS.filter(p => p.lp === selectedLp) : BLIND_PROMPTS)
+        : [];
+      if (pool.length) {
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        return { lp: picked.lp, q: picked.q };
+      }
+      const lp = selectedLp || LP_ORDER[Math.floor(Math.random() * LP_ORDER.length)];
+      return {
+        lp,
+        q: `Tell me about a time you demonstrated ${lp} in a challenging or ambiguous situation.`
+      };
+    }
+
+    function speakInterviewerLine(text, onDone) {
+      const clean = String(text || '').trim();
+      if (!clean) { if (onDone) onDone(); return; }
+      primeTtsAudioOnGesture();
+      stopScriptTts(true);
+      const runId = ++scriptTts.runId;
+      const doneOnce = (() => {
+        let called = false;
+        return () => { if (!called) { called = true; if (onDone) onDone(); } };
+      })();
+
+      if (state.ttsVoice === 'device' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        speakWithDeviceFallback(clean, doneOnce, doneOnce);
+        return;
+      }
+      fetchNeuralTtsBuffer(clean, state.ttsVoice)
+        .then(({ buffer, mimeType }) => {
+          if (scriptTts.runId !== runId) { doneOnce(); return; }
+          playWavBytesReliably(buffer, mimeType, runId, null, doneOnce, () => {
+            if (scriptTts.runId !== runId) { doneOnce(); return; }
+            speakWithDeviceFallback(clean, doneOnce, doneOnce);
+          });
+        })
+        .catch(() => {
+          if (scriptTts.runId !== runId) { doneOnce(); return; }
+          speakWithDeviceFallback(clean, doneOnce, doneOnce);
+        });
+    }
+
+    function cancelMockRecording(silent = false) {
+      if (mockSession.recTimerId) { clearInterval(mockSession.recTimerId); mockSession.recTimerId = null; }
+      if (mockSession.recorder) {
+        const rec = mockSession.recorder;
+        mockSession.recorder = null;
+        rec.onstop = null;
+        if (rec.state !== 'inactive') { try { rec.stop(); } catch (e) {} }
+      }
+      if (mockSession.stream) {
+        mockSession.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+        mockSession.stream = null;
+      }
+      mockSession.chunks = [];
+      if (mockSession.phase === 'recording') {
+        mockSession.phase = 'ready';
+        renderMockInterviewUi();
+        if (!silent) showToast('Turn cancelled — start again when ready');
+      }
+    }
+
+    function updateMockTimerText() {
+      const el = document.getElementById('mock-rec-timer');
+      if (!el || mockSession.phase !== 'recording') return;
+      const sec = Math.max(0, Math.floor((Date.now() - mockSession.recStartedAt) / 1000));
+      el.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+    }
+
+    function renderMockInterviewUi() {
+      const badge = document.getElementById('mock-turn-badge');
+      const feed = document.getElementById('mock-feed');
+      const controls = document.getElementById('mock-turn-controls');
+      const debriefEl = document.getElementById('mock-debrief');
+      if (!badge || !feed || !controls || !debriefEl) return;
+
+      if (!mockSession.active && !mockSession.history.length) {
+        badge.textContent = 'Ready';
+        feed.innerHTML = `
+          <div class="py-6 text-center text-xs ink-muted space-y-1.5">
+            <p class="font-semibold ink-secondary">本番と同じ「質問 → 回答 → 深掘り」の連続音声ロールプレイ</p>
+            <p>詰まったり考え込んでも面接官は途中で割り込みません。話し終えたら「Done Speaking」を押してください。</p>
+            <p>面接終了後に、全ターンの内容＋発音・間合いをまとめて Bar Raiser デブリーフします。</p>
+          </div>`;
+        controls.innerHTML = '';
+        debriefEl.classList.add('hidden');
+        debriefEl.innerHTML = '';
+        return;
+      }
+
+      const candidateTurnsDone = mockSession.history.filter(h => h.role === 'candidate').length;
+      badge.textContent = mockSession.completed
+        ? ('Completed · ' + mockSession.targetLp)
+        : ('Turn ' + Math.min(candidateTurnsDone + 1, mockSession.maxTurns) + ' / ' + mockSession.maxTurns + ' · ' + mockSession.targetLp);
+
+      feed.innerHTML = mockSession.history.map((item, idx) => {
+        if (item.role === 'interviewer') {
+          return `
+            <div class="flex justify-start">
+              <div class="surface max-w-[92%] rounded-2xl border px-4 py-3 text-sm leading-relaxed shadow-xs">
+                <div class="mb-1 flex items-center justify-between gap-2 text-[11px] font-semibold ink-muted">
+                  <span>Bar Raiser${item.probeFocus ? ' · ' + escapeHtml(item.probeFocus) : ''}</span>
+                  <button type="button" data-mock-replay="${idx}" class="btn-ghost rounded-lg px-2 py-0.5 text-[11px] font-semibold">▶ Replay</button>
+                </div>
+                <p class="ink-primary">${escapeHtml(item.text)}</p>
+              </div>
+            </div>`;
+        }
+        const durBadge = typeof item.durationSec === 'number' && item.durationSec > 0
+          ? ' · ' + Math.floor(item.durationSec / 60) + ':' + String(item.durationSec % 60).padStart(2, '0')
+          : '';
+        return `
+          <div class="flex justify-end">
+            <div class="btn-primary max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-relaxed">
+              <div class="mb-1 text-[11px] font-semibold opacity-80">You${durBadge}</div>
+              <p class="whitespace-pre-wrap">${escapeHtml(item.text)}</p>
+            </div>
+          </div>`;
+      }).join('');
+      feed.scrollTop = feed.scrollHeight;
+
+      if (mockSession.phase === 'speaking_q') {
+        controls.innerHTML = `
+          <div class="surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs">
+            <span class="font-semibold ink-primary">🔊 Interviewer speaking…</span>
+            <button type="button" id="mock-skip-voice-btn" class="btn-primary h-9 rounded-lg px-3.5 text-xs font-semibold">Start Answering Now</button>
+          </div>`;
+      } else if (mockSession.phase === 'recording') {
+        const sec = Math.max(0, Math.floor((Date.now() - mockSession.recStartedAt) / 1000));
+        const ts = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+        controls.innerHTML = `
+          <div class="rounded-2xl border p-4 space-y-3" style="border-color: var(--p-terra-bar); background-color: color-mix(in srgb, var(--p-terra-bar) 8%, transparent);">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="h-2.5 w-2.5 animate-pulse rounded-full" style="background-color: var(--p-terra-bar);"></span>
+                <span class="text-xs font-bold ink-primary">Listening — pause freely to think (no interruption)</span>
+              </div>
+              <span id="mock-rec-timer" class="tabular text-sm font-bold ink-primary">${ts}</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button type="button" id="mock-cancel-rec-btn" class="btn-ghost h-10 rounded-xl px-3.5 text-xs font-semibold">Redo Turn</button>
+              <button type="button" id="mock-done-speaking-btn" class="btn-primary h-11 flex-1 rounded-xl px-5 text-xs font-semibold sm:flex-none">✓ Done Speaking — Next Probe</button>
+            </div>
+          </div>`;
+      } else if (mockSession.phase === 'thinking') {
+        controls.innerHTML = `
+          <div class="surface-subtle flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold ink-secondary">
+            <span class="h-2 w-2 animate-pulse rounded-full" style="background-color: var(--p-indigo-bar);"></span>
+            <span>Interviewer is listening to your recording and preparing the next follow-up…</span>
+          </div>`;
+      } else if (mockSession.phase === 'debriefing') {
+        controls.innerHTML = `
+          <div class="surface-subtle flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold ink-secondary">
+            <span class="h-2 w-2 animate-pulse rounded-full" style="background-color: var(--p-teal-bar);"></span>
+            <span>Generating Bar Raiser multi-turn debrief…</span>
+          </div>`;
+      } else if (mockSession.completed || mockSession.phase === 'done') {
+        controls.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold ink-secondary">Interview wrap-up complete.</span>
+            <div class="flex flex-wrap gap-2">
+              ${!mockSession.debrief ? '<button type="button" id="mock-debrief-btn" class="btn-primary h-10 rounded-xl px-4 text-xs font-semibold">Get Bar Raiser Debrief</button>' : ''}
+              <button type="button" id="mock-new-after-btn" class="btn-ghost h-10 rounded-xl px-4 text-xs font-semibold">Start Another Mock</button>
+            </div>
+          </div>`;
+      } else if (mockSession.phase === 'ready') {
+        controls.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button type="button" id="mock-answer-btn" class="btn-primary flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-xs font-semibold sm:flex-none">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+              <span>Start Answering</span>
+            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="mock-type-toggle-btn" class="btn-ghost h-10 rounded-xl px-3 text-xs font-semibold">Type</button>
+              ${candidateTurnsDone >= 1 ? '<button type="button" id="mock-debrief-btn" class="btn-ghost h-10 rounded-xl px-3.5 text-xs font-semibold">End &amp; Debrief</button>' : ''}
+            </div>
+          </div>`;
+      } else {
+        controls.innerHTML = '';
+      }
+
+      if (mockSession.debrief) {
+        const d = mockSession.debrief;
+        const axes = [
+          { k: 'lpAlignment', label: 'LP Proof' },
+          { k: 'starStructure', label: 'STAR Flow' },
+          { k: 'probeDepth', label: 'Probe Depth' },
+          { k: 'pronunciationFluency', label: 'Delivery' },
+          { k: 'impactSpecificity', label: 'Impact' }
+        ];
+        debriefEl.classList.remove('hidden');
+        debriefEl.innerHTML = `
+          <article class="surface rounded-2xl border p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider ink-muted">Bar Raiser Post-Interview Debrief</p>
+                <h3 class="mt-0.5 text-lg font-bold ink-primary">${escapeHtml(d.verdict)} · <span class="tabular">${d.totalScore} / 100</span></h3>
+              </div>
+              <span class="pillar-indigo-chip rounded-full border px-3 py-1 text-xs font-semibold">${escapeHtml(mockSession.targetLp)}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              ${axes.map(a => `
+                <div class="surface-subtle rounded-xl border p-2.5 text-center">
+                  <div class="text-[11px] font-medium ink-muted">${a.label}</div>
+                  <div class="tabular mt-0.5 text-base font-bold ink-primary">${d.scores[a.k]}<span class="text-xs font-normal ink-muted">/20</span></div>
+                </div>`).join('')}
+            </div>
+            <p class="text-sm leading-relaxed ink-primary">${escapeHtml(d.summary)}</p>
+            ${d.probeHandlingNote ? `<div class="surface-subtle rounded-xl border p-3 text-xs leading-relaxed"><span class="font-bold ink-primary">Follow-up Probe Handling: </span><span class="ink-secondary">${escapeHtml(d.probeHandlingNote)}</span></div>` : ''}
+            <div class="grid gap-3 sm:grid-cols-2">
+              ${d.strengths.length ? `<div class="surface-subtle rounded-xl border p-3.5 text-xs space-y-1.5"><div class="font-bold ink-primary">Strengths</div><ul class="list-disc pl-4 space-y-1 ink-secondary">${d.strengths.map(s => '<li>' + escapeHtml(s) + '</li>').join('')}</ul></div>` : ''}
+              ${d.improvements.length ? `<div class="surface-subtle rounded-xl border p-3.5 text-xs space-y-1.5"><div class="font-bold ink-primary">Priority Fixes</div><ul class="list-disc pl-4 space-y-1 ink-secondary">${d.improvements.map(s => '<li>' + escapeHtml(s) + '</li>').join('')}</ul></div>` : ''}
+            </div>
+            ${d.deliveryAndPronunciation.length ? `<div class="surface-subtle rounded-xl border p-3.5 text-xs space-y-1.5"><div class="font-bold ink-primary">Spoken Delivery &amp; Pronunciation Across Turns</div><ul class="list-disc pl-4 space-y-1 ink-secondary">${d.deliveryAndPronunciation.map(s => '<li>' + escapeHtml(s) + '</li>').join('')}</ul></div>` : ''}
+            ${d.nextAction ? `<div class="pillar-teal-chip rounded-xl border p-3 text-xs font-medium">Next Drill: ${escapeHtml(d.nextAction)}</div>` : ''}
+          </article>`;
+      } else {
+        debriefEl.classList.add('hidden');
+        debriefEl.innerHTML = '';
+      }
+    }
+
+    function startMockInterview() {
+      cancelMockRecording(true);
+      stopScriptTts(true);
+      primeTtsAudioOnGesture();
+      const selectedLp = document.getElementById('mock-lp-select').value;
+      const maxTurns = Number(document.getElementById('mock-turns-select').value) || 4;
+      const picked = pickOpeningMockQuestion(selectedLp);
+      const runId = ++mockSession.runId;
+      mockSession.active = true;
+      mockSession.completed = false;
+      mockSession.targetLp = picked.lp;
+      mockSession.maxTurns = maxTurns;
+      mockSession.turnNumber = 0;
+      mockSession.history = [{ role: 'interviewer', text: picked.q, probeFocus: 'Main Behavioral Question' }];
+      mockSession.deliveryNotes = [];
+      mockSession.debrief = null;
+      mockSession.phase = 'speaking_q';
+      document.getElementById('mock-text-form').classList.add('hidden');
+      renderMockInterviewUi();
+      speakInterviewerLine(picked.q, () => {
+        if (mockSession.runId !== runId || mockSession.phase !== 'speaking_q') return;
+        mockSession.phase = 'ready';
+        renderMockInterviewUi();
+      });
+    }
+
+    async function startMockRecording() {
+      if (!mockSession.active || mockSession.completed) return;
+      if (mockSession.phase === 'recording' || mockSession.phase === 'thinking') return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        showToast('Microphone unavailable — use Type mode');
+        document.getElementById('mock-text-form').classList.remove('hidden');
+        return;
+      }
+      stopScriptTts(true);
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mime = pickRecorderMimeType();
+        const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        mockSession.stream = stream;
+        mockSession.recorder = rec;
+        mockSession.chunks = [];
+        mockSession.recStartedAt = Date.now();
+        mockSession.phase = 'recording';
+        document.getElementById('mock-text-form').classList.add('hidden');
+        rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) mockSession.chunks.push(ev.data); };
+        rec.start();
+        mockSession.recTimerId = setInterval(updateMockTimerText, 500);
+        renderMockInterviewUi();
+      } catch (err) {
+        showToast('Allow microphone permission to speak aloud');
+      }
+    }
+
+    function finishMockRecording() {
+      if (mockSession.phase !== 'recording' || !mockSession.recorder) return;
+      const runId = mockSession.runId;
+      const durationSec = Math.max(1, Math.round((Date.now() - mockSession.recStartedAt) / 1000));
+      if (mockSession.recTimerId) { clearInterval(mockSession.recTimerId); mockSession.recTimerId = null; }
+      const rec = mockSession.recorder;
+      const mimeHint = rec.mimeType || pickRecorderMimeType() || 'audio/mp4';
+      mockSession.recorder = null;
+      mockSession.phase = 'thinking';
+      renderMockInterviewUi();
+
+      rec.onstop = async () => {
+        if (mockSession.stream) {
+          mockSession.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+          mockSession.stream = null;
+        }
+        const blob = new Blob(mockSession.chunks, { type: mimeHint });
+        mockSession.chunks = [];
+        if (mockSession.runId !== runId) return;
+        if (!blob || blob.size < 400) {
+          mockSession.phase = 'ready';
+          renderMockInterviewUi();
+          showToast('Recording was too short — try again');
+          return;
+        }
+        try {
+          const audioBase64 = await blobToBase64(blob);
+          await submitMockTurn({ audioBase64, mimeType: normalizeRecordedMime(blob.type || mimeHint), durationSec }, runId);
+        } catch (err) {
+          if (mockSession.runId !== runId) return;
+          mockSession.phase = 'ready';
+          renderMockInterviewUi();
+          showToast('Error: ' + (err && err.message ? err.message : 'Try again'));
+        }
+      };
+      try { rec.stop(); } catch (e) { cancelMockRecording(true); }
+    }
+
+    async function submitMockTurn(turnPayload, runId) {
+      const nextTurnNum = mockSession.turnNumber + 1;
+      const res = await fetch(getWorkerUrlOrDefault() + '/mock-interview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'turn',
+          targetLp: mockSession.targetLp,
+          turnNumber: nextTurnNum,
+          maxTurns: mockSession.maxTurns,
+          history: mockSession.history,
+          ...turnPayload
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (mockSession.runId !== runId) return;
+      if (!res.ok || !data || !data.text) {
+        throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
+      }
+      const parsed = JSON.parse(data.text);
+      mockSession.turnNumber = nextTurnNum;
+      mockSession.history.push({
+        role: 'candidate',
+        text: parsed.candidateTranscript || turnPayload.candidateText || '(spoken answer)',
+        durationSec: turnPayload.durationSec
+      });
+      if (parsed.deliveryNoteInternal) {
+        mockSession.deliveryNotes.push('Turn ' + nextTurnNum + ': ' + parsed.deliveryNoteInternal);
+      }
+      const reply = parsed.interviewerReply || 'Thanks for sharing that.';
+      mockSession.history.push({
+        role: 'interviewer',
+        text: reply,
+        probeFocus: parsed.probeFocus || (parsed.isInterviewComplete ? 'Wrap-up' : 'Follow-up Probe')
+      });
+      mockSession.completed = Boolean(parsed.isInterviewComplete || nextTurnNum >= mockSession.maxTurns);
+      mockSession.phase = 'speaking_q';
+      renderMockInterviewUi();
+
+      speakInterviewerLine(reply, () => {
+        if (mockSession.runId !== runId) return;
+        if (mockSession.completed) {
+          mockSession.phase = 'done';
+          renderMockInterviewUi();
+          requestMockDebrief();
+        } else if (mockSession.phase === 'speaking_q') {
+          mockSession.phase = 'ready';
+          renderMockInterviewUi();
+        }
+      });
+    }
+
+    async function requestMockDebrief() {
+      if (!mockSession.history.some(h => h.role === 'candidate')) return;
+      cancelMockRecording(true);
+      stopScriptTts(true);
+      const runId = mockSession.runId;
+      mockSession.completed = true;
+      mockSession.phase = 'debriefing';
+      renderMockInterviewUi();
+      try {
+        const res = await fetch(getWorkerUrlOrDefault() + '/mock-interview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'debrief',
+            targetLp: mockSession.targetLp,
+            langMode: state.langMode,
+            history: mockSession.history,
+            deliveryNotes: mockSession.deliveryNotes
+          })
+        });
+        const data = await res.json().catch(() => null);
+        if (mockSession.runId !== runId) return;
+        if (!res.ok || !data || !data.text) {
+          throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
+        }
+        mockSession.debrief = JSON.parse(data.text);
+        mockSession.phase = 'done';
+        renderMockInterviewUi();
+      } catch (err) {
+        if (mockSession.runId !== runId) return;
+        mockSession.phase = 'done';
+        renderMockInterviewUi();
+        showToast('Debrief failed: ' + (err && err.message ? err.message : 'retry'));
+      }
+    }
+
+    document.getElementById('mock-start-btn').addEventListener('click', startMockInterview);
+    document.getElementById('mock-restart-btn').addEventListener('click', startMockInterview);
+    document.getElementById('mock-feed').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-mock-replay]');
+      if (!btn) return;
+      const item = mockSession.history[Number(btn.dataset.mockReplay)];
+      if (item && item.text) speakInterviewerLine(item.text);
+    });
+    document.getElementById('mock-turn-controls').addEventListener('click', (e) => {
+      if (e.target.closest('#mock-skip-voice-btn')) {
+        stopScriptTts(true);
+        if (mockSession.completed) { mockSession.phase = 'done'; renderMockInterviewUi(); }
+        else { startMockRecording(); }
+        return;
+      }
+      if (e.target.closest('#mock-answer-btn')) { startMockRecording(); return; }
+      if (e.target.closest('#mock-done-speaking-btn')) { finishMockRecording(); return; }
+      if (e.target.closest('#mock-cancel-rec-btn')) { cancelMockRecording(false); return; }
+      if (e.target.closest('#mock-debrief-btn')) { requestMockDebrief(); return; }
+      if (e.target.closest('#mock-new-after-btn')) { startMockInterview(); return; }
+      if (e.target.closest('#mock-type-toggle-btn')) {
+        const f = document.getElementById('mock-text-form');
+        f.classList.toggle('hidden');
+        if (!f.classList.contains('hidden')) document.getElementById('mock-text-input').focus();
+      }
+    });
+    document.getElementById('mock-text-cancel').addEventListener('click', () => {
+      document.getElementById('mock-text-form').classList.add('hidden');
+    });
+    document.getElementById('mock-text-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const ta = document.getElementById('mock-text-input');
+      const txt = ta.value.trim();
+      if (!txt || !mockSession.active || mockSession.completed) return;
+      const runId = mockSession.runId;
+      ta.value = '';
+      document.getElementById('mock-text-form').classList.add('hidden');
+      mockSession.phase = 'thinking';
+      renderMockInterviewUi();
+      try {
+        await submitMockTurn({ candidateText: txt, durationSec: 0 }, runId);
+      } catch (err) {
+        if (mockSession.runId !== runId) return;
+        mockSession.phase = 'ready';
+        renderMockInterviewUi();
+        showToast('Error: ' + (err && err.message ? err.message : 'retry'));
+      }
+    });
+
     // Export / Import / Reset / Re-encrypt
     document.getElementById('export-json-btn').addEventListener('click', () => {
       const payload = JSON.stringify({
@@ -6001,6 +6733,18 @@
         return;
       }
 
+      if (state.view === 'practice' && state.practiceMode === 'mock') {
+        if (e.code === 'Space' && !isInteractiveFocus) {
+          e.preventDefault();
+          if (mockSession.phase === 'recording') finishMockRecording();
+          else if (mockSession.phase === 'ready' || mockSession.phase === 'speaking_q') {
+            stopScriptTts(true);
+            startMockRecording();
+          }
+        }
+        return;
+      }
+
       if (state.view === 'practice' && state.practiceMode === 'drill') {
         const isRecDrill = speechCoach.recording && speechCoach.mode === 'drill';
         if (e.code === 'Space' && !isInteractiveFocus) {
@@ -6094,6 +6838,8 @@
       closeOverflowMenu();
       stopScriptTts(true);
       if (speechCoach.recording) cancelSpeechRecording(true);
+      if (typeof cancelMockRecording === 'function') cancelMockRecording(true);
+      if (typeof stopAiChatVoiceInput === 'function') stopAiChatVoiceInput(true);
       abortAllSpeechEvaluations();
       revokeAllSpeechAudioUrls();
       speechCoach.lastResultByKey = {};
@@ -6120,6 +6866,8 @@
     window.addEventListener('pagehide', () => {
       stopScriptTts(true);
       if (speechCoach.recording) cancelSpeechRecording(true);
+      if (typeof cancelMockRecording === 'function') cancelMockRecording(true);
+      if (typeof stopAiChatVoiceInput === 'function') stopAiChatVoiceInput(true);
       abortAllSpeechEvaluations();
       revokeAllSpeechAudioUrls();
     });
