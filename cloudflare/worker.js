@@ -95,14 +95,67 @@ const SPEECH_EVAL_SCHEMA = {
   }
 };
 
+const VR_PERSONAS = {
+  bar_raiser: {
+    id: 'bar_raiser',
+    name: 'David Chen',
+    title: 'Principal PM & Bar Raiser (L7)',
+    voice: 'Charon',
+    style: 'Calm, analytical, poker-faced Amazon Bar Raiser. Peels apart vague "we" into exact "I" decisions, asks for baseline denominators, rejected Option B tradeoffs, and durable mechanisms.'
+  },
+  hiring_manager: {
+    id: 'hiring_manager',
+    name: 'Rachel Vance',
+    title: 'Senior Engineering Manager (L7)',
+    voice: 'Aoede',
+    style: 'Warm yet incisive Hiring Manager. Probes scope ownership, cross-functional pushback, stakeholder alignment, and tangible customer/team impact.'
+  },
+  tech_peer: {
+    id: 'tech_peer',
+    name: 'Marcus Reed',
+    title: 'Staff Engineer (L6)',
+    voice: 'Puck',
+    style: 'Crisp, technically inquisitive peer interviewer. Digs into architectural tradeoffs, failure modes, operational metrics, and what broke in production.'
+  },
+  exec_vp: {
+    id: 'exec_vp',
+    name: 'Elena Rostova',
+    title: 'VP of Product & Engineering (L8)',
+    voice: 'Kore',
+    style: 'Terse, high-altitude executive interviewer. Cuts straight to business/P&L impact, one-way vs two-way doors, strategic ambiguity, and organizational leverage.'
+  }
+};
+
+const VR_FORMATS = new Set(['deep_dive', 'full_loop', 'stress_probe', 'rematch']);
+const VR_PRESSURES = new Set(['standard', 'tough', 'cold']);
+const VR_MOODS = new Set(['attentive', 'curious', 'skeptical', 'impressed', 'noting']);
+
 const MOCK_TURN_SCHEMA = {
   type: 'OBJECT',
-  required: ['candidateTranscript', 'interviewerReply', 'probeFocus', 'deliveryNoteInternal', 'isInterviewComplete'],
+  required: [
+    'candidateTranscript',
+    'interviewerReply',
+    'interviewerMood',
+    'stageLabel',
+    'probeFocus',
+    'deliveryNoteInternal',
+    'wpmEstimate',
+    'iVsWeRatio',
+    'fillerWordsDetected',
+    'turnScoreInternal',
+    'isInterviewComplete'
+  ],
   properties: {
     candidateTranscript: { type: 'STRING' },
     interviewerReply: { type: 'STRING' },
+    interviewerMood: { type: 'STRING', enum: ['attentive', 'curious', 'skeptical', 'impressed', 'noting'] },
+    stageLabel: { type: 'STRING' },
     probeFocus: { type: 'STRING' },
     deliveryNoteInternal: { type: 'STRING' },
+    wpmEstimate: { type: 'INTEGER' },
+    iVsWeRatio: { type: 'STRING' },
+    fillerWordsDetected: { type: 'ARRAY', items: { type: 'STRING' } },
+    turnScoreInternal: { type: 'INTEGER' },
     isInterviewComplete: { type: 'BOOLEAN' }
   }
 };
@@ -110,32 +163,58 @@ const MOCK_TURN_SCHEMA = {
 const MOCK_DEBRIEF_SCHEMA = {
   type: 'OBJECT',
   required: [
+    'hiringBarDecision',
     'totalScore',
-    'verdict',
     'scores',
-    'summary',
+    'committeeMemo',
     'probeHandlingNote',
+    'turnByTurn',
+    'deliveryStats',
     'strengths',
     'deliveryAndPronunciation',
     'improvements',
     'nextAction'
   ],
   properties: {
+    hiringBarDecision: { type: 'STRING', enum: ['Strong Hire', 'Hire', 'Leans Hire', 'Leans No Hire'] },
     totalScore: { type: 'INTEGER' },
-    verdict: { type: 'STRING' },
     scores: {
       type: 'OBJECT',
-      required: ['lpAlignment', 'starStructure', 'probeDepth', 'pronunciationFluency', 'impactSpecificity'],
+      required: ['lpAlignment', 'starStructure', 'probeDepth', 'executivePresence', 'pronunciationFluency', 'iOwnership'],
       properties: {
         lpAlignment: { type: 'INTEGER' },
         starStructure: { type: 'INTEGER' },
         probeDepth: { type: 'INTEGER' },
+        executivePresence: { type: 'INTEGER' },
         pronunciationFluency: { type: 'INTEGER' },
-        impactSpecificity: { type: 'INTEGER' }
+        iOwnership: { type: 'INTEGER' }
       }
     },
-    summary: { type: 'STRING' },
+    committeeMemo: { type: 'STRING' },
     probeHandlingNote: { type: 'STRING' },
+    turnByTurn: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['quote', 'critique', 'strongerRephraseEn', 'score'],
+        properties: {
+          quote: { type: 'STRING' },
+          critique: { type: 'STRING' },
+          strongerRephraseEn: { type: 'STRING' },
+          score: { type: 'INTEGER' }
+        }
+      }
+    },
+    deliveryStats: {
+      type: 'OBJECT',
+      required: ['avgWpm', 'iOwnershipPct', 'topFillers', 'pacingNote'],
+      properties: {
+        avgWpm: { type: 'INTEGER' },
+        iOwnershipPct: { type: 'INTEGER' },
+        topFillers: { type: 'ARRAY', items: { type: 'STRING' } },
+        pacingNote: { type: 'STRING' }
+      }
+    },
     strengths: { type: 'ARRAY', items: { type: 'STRING' } },
     deliveryAndPronunciation: { type: 'ARRAY', items: { type: 'STRING' } },
     improvements: { type: 'ARRAY', items: { type: 'STRING' } },
@@ -143,33 +222,106 @@ const MOCK_DEBRIEF_SCHEMA = {
   }
 };
 
+function normalizeMockTurn(raw, durationSec, fallbackText) {
+  if (!raw || typeof raw !== 'object') return null;
+  const candidateTranscript = String(raw.candidateTranscript || fallbackText || '').trim();
+  const wordCount = candidateTranscript ? candidateTranscript.split(/\s+/).filter(Boolean).length : 0;
+  let wpmEstimate = clampInt(raw.wpmEstimate, 0, 260);
+  if ((!wpmEstimate || wpmEstimate < 40) && durationSec >= 4 && wordCount >= 6) {
+    wpmEstimate = clampInt(Math.round((wordCount / durationSec) * 60), 40, 240);
+  }
+  const mood = VR_MOODS.has(raw.interviewerMood) ? raw.interviewerMood : 'attentive';
+  const fillers = Array.isArray(raw.fillerWordsDetected)
+    ? raw.fillerWordsDetected.map(s => String(s || '').trim()).filter(Boolean).slice(0, 6)
+    : [];
+  return {
+    candidateTranscript,
+    interviewerReply: String(raw.interviewerReply || '').trim() || 'Thanks for sharing that. Could you walk me through your specific decision there?',
+    interviewerMood: mood,
+    mood,
+    stageLabel: String(raw.stageLabel || '').trim().slice(0, 60),
+    probeFocus: String(raw.probeFocus || '').trim().slice(0, 80),
+    deliveryNoteInternal: String(raw.deliveryNoteInternal || '').trim().slice(0, 360),
+    wpmEstimate,
+    iVsWeRatio: String(raw.iVsWeRatio || '').trim().slice(0, 32),
+    fillerWordsDetected: fillers,
+    turnScoreInternal: clampInt(raw.turnScoreInternal, 0, 20),
+    isInterviewComplete: Boolean(raw.isInterviewComplete)
+  };
+}
+
 function normalizeMockDebrief(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const s = raw.scores && typeof raw.scores === 'object' ? raw.scores : {};
+  const lpAlignment = clampInt(s.lpAlignment, 0, 20);
+  const starStructure = clampInt(s.starStructure, 0, 20);
+  const probeDepth = clampInt(s.probeDepth, 0, 20);
+  const executivePresence = clampInt(s.executivePresence ?? s.impactSpecificity, 0, 20);
+  const pronunciationFluency = clampInt(s.pronunciationFluency, 0, 20);
+  const iOwnership = clampInt(s.iOwnership ?? s.impactSpecificity, 0, 20);
   const scores = {
-    lpAlignment: clampInt(s.lpAlignment, 0, 20),
-    starStructure: clampInt(s.starStructure, 0, 20),
-    probeDepth: clampInt(s.probeDepth, 0, 20),
-    pronunciationFluency: clampInt(s.pronunciationFluency, 0, 20),
-    impactSpecificity: clampInt(s.impactSpecificity, 0, 20)
+    lpAlignment,
+    starStructure,
+    probeDepth,
+    executivePresence,
+    pronunciationFluency,
+    iOwnership,
+    // Legacy alias preserved for older clients
+    impactSpecificity: executivePresence
   };
-  const totalScore = scores.lpAlignment + scores.starStructure + scores.probeDepth + scores.pronunciationFluency + scores.impactSpecificity;
-  const verdict = totalScore >= 88
-    ? 'Bar Raiser Ready'
-    : totalScore >= 76
-      ? 'Strong Hire'
-      : totalScore >= 64
-        ? 'Inclined'
-        : 'Needs Drill';
+  const sum6 = lpAlignment + starStructure + probeDepth + executivePresence + pronunciationFluency + iOwnership;
+  const totalScore = clampInt(Math.round((sum6 / 120) * 100), 0, 100);
+  const hiringBarDecision = totalScore >= 86
+    ? 'Strong Hire'
+    : totalScore >= 74
+      ? 'Hire'
+      : totalScore >= 60
+        ? 'Leans Hire'
+        : 'Leans No Hire';
   const cleanList = (arr) => Array.isArray(arr)
-    ? arr.map(v => String(v || '').trim()).filter(Boolean).slice(0, 5)
+    ? arr.map(v => String(v || '').trim()).filter(Boolean).slice(0, 6)
     : [];
+  const turnByTurn = Array.isArray(raw.turnByTurn)
+    ? raw.turnByTurn
+      .filter(t => t && typeof t === 'object')
+      .slice(0, 10)
+      .map(t => ({
+        quote: String(t.quote || '').trim().slice(0, 260),
+        critique: String(t.critique || '').trim().slice(0, 420),
+        strongerRephraseEn: String(t.strongerRephraseEn || '').trim().slice(0, 420),
+        score: clampInt(t.score, 0, 20)
+      }))
+    : [];
+  let weakestTurnIndex = 0;
+  if (turnByTurn.length > 0) {
+    let minScore = Infinity;
+    turnByTurn.forEach((t, idx) => {
+      if (t.score < minScore) {
+        minScore = t.score;
+        weakestTurnIndex = idx;
+      }
+    });
+  }
+  const ds = raw.deliveryStats && typeof raw.deliveryStats === 'object' ? raw.deliveryStats : {};
+  const deliveryStats = {
+    avgWpm: clampInt(ds.avgWpm, 0, 240),
+    iOwnershipPct: clampInt(ds.iOwnershipPct, 0, 100),
+    topFillers: cleanList(ds.topFillers).slice(0, 5),
+    pacingNote: String(ds.pacingNote || '').trim().slice(0, 260)
+  };
+  const committeeMemo = String(raw.committeeMemo || raw.summary || '').trim();
   return {
+    hiringBarDecision,
+    verdict: hiringBarDecision,
     totalScore,
-    verdict,
+    barRaiserScore: totalScore,
     scores,
-    summary: String(raw.summary || '').trim(),
+    committeeMemo,
+    summary: committeeMemo,
     probeHandlingNote: String(raw.probeHandlingNote || '').trim(),
+    turnByTurn,
+    weakestTurnIndex,
+    deliveryStats,
     strengths: cleanList(raw.strengths),
     deliveryAndPronunciation: cleanList(raw.deliveryAndPronunciation),
     improvements: cleanList(raw.improvements),
@@ -759,6 +911,8 @@ export default {
 
     let geminiRequestBody;
     let mockAction = null;
+    let mockTurnDurationSec = 0;
+    let mockTurnFallbackText = '';
     if (isTranscribe) {
       const audioBase64 = typeof payload?.audioBase64 === 'string'
         ? payload.audioBase64.replace(/\s+/g, '')
@@ -799,7 +953,13 @@ export default {
     } else if (isMockInterview) {
       mockAction = payload?.action === 'debrief' ? 'debrief' : 'turn';
       const targetLp = typeof payload?.targetLp === 'string' ? payload.targetLp.slice(0, 120) : 'General Amazon Behavioral';
+      const secondaryLp = typeof payload?.secondaryLp === 'string' ? payload.secondaryLp.slice(0, 120) : '';
+      const personaKey = (typeof payload?.persona === 'string' && VR_PERSONAS[payload.persona]) ? payload.persona : 'bar_raiser';
+      const persona = VR_PERSONAS[personaKey];
+      const format = (typeof payload?.format === 'string' && VR_FORMATS.has(payload.format)) ? payload.format : 'deep_dive';
+      const pressure = (typeof payload?.pressure === 'string' && VR_PRESSURES.has(payload.pressure)) ? payload.pressure : 'standard';
       const langMode = payload?.langMode === 'en' ? 'en' : 'bilingual';
+      const peekCount = clampInt(payload?.peekCount ?? 0, 0, 20);
       const history = Array.isArray(payload?.history)
         ? payload.history.slice(-16).map(h => ({
           role: h?.role === 'interviewer' ? 'interviewer' : 'candidate',
@@ -813,20 +973,27 @@ export default {
           ? payload.deliveryNotes.slice(-12).map(n => String(n || '').slice(0, 400)).filter(Boolean)
           : [];
         const debriefPrompt = [
-          'You are a seasoned Amazon Bar Raiser delivering a candid, constructive post-interview debrief after a multi-turn behavioral mock interview.',
-          'Score strictly on a 100-point rubric (5 axes, 0-20 each): lpAlignment, starStructure, probeDepth (how well they handled follow-up questions with specifics & "I" ownership), pronunciationFluency (using the per-turn audio delivery notes), impactSpecificity.',
+          `You are ${persona.name} (${persona.title}) writing an authentic Amazon Hiring Committee Debrief Memo after conducting a ${format} (${pressure} pressure) behavioral interview.`,
+          'Score strictly on 6 axes (0-20 each): lpAlignment, starStructure, probeDepth (resistance under Bar Raiser follow-ups), executivePresence (impact/metrics/altitude), pronunciationFluency (clarity & naturalness, NOT penalizing non-native accent unless intelligibility breaks), iOwnership ("I" decisions vs vague "we").',
+          'For turnByTurn: create ONE object per candidate turn in chronological order, containing a brief verbatim quote from that turn, a sharp specific critique, a stronger executive native-English rephrase (strongerRephraseEn — ALWAYS in crisp English!), and a 0-20 turn score.',
+          'For deliveryStats: estimate avgWpm, iOwnershipPct (0-100), topFillers (array of filler words heard/seen), and a concise pacingNote.',
+          peekCount > 0 ? `Note: The candidate peeked at their story spine ${peekCount} time(s); mention independence briefly if relevant.` : '',
           langMode === 'en'
-            ? 'Write summary, probeHandlingNote, strengths, deliveryAndPronunciation, improvements, and nextAction in crisp, direct English.'
-            : 'Write summary, probeHandlingNote, strengths, deliveryAndPronunciation, improvements, and nextAction in natural, direct Japanese (keeping English interview terms where helpful).',
-          'Be specific to the exact Q&A turns and audio observations provided.'
-        ].join(' ');
+            ? 'Write committeeMemo, probeHandlingNote, turnByTurn[].critique, deliveryStats.pacingNote, strengths, deliveryAndPronunciation, improvements, and nextAction in crisp, direct Amazon-memo English. Always write strongerRephraseEn in executive English.'
+            : 'Write committeeMemo, probeHandlingNote, turnByTurn[].critique, deliveryStats.pacingNote, strengths, deliveryAndPronunciation, improvements, and nextAction in natural, direct Japanese (keeping English interview terms). ALWAYS write turnByTurn[].strongerRephraseEn in crisp, natural executive English so the candidate can immediately shadow it aloud.'
+        ].filter(Boolean).join(' ');
         geminiRequestBody = {
           systemInstruction: { parts: [{ text: debriefPrompt }] },
           contents: [{
             role: 'user',
             parts: [{
               text: JSON.stringify({
+                persona: `${persona.name} — ${persona.title}`,
+                format,
+                pressure,
                 targetLp,
+                secondaryLp: secondaryLp || undefined,
+                peekCount,
                 transcriptTurns: history,
                 perTurnAudioDeliveryNotes: deliveryNotes
               })
@@ -841,10 +1008,11 @@ export default {
         };
       } else {
         const turnNumber = clampInt(payload?.turnNumber ?? 1, 1, 10);
-        const maxTurns = clampInt(payload?.maxTurns ?? 4, 2, 8);
+        const maxTurns = clampInt(payload?.maxTurns ?? (format === 'full_loop' ? 6 : format === 'stress_probe' ? 3 : format === 'rematch' ? 1 : 4), 1, 8);
         const durationSec = typeof payload?.durationSec === 'number' && Number.isFinite(payload.durationSec)
           ? Math.max(0, Math.min(600, Math.round(payload.durationSec)))
           : 0;
+        mockTurnDurationSec = durationSec;
         const audioBase64 = typeof payload?.audioBase64 === 'string'
           ? payload.audioBase64.replace(/\s+/g, '')
           : '';
@@ -852,6 +1020,7 @@ export default {
           ? payload.mimeType.split(';')[0].trim().toLowerCase()
           : '';
         const candidateText = typeof payload?.candidateText === 'string' ? payload.candidateText.trim().slice(0, 3500) : '';
+        mockTurnFallbackText = candidateText;
 
         const userParts = [];
         if (audioBase64) {
@@ -871,21 +1040,57 @@ export default {
         }
 
         const isFinalTurn = turnNumber >= maxTurns;
+        const pressureRule = pressure === 'cold'
+          ? 'PRESSURE = COLD: Zero validation or warm fluff. Keep a poker face, use terse executive phrasing (<28 words), challenge vague "we", missing baselines, or hand-waving immediately.'
+          : pressure === 'tough'
+            ? 'PRESSURE = BAR RAISER TOUGH: Never praise ("great story!"). Give at most a neutral 3-word ack ("Got it.", "Okay."), then drill directly into the sharpest weakness, rejected Option B, or personal "I" ownership gap.'
+            : 'PRESSURE = STANDARD REALISTIC: Natural, attentive, neutral-warm Chime interview tone. Brief natural acknowledgement + 1 sharp follow-up probe on an actual detail or gap.';
+
+        let stageGuidance = '';
+        if (format === 'rematch') {
+          stageGuidance = 'REMATCH MODE (1 focused probe): Acknowledge concisely in 1 sentence and close out cleanly. Set stageLabel="Rematch Wrap-Up" and isInterviewComplete=true.';
+        } else if (format === 'full_loop') {
+          if (turnNumber === 1) {
+            stageGuidance = `FULL LOOP Turn 1/${maxTurns} (TMAY -> Story 1): Briefly acknowledge their background and immediately pivot into the primary behavioral question for ${targetLp}. Set stageLabel="Story 1 · ${targetLp}" and isInterviewComplete=false.`;
+          } else if (turnNumber === 2 || turnNumber === 3) {
+            stageGuidance = `FULL LOOP Turn ${turnNumber}/${maxTurns} (Story 1 Deep Probe): Drill deeper into their Story 1 ("I" vs "We", tradeoff, baseline denominator, or what failed). Set stageLabel="Story 1 Probe" and isInterviewComplete=false.`;
+          } else if (turnNumber === 4) {
+            const lp2 = secondaryLp || 'Dive Deep';
+            stageGuidance = `FULL LOOP Turn 4/${maxTurns} (Time-Check Pivot to Story 2): Give a realistic time check ("Keeping an eye on time, let's switch gears.") and ask for a DIFFERENT example demonstrating ${lp2}. Set stageLabel="Story 2 · ${lp2}" and isInterviewComplete=false.`;
+          } else if (turnNumber === 5) {
+            stageGuidance = `FULL LOOP Turn 5/${maxTurns} (Story 2 Probe + Candidate Q&A Transition): Ask 1 quick sharp follow-up OR wrap Story 2 and invite Candidate Q&A ("We have a few minutes left—what questions do you have for me about the role or team?"). Set stageLabel="Candidate Q&A" and isInterviewComplete=false.`;
+          } else {
+            stageGuidance = `FULL LOOP Turn ${turnNumber}/${maxTurns} (Q&A Closing): Answer their question concisely and authentically in character as ${persona.name} (2 sentences max) and thank them for their time. Set stageLabel="Wrap-Up" and isInterviewComplete=true.`;
+          }
+        } else if (format === 'stress_probe') {
+          stageGuidance = isFinalTurn
+            ? 'STRESS PROBE FINAL: Terse 1-sentence close ("Alright, that gives me the signal I need. Thanks."). Set stageLabel="Wrap-Up" and isInterviewComplete=true.'
+            : `STRESS PROBE Turn ${turnNumber}/${maxTurns}: Under 25 words! Cut straight to the sharpest skeptical question on data, personal decision, or counterfactual. Set stageLabel="Stress Probe ${turnNumber}" and isInterviewComplete=false.`;
+        } else {
+          stageGuidance = isFinalTurn
+            ? 'DEEP DIVE FINAL: Thank the candidate naturally in 1-2 sentences and wrap up cleanly. Set stageLabel="Wrap-Up" and isInterviewComplete=true.'
+            : `DEEP DIVE Turn ${turnNumber}/${maxTurns}: Ask ONE sharp follow-up probe digging into a specific gap, tradeoff, pushback, denominator metric, or "I vs We" ownership from THEIR ACTUAL ANSWER. Set stageLabel="Probe ${turnNumber}" and isInterviewComplete=false.`;
+        }
+
         const turnPrompt = [
-          'You are a realistic, calm, attentive Amazon Bar Raiser conducting a live English behavioral interview.',
-          'CRITICAL RULES FOR INTERVIEWER REALISM:',
-          '1. Stay 100% in character as the interviewer. NEVER give coaching, praise like "Great STAR structure!", scores, or pronunciation feedback during the interview.',
-          '2. Do NOT cut the candidate down or lecture them. Respond naturally in 1-2 spoken English sentences (under ~35 words total) so it sounds crisp when spoken aloud.',
-          isFinalTurn
-            ? '3. This is the final turn of this behavioral deep-dive. Briefly thank the candidate naturally in 1-2 sentences and wrap up this story cleanly. Set isInterviewComplete to true.'
-            : '3. Briefly acknowledge what they actually said (half a sentence, e.g. "Got it, thanks for walking through that.") and ask ONE sharp, realistic Amazon Bar Raiser follow-up probe digging deeper into a specific gap, tradeoff, pushback, data/metric, "I vs We" personal role, or lesson from THEIR ACTUAL ANSWER. Set isInterviewComplete to false.',
-          '4. In candidateTranscript, transcribe accurately what the candidate said in English.',
-          '5. In deliveryNoteInternal (hidden from the candidate until the post-interview debrief), note 1 concise factual observation about their spoken pronunciation, clarity, pauses/hesitations, pacing, and "I vs We" ownership on this turn.'
+          `You are ${persona.name}, ${persona.title}. Persona style: ${persona.style}`,
+          'CRITICAL IMMERSION RULES:',
+          '1. Stay 100% in character inside a live Amazon Chime video interview. NEVER give coaching, rubric scores, STAR commentary, or pronunciation tips during the interview.',
+          '2. Keep interviewerReply natural, spoken English under ~38 words (1-2 crisp sentences) so it sounds authentic when read aloud.',
+          pressureRule,
+          stageGuidance,
+          '3. Set interviewerMood honestly based on the candidate turn: "impressed" (strong concrete metric + crisp "I" ownership), "skeptical" (vague "we", dodged metric, thin tradeoff), "curious" (interesting point worth drilling), "noting" (standard solid answer), or "attentive".',
+          '4. In candidateTranscript, transcribe accurately what the candidate said in English (resilient to non-native Japanese accents—transcribe intended English business/tech terms accurately).',
+          '5. In deliveryNoteInternal, wpmEstimate, iVsWeRatio (e.g. "70% I / 30% We"), fillerWordsDetected, and turnScoreInternal (0-20), record private internal observations for the post-interview Hiring Committee Debrief.'
         ].join(' ');
 
         userParts.push({
           text: JSON.stringify({
+            persona: persona.id,
+            format,
+            pressure,
             targetLp,
+            secondaryLp: secondaryLp || undefined,
             turnNumber,
             maxTurns,
             recordedDurationSec: durationSec,
@@ -1244,15 +1449,11 @@ export default {
         }
         return jsonResponse({ text: JSON.stringify(normalizedDebrief) }, 200, corsHeaders);
       }
-      return jsonResponse({
-        text: JSON.stringify({
-          candidateTranscript: String(parsedMock.candidateTranscript || '').trim(),
-          interviewerReply: String(parsedMock.interviewerReply || '').trim(),
-          probeFocus: String(parsedMock.probeFocus || '').trim(),
-          deliveryNoteInternal: String(parsedMock.deliveryNoteInternal || '').trim(),
-          isInterviewComplete: Boolean(parsedMock.isInterviewComplete)
-        })
-      }, 200, corsHeaders);
+      const normalizedTurn = normalizeMockTurn(parsedMock, mockTurnDurationSec, mockTurnFallbackText);
+      if (!normalizedTurn) {
+        return messageResponse('Mock interview turn payload was incomplete. Please retry.', 502, corsHeaders);
+      }
+      return jsonResponse({ text: JSON.stringify(normalizedTurn) }, 200, corsHeaders);
     }
 
     return jsonResponse({ text: cleanedText }, 200, corsHeaders);
