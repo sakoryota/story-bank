@@ -16,8 +16,8 @@ const ALLOWED_TTS_VOICES = new Set([
   'Umbriel'
 ]);
 const MAX_TTS_TEXT_CHARS = 4000;
-const MAX_BODY_CHARS = 120000;
-const MAX_AUDIO_BODY_CHARS = 5000000;
+const MAX_BODY_BYTES = 300000;
+const MAX_AUDIO_BODY_BYTES = 5000000;
 const MAX_AUDIO_BASE64_CHARS = 4500000;
 const MIN_AUDIO_BASE64_CHARS = 100;
 const MAX_TEXT_CHARS = 100000;
@@ -206,13 +206,73 @@ function clampInt(val, min, max) {
 }
 
 function base64ToUint8Array(base64) {
-  const binary = atob(base64);
+  const cleaned = String(base64 || '').replace(/\s+/g, '');
+  const binary = atob(cleaned);
   const len = binary.length;
   const bytes = new Uint8Array(len);
   for (let i = 0; i < len; i++) {
     bytes[i] = binary.charCodeAt(i);
   }
   return bytes;
+}
+
+async function readBoundedRequestText(request, maxBytes) {
+  if (!request.body || typeof request.body.getReader !== 'function') {
+    const text = await request.text();
+    const byteLen = new TextEncoder().encode(text).byteLength;
+    if (byteLen > maxBytes) return { tooLarge: true, text: '' };
+    return { tooLarge: false, text };
+  }
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        try { await reader.cancel(); } catch (e) {}
+        return { tooLarge: true, text: '' };
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return { tooLarge: false, text };
+  } finally {
+    try { reader.releaseLock(); } catch (e) {}
+  }
+}
+
+function makeAbortSignalWithTimeout(controller, timeoutMs) {
+  const ms = Math.max(1000, Math.round(timeoutMs));
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' && typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([controller.signal, AbortSignal.timeout(ms)]);
+  }
+  return controller.signal;
+}
+
+function extractPcmFromPart(part) {
+  const b64 = part?.inlineData?.data;
+  if (typeof b64 !== 'string' || !b64.length) return null;
+  let bytes;
+  try {
+    bytes = base64ToUint8Array(b64);
+  } catch (e) {
+    return null;
+  }
+  if (!bytes.byteLength) return null;
+  const rawMime = String(part.inlineData.mimeType || 'audio/L16;codec=pcm;rate=24000').toLowerCase();
+  const rateMatch = rawMime.match(/rate=(\d+)/);
+  let sampleRate = rateMatch ? (Number(rateMatch[1]) || 24000) : 24000;
+  // If upstream ever sends a RIFF/WAVE container in streaming mode, strip its 44-byte header safely
+  if (rawMime.startsWith('audio/wav') && bytes.byteLength > 44 && bytes[0] === 0x52 && bytes[1] === 0x49) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, 44);
+    sampleRate = dv.getUint32(24, true) || sampleRate;
+    bytes = bytes.subarray(44);
+  }
+  return { bytes, sampleRate };
 }
 
 function wrapPcmAsWav(pcmBytes, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
@@ -292,7 +352,7 @@ function normalizeEvaluation(raw) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin');
     if (!env.ALLOWED_ORIGIN) {
       return messageResponse('Worker ALLOWED_ORIGIN is not configured.', 500);
@@ -337,11 +397,11 @@ export default {
       return messageResponse('AI rate limit binding is not configured.', 503, corsHeaders);
     }
 
-    const maxLen = (isSpeechEval || isMockInterview || isTranscribe) ? MAX_AUDIO_BODY_CHARS : MAX_BODY_CHARS;
+    const maxBytes = (isSpeechEval || isMockInterview || isTranscribe) ? MAX_AUDIO_BODY_BYTES : MAX_BODY_BYTES;
     const contentLengthHeader = request.headers.get('Content-Length');
     if (contentLengthHeader) {
       const contentLength = Number(contentLengthHeader);
-      if (Number.isFinite(contentLength) && contentLength > maxLen) {
+      if (Number.isFinite(contentLength) && contentLength > maxBytes) {
         return messageResponse('Request is too large.', 413, corsHeaders);
       }
     }
@@ -361,10 +421,11 @@ export default {
       return messageResponse('Rate limit reached. Try again in a minute.', 429, corsHeaders);
     }
 
-    const rawBody = await request.text();
-    if (rawBody.length > maxLen) {
+    const bodyRead = await readBoundedRequestText(request, maxBytes);
+    if (bodyRead.tooLarge) {
       return messageResponse('Request is too large.', 413, corsHeaders);
     }
+    const rawBody = bodyRead.text;
 
     let payload;
     try {
@@ -395,24 +456,29 @@ export default {
 
       let lastErrMsg = 'Gemini TTS stream failed.';
       let lastErrStatus = 502;
+      const overallDeadline = Date.now() + TTS_TIMEOUT_MS;
 
       for (const modelName of GEMINI_TTS_MODELS) {
+        const remainingMs = overallDeadline - Date.now();
+        if (remainingMs < 2000) {
+          lastErrMsg = 'Gemini TTS stream timed out.';
+          lastErrStatus = 504;
+          break;
+        }
+        const upstreamAbort = new AbortController();
         let ttsUpstream;
         try {
-          const fetchOpts = {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': env.GEMINI_API_KEY
-            },
-            body: JSON.stringify(ttsBody)
-          };
-          if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-            fetchOpts.signal = AbortSignal.timeout(TTS_TIMEOUT_MS);
-          }
           ttsUpstream = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse`,
-            fetchOpts
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': env.GEMINI_API_KEY
+              },
+              body: JSON.stringify(ttsBody),
+              signal: makeAbortSignalWithTimeout(upstreamAbort, remainingMs)
+            }
           );
         } catch (error) {
           if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
@@ -442,49 +508,107 @@ export default {
           return messageResponse(msg, lastErrStatus, corsHeaders);
         }
 
+        // Wait for the FIRST valid audio chunk BEFORE committing HTTP 200 so 0-byte/blocked responses fall back cleanly
+        const reader = ttsUpstream.body.getReader();
         const decoder = new TextDecoder();
         let lineBuf = '';
-        const { readable, writable } = new TransformStream();
-        const writer = writable.getWriter();
+        let detectedSampleRate = 24000;
+        const initialChunks = [];
+        let upstreamEof = false;
 
-        (async () => {
-          const reader = ttsUpstream.body.getReader();
-          const handleLine = async (rawLine) => {
-            const line = rawLine.trim();
-            if (!line.startsWith('data:')) return;
-            const jsonStr = line.slice(5).trim();
-            if (!jsonStr || jsonStr === '[DONE]') return;
+        const parseSseLineToChunks = (rawLine, targetArr) => {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) return;
+          const jsonStr = line.slice(5).trim();
+          if (!jsonStr || jsonStr === '[DONE]') return;
+          try {
+            const chunk = JSON.parse(jsonStr);
+            const parts = chunk?.candidates?.[0]?.content?.parts;
+            if (!Array.isArray(parts)) return;
+            for (const part of parts) {
+              const extracted = extractPcmFromPart(part);
+              if (extracted && extracted.bytes.byteLength > 0) {
+                detectedSampleRate = extracted.sampleRate;
+                targetArr.push(extracted.bytes);
+              }
+            }
+          } catch (e) {}
+        };
+
+        try {
+          while (initialChunks.length === 0) {
+            const { value, done } = await reader.read();
+            if (done) {
+              upstreamEof = true;
+              lineBuf += decoder.decode();
+              if (lineBuf.trim()) parseSseLineToChunks(lineBuf, initialChunks);
+              lineBuf = '';
+              break;
+            }
+            lineBuf += decoder.decode(value, { stream: true });
+            const lines = lineBuf.split(/\r?\n/);
+            lineBuf = lines.pop() || '';
+            for (const l of lines) parseSseLineToChunks(l, initialChunks);
+          }
+        } catch (err) {
+          try { await reader.cancel(); } catch (e) {}
+          upstreamAbort.abort();
+          lastErrMsg = 'Gemini TTS stream interrupted before first audio chunk.';
+          lastErrStatus = 502;
+          continue;
+        }
+
+        if (initialChunks.length === 0) {
+          try { await reader.cancel(); } catch (e) {}
+          upstreamAbort.abort();
+          lastErrMsg = 'Gemini TTS returned no audio data.';
+          lastErrStatus = 502;
+          continue;
+        }
+
+        let cancelled = false;
+        const readable = new ReadableStream({
+          start(controller) {
+            for (const c of initialChunks) controller.enqueue(c);
+            if (upstreamEof) controller.close();
+          },
+          async pull(controller) {
+            if (cancelled || upstreamEof) return;
             try {
-              const chunk = JSON.parse(jsonStr);
-              const parts = chunk?.candidates?.[0]?.content?.parts;
-              if (!Array.isArray(parts)) return;
-              for (const part of parts) {
-                const b64 = part?.inlineData?.data;
-                if (typeof b64 === 'string' && b64.length > 0) {
-                  const bytes = base64ToUint8Array(b64);
-                  if (bytes.byteLength > 0) {
-                    await writer.write(bytes);
-                  }
+              while (true) {
+                const { value, done } = await reader.read();
+                if (cancelled) return;
+                if (done) {
+                  upstreamEof = true;
+                  lineBuf += decoder.decode();
+                  const tail = [];
+                  if (lineBuf.trim()) parseSseLineToChunks(lineBuf, tail);
+                  for (const c of tail) controller.enqueue(c);
+                  controller.close();
+                  return;
+                }
+                lineBuf += decoder.decode(value, { stream: true });
+                const lines = lineBuf.split(/\r?\n/);
+                lineBuf = lines.pop() || '';
+                const batch = [];
+                for (const l of lines) parseSseLineToChunks(l, batch);
+                if (batch.length) {
+                  for (const c of batch) controller.enqueue(c);
+                  return;
                 }
               }
-            } catch (e) {}
-          };
-          try {
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              lineBuf += decoder.decode(value, { stream: true });
-              const lines = lineBuf.split(/\r?\n/);
-              lineBuf = lines.pop() || '';
-              for (const l of lines) await handleLine(l);
+            } catch (err) {
+              try { await reader.cancel(); } catch (e) {}
+              upstreamAbort.abort();
+              if (!cancelled) controller.error(err);
             }
-            lineBuf += decoder.decode();
-            if (lineBuf.trim()) await handleLine(lineBuf);
-          } catch (e) {
-          } finally {
-            try { await writer.close(); } catch (e) {}
+          },
+          async cancel() {
+            cancelled = true;
+            try { await reader.cancel(); } catch (e) {}
+            upstreamAbort.abort();
           }
-        })();
+        });
 
         return new Response(readable, {
           status: 200,
@@ -495,7 +619,7 @@ export default {
             'Cache-Control': 'no-store',
             'X-TTS-Model': modelName,
             'X-TTS-Voice': voiceName,
-            'X-TTS-Sample-Rate': '24000'
+            'X-TTS-Sample-Rate': String(detectedSampleRate)
           }
         });
       }
@@ -527,8 +651,15 @@ export default {
 
       let lastErrMsg = 'Gemini TTS failed.';
       let lastErrStatus = 502;
+      const overallDeadline = Date.now() + TTS_TIMEOUT_MS;
 
       for (const modelName of GEMINI_TTS_MODELS) {
+        const remainingMs = overallDeadline - Date.now();
+        if (remainingMs < 2000) {
+          lastErrMsg = 'Gemini TTS timed out. Please retry.';
+          lastErrStatus = 504;
+          break;
+        }
         let ttsUpstream;
         try {
           const fetchOpts = {
@@ -540,7 +671,7 @@ export default {
             body: JSON.stringify(ttsBody)
           };
           if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-            fetchOpts.signal = AbortSignal.timeout(TTS_TIMEOUT_MS);
+            fetchOpts.signal = AbortSignal.timeout(remainingMs);
           }
           ttsUpstream = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
@@ -568,7 +699,6 @@ export default {
           const msg = ttsResult?.error?.message || `Gemini TTS returned HTTP ${ttsUpstream.status}.`;
           lastErrMsg = msg;
           lastErrStatus = ttsUpstream.status === 429 ? 429 : 502;
-          // Try next candidate model if rate-limited, unavailable, or deprecated
           if (
             ttsUpstream.status === 429 ||
             ttsUpstream.status === 404 ||
@@ -591,7 +721,14 @@ export default {
         }
 
         const rawMime = String(audioPart.inlineData.mimeType || 'audio/L16;codec=pcm;rate=24000').toLowerCase();
-        const rawBytes = base64ToUint8Array(audioPart.inlineData.data);
+        let rawBytes;
+        try {
+          rawBytes = base64ToUint8Array(audioPart.inlineData.data);
+        } catch (e) {
+          lastErrMsg = 'Gemini TTS returned malformed audio data.';
+          lastErrStatus = 502;
+          continue;
+        }
         let outBytes = rawBytes;
         let outMime = 'audio/wav';
 
@@ -870,32 +1007,38 @@ export default {
         return messageResponse('Chat content is too large.', 413, corsHeaders);
       }
 
+      const sanitizedSystem = {
+        parts: payload.systemInstruction.parts.map(p => ({ text: p.text }))
+      };
+      const sanitizedContents = payload.contents.map(m => ({
+        role: m.role,
+        parts: m.parts.map(p => ({ text: p.text }))
+      }));
+
       const usePlainText = payload.plainText === true;
       geminiRequestBody = {
-        systemInstruction: payload.systemInstruction,
-        contents: payload.contents,
+        systemInstruction: sanitizedSystem,
+        contents: sanitizedContents,
         generationConfig: usePlainText
-          ? { responseMimeType: 'text/plain', maxOutputTokens: 4096 }
-          : { responseMimeType: 'application/json', maxOutputTokens: 4096 }
+          ? { responseMimeType: 'text/plain', maxOutputTokens: 8192 }
+          : { responseMimeType: 'application/json', maxOutputTokens: 8192 }
       };
 
       if (payload.stream === true) {
+        const upstreamAbort = new AbortController();
         let streamUpstream;
         try {
-          const streamOpts = {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': env.GEMINI_API_KEY
-            },
-            body: JSON.stringify(geminiRequestBody)
-          };
-          if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-            streamOpts.signal = AbortSignal.timeout(55000);
-          }
           streamUpstream = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse`,
-            streamOpts
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': env.GEMINI_API_KEY
+              },
+              body: JSON.stringify(geminiRequestBody),
+              signal: makeAbortSignalWithTimeout(upstreamAbort, 55000)
+            }
           );
         } catch (error) {
           if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
@@ -915,51 +1058,86 @@ export default {
 
         const encoder = new TextEncoder();
         const decoder = new TextDecoder();
+        const reader = streamUpstream.body.getReader();
         let lineBuf = '';
-        const { readable, writable } = new TransformStream();
-        const writer = writable.getWriter();
+        let cancelled = false;
+        let lastFinishReason = '';
+        let blockReason = '';
 
-        (async () => {
-          const reader = streamUpstream.body.getReader();
-          const flushLine = async (rawLine) => {
-            const line = rawLine.trim();
-            if (!line.startsWith('data:')) return;
-            const jsonStr = line.slice(5).trim();
-            if (!jsonStr || jsonStr === '[DONE]') return;
+        const parseLineToEvents = (rawLine, outEvents) => {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) return;
+          const jsonStr = line.slice(5).trim();
+          if (!jsonStr || jsonStr === '[DONE]') return;
+          try {
+            const chunk = JSON.parse(jsonStr);
+            if (chunk?.promptFeedback?.blockReason) {
+              blockReason = String(chunk.promptFeedback.blockReason);
+            }
+            const cand = chunk?.candidates?.[0];
+            if (cand?.finishReason) lastFinishReason = String(cand.finishReason);
+            const parts = cand?.content?.parts;
+            if (Array.isArray(parts)) {
+              const delta = parts
+                .filter(p => p && !p.thought && typeof p.text === 'string')
+                .map(p => p.text)
+                .join('');
+              if (delta) outEvents.push({ delta });
+            }
+          } catch (e) {}
+        };
+
+        const readable = new ReadableStream({
+          async pull(controller) {
+            if (cancelled) return;
             try {
-              const chunk = JSON.parse(jsonStr);
-              const parts = chunk?.candidates?.[0]?.content?.parts;
-              if (Array.isArray(parts)) {
-                const delta = parts
-                  .filter(p => p && !p.thought && typeof p.text === 'string')
-                  .map(p => p.text)
-                  .join('');
-                if (delta) {
-                  await writer.write(encoder.encode(`data: ${JSON.stringify({ delta })}\n\n`));
+              while (true) {
+                const { value, done } = await reader.read();
+                if (cancelled) return;
+                if (done) {
+                  lineBuf += decoder.decode();
+                  const tailEvents = [];
+                  if (lineBuf.trim()) parseLineToEvents(lineBuf, tailEvents);
+                  for (const ev of tailEvents) {
+                    controller.enqueue(encoder.encode(`data: ${JSON.stringify(ev)}\n\n`));
+                  }
+                  if (blockReason) {
+                    controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: `Gemini blocked the prompt (${blockReason}).` })}\n\n`));
+                  } else if (lastFinishReason === 'MAX_TOKENS' || lastFinishReason === 'SAFETY' || lastFinishReason === 'RECITATION') {
+                    controller.enqueue(encoder.encode(`data: ${JSON.stringify({ finishReason: lastFinishReason })}\n\n`));
+                  }
+                  controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+                  controller.close();
+                  return;
+                }
+                lineBuf += decoder.decode(value, { stream: true });
+                const lines = lineBuf.split(/\r?\n/);
+                lineBuf = lines.pop() || '';
+                const batch = [];
+                for (const l of lines) parseLineToEvents(l, batch);
+                if (batch.length) {
+                  for (const ev of batch) {
+                    controller.enqueue(encoder.encode(`data: ${JSON.stringify(ev)}\n\n`));
+                  }
+                  return;
                 }
               }
-            } catch (e) {}
-          };
-          try {
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              lineBuf += decoder.decode(value, { stream: true });
-              const lines = lineBuf.split(/\r?\n/);
-              lineBuf = lines.pop() || '';
-              for (const l of lines) await flushLine(l);
+            } catch (err) {
+              try { await reader.cancel(); } catch (e) {}
+              upstreamAbort.abort();
+              if (!cancelled) {
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: 'Stream interrupted. Please retry.' })}\n\n`));
+                controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+                controller.close();
+              }
             }
-            lineBuf += decoder.decode();
-            if (lineBuf.trim()) await flushLine(lineBuf);
-            await writer.write(encoder.encode('data: [DONE]\n\n'));
-          } catch (err) {
-            try {
-              await writer.write(encoder.encode(`data: ${JSON.stringify({ error: 'Stream interrupted' })}\n\n`));
-            } catch (e) {}
-          } finally {
-            try { await writer.close(); } catch (e) {}
+          },
+          async cancel() {
+            cancelled = true;
+            try { await reader.cancel(); } catch (e) {}
+            upstreamAbort.abort();
           }
-        })();
+        });
 
         return new Response(readable, {
           status: 200,
@@ -1055,6 +1233,9 @@ export default {
         parsedMock = JSON.parse(cleanedText);
       } catch (error) {
         return messageResponse('Gemini returned malformed mock interview JSON. Please retry.', 502, corsHeaders);
+      }
+      if (!parsedMock || typeof parsedMock !== 'object') {
+        return messageResponse('Mock interview payload was incomplete. Please retry.', 502, corsHeaders);
       }
       if (mockAction === 'debrief') {
         const normalizedDebrief = normalizeMockDebrief(parsedMock);

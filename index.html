@@ -23,7 +23,7 @@
         var theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
         document.documentElement.setAttribute('data-theme', theme);
         var m = document.querySelector('meta[name="theme-color"]');
-        if (m) m.setAttribute('content', theme === 'dark' ? '#141417' : '#FAF8F5');
+        if (m) m.setAttribute('content', theme === 'dark' ? '#121216' : '#FAF8F5');
       } catch (e) {}
     })();
   </script>
@@ -165,11 +165,13 @@
     .tab-pill-idle { color: var(--ink-secondary); }
     .tab-pill-idle:hover { color: var(--ink-primary); }
 
-    /* Pillar Classes */
-    .pillar-teal-card { border-top: 2.5px solid var(--p-teal-bar); }
-    .pillar-indigo-card { border-top: 2.5px solid var(--p-indigo-bar); }
-    .pillar-terra-card { border-top: 2.5px solid var(--p-terra-bar); }
-    .pillar-olive-card { border-top: 2.5px solid var(--p-olive-bar); }
+    .hidden { display: none !important; }
+
+    /* Pillar Classes (protected against Tailwind Play CDN late-injected .border cascade) */
+    .pillar-teal-card { border-top-width: 2.5px !important; border-top-color: var(--p-teal-bar) !important; }
+    .pillar-indigo-card { border-top-width: 2.5px !important; border-top-color: var(--p-indigo-bar) !important; }
+    .pillar-terra-card { border-top-width: 2.5px !important; border-top-color: var(--p-terra-bar) !important; }
+    .pillar-olive-card { border-top-width: 2.5px !important; border-top-color: var(--p-olive-bar) !important; }
 
     .pillar-teal-chip { background-color: var(--p-teal-bg); color: var(--p-teal-ink); border-color: var(--p-teal-border); }
     .pillar-indigo-chip { background-color: var(--p-indigo-bg); color: var(--p-indigo-ink); border-color: var(--p-indigo-border); }
@@ -195,11 +197,13 @@
       border-radius: 6px;
       user-select: none;
       cursor: pointer;
-      min-width: 82px;
+      min-width: 96px;
+      min-height: 1.5em;
+      overflow: hidden;
       display: inline-block;
       transition: background-color 0.15s ease, color 0.15s ease;
     }
-    p.recall-concealed, div.recall-concealed { display: block; }
+    p.recall-concealed { display: block; }
     .lp-sent-last {
       background-color: color-mix(in srgb, var(--p-indigo-bar) 9%, transparent);
       border-radius: 4px;
@@ -214,10 +218,57 @@
       font-size: 11px;
       font-weight: 500;
       font-style: normal;
-      color: var(--ink-muted);
+      white-space: nowrap;
+      color: var(--ink-secondary);
       letter-spacing: 0.01em;
     }
     .recall-concealed:hover { background-color: var(--border); }
+
+    /* Clean Editorial Markdown for AI Coach Replies */
+    .ai-sparkle {
+      background: linear-gradient(135deg, #4F46E5, #0D9488);
+      color: #FFFFFF;
+    }
+    .ai-md > * + * { margin-top: 0.65rem; }
+    .ai-md p { margin: 0; line-height: 1.72; }
+    .ai-md h2, .ai-md h3, .ai-md h4 { margin-top: 1rem; margin-bottom: 0.25rem; font-weight: 700; color: var(--ink-primary); line-height: 1.4; }
+    .ai-md h2 { font-size: 0.95rem; }
+    .ai-md h3, .ai-md h4 { font-size: 0.875rem; }
+    .ai-md ul, .ai-md ol { margin: 0.45rem 0; padding-left: 1.25rem; }
+    .ai-md ul { list-style-type: disc; }
+    .ai-md ol { list-style-type: decimal; }
+    .ai-md li { line-height: 1.68; margin-top: 0.2rem; }
+    .ai-md blockquote {
+      margin: 0.6rem 0;
+      padding: 0.5rem 0.85rem;
+      border-left: 3px solid var(--p-indigo-bar);
+      background-color: var(--bg-subtle);
+      border-radius: 0 0.75rem 0.75rem 0;
+      color: var(--ink-primary);
+      line-height: 1.7;
+    }
+    .ai-md pre {
+      margin: 0.6rem 0;
+      padding: 0.75rem 0.9rem;
+      border-radius: 0.85rem;
+      border: 1px solid var(--border);
+      background-color: var(--bg-subtle);
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: inherit;
+      font-size: 0.875rem;
+      line-height: 1.72;
+      color: var(--ink-primary);
+    }
+    .ai-md code {
+      border-radius: 0.35rem;
+      padding: 0.1rem 0.35rem;
+      font-size: 0.8rem;
+      background-color: var(--bg-hover);
+      color: var(--ink-primary);
+    }
+    .ai-md pre code { background: transparent; padding: 0; font-size: inherit; }
+    .ai-md hr { border: 0; border-top: 1px solid var(--border); margin: 0.85rem 0; }
 
     .pacer-fill { background-color: var(--pacer-fill); transition: width 0.25s linear, background-color 1.2s ease; }
     .pacer-overtime { background-color: var(--pacer-over); }
@@ -320,14 +371,15 @@
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-    .safe-top { padding-top: env(safe-area-inset-top); }
-    .safe-bottom { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+    .safe-top { padding-top: env(safe-area-inset-top) !important; }
+    .safe-top-pad { padding-top: calc(0.875rem + env(safe-area-inset-top)) !important; }
+    .safe-bottom { padding-bottom: calc(1rem + env(safe-area-inset-bottom)) !important; }
     .main-bottom-pad { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
     @media (min-width: 768px) {
       .main-bottom-pad { padding-bottom: 3rem; }
     }
     @media (max-width: 640px) {
-      .input-calm { font-size: 16px; }
+      .input-calm, #ai-chat-input, #cmdk-input, #ai-target-story-mobile { font-size: 16px !important; }
     }
     @media (hover: none) and (pointer: coarse) {
       .kbd-hint { display: none !important; }
@@ -402,8 +454,8 @@
 
         <!-- Desktop Center Nav -->
         <nav class="surface-subtle hidden items-center gap-1 rounded-xl p-1 text-xs font-semibold md:flex" aria-label="Main views">
-          <button id="tab-memorize" data-view="memorize" class="view-tab tab-pill-active rounded-lg px-3.5 py-1.5 transition">Memorize</button>
-          <button id="tab-practice" data-view="practice" class="view-tab tab-pill-idle rounded-lg px-3.5 py-1.5 transition">Drill &amp; TMAY</button>
+          <button id="tab-memorize" data-view="memorize" class="view-tab tab-pill-active rounded-lg px-3.5 py-1.5 transition" aria-current="page">Memorize</button>
+          <button id="tab-practice" data-view="practice" class="view-tab tab-pill-idle rounded-lg px-3.5 py-1.5 transition">Practice</button>
           <button id="tab-matrix" data-view="matrix" class="view-tab tab-pill-idle rounded-lg px-3.5 py-1.5 transition">16 LP Map</button>
         </nav>
 
@@ -439,10 +491,6 @@
                 <span>Coaching Cues</span>
               </span>
               <span id="lang-label" class="ink-muted">EN + JP</span>
-            </button>
-            <button id="ai-chat-btn" type="button" class="btn-quiet flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium" role="menuitem">
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-              <span>AI Story Coach Chat</span>
             </button>
             <button id="new-story-btn" type="button" class="btn-quiet flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium" role="menuitem">
               <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -481,8 +529,8 @@
         <!-- TOP MODE BAR: Prep vs. Loop Pocket Mode + SRS Due Count -->
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="surface-subtle inline-flex rounded-xl p-1 text-xs font-semibold" role="tablist" aria-label="Study mode">
-            <button id="mem-mode-prep" data-mem-mode="prep" class="mem-mode-btn tab-pill-active rounded-lg px-3.5 py-2 transition">Prep Study</button>
-            <button id="mem-mode-loop" data-mem-mode="loop" class="mem-mode-btn tab-pill-idle rounded-lg px-3.5 py-2 transition">Loop Cheat Sheet</button>
+            <button id="mem-mode-prep" type="button" role="tab" aria-selected="true" data-mem-mode="prep" class="mem-mode-btn tab-pill-active rounded-lg px-3.5 py-2 transition">Prep Study</button>
+            <button id="mem-mode-loop" type="button" role="tab" aria-selected="false" data-mem-mode="loop" class="mem-mode-btn tab-pill-idle rounded-lg px-3.5 py-2 transition">Loop Cheat Sheet</button>
           </div>
 
           <div class="flex items-center gap-2">
@@ -759,9 +807,9 @@
                   <h2 class="text-base font-bold ink-primary">Live Voice Mock Interview</h2>
                   <span id="mock-turn-badge" class="pillar-indigo-chip rounded-full border px-2.5 py-0.5 text-[11px] font-semibold">Ready</span>
                 </div>
-                <p class="mt-1 text-xs ink-secondary">No auto-cutoff — 詰まったり考え込んでも面接官は途中で割り込みません。話し終えたら「Done Speaking」を押してください。</p>
+                <p id="mock-subtitle" class="mt-1 text-xs ink-secondary">No auto-cutoff — pause freely to think; tap "Done Speaking" when your turn ends.</p>
               </div>
-              <button id="mock-restart-btn" type="button" class="btn-ghost h-9 rounded-xl px-3 text-xs font-semibold">New Mock</button>
+              <button id="mock-restart-btn" type="button" class="btn-ghost hidden h-9 rounded-xl px-3 text-xs font-semibold">New Mock</button>
             </div>
 
             <div class="surface-subtle flex flex-wrap items-center gap-2 rounded-xl border p-3 text-xs">
@@ -777,7 +825,7 @@
             </div>
 
             <!-- Live Interview Conversation Feed -->
-            <div id="mock-feed" class="min-h-[180px] max-h-[420px] space-y-3 overflow-y-auto rounded-2xl border p-4" style="border-color: var(--border); background-color: var(--bg-canvas);">
+            <div id="mock-feed" class="min-h-[180px] max-h-[420px] space-y-3 overflow-y-auto rounded-2xl border p-4" style="border-color: var(--border); background-color: var(--bg-base);">
               <div class="py-6 text-center text-xs ink-muted space-y-1.5">
                 <p class="font-semibold ink-secondary">本番と同じ「質問 → 回答 → 深掘り」の連続音声ロールプレイ</p>
                 <p>途中で採点やアドバイスは挟まず、面接終了後にまとめて Bar Raiser デブリーフを出します。</p>
@@ -867,7 +915,7 @@
         </button>
         <button data-view="practice" class="mobile-view-tab flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ink-muted">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
-          <span>Drill</span>
+          <span>Practice</span>
         </button>
         <button data-view="matrix" class="mobile-view-tab flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ink-muted">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
@@ -882,7 +930,7 @@
     <div id="drawer-backdrop" class="fixed inset-0 backdrop-blur-[2px]" style="background-color: var(--backdrop);"></div>
     <aside class="surface fixed inset-y-0 right-0 flex w-full max-w-2xl flex-col border-l shadow-2xl">
       <!-- Slim Header -->
-      <div id="drawer-header-bar" class="safe-top flex items-start justify-between gap-2 border-b px-4 py-3.5 sm:px-6" style="border-color: var(--border);">
+      <div id="drawer-header-bar" class="safe-top-pad flex items-start justify-between gap-2 border-b px-4 pb-3.5 sm:px-6" style="border-color: var(--border);">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <span id="drawer-pillar-pill" class="rounded-full border px-2 py-0.5 text-[11px] font-semibold"></span>
@@ -979,9 +1027,9 @@
           <!-- CLEAN 3-TAB DEEP WORKSPACE (Only 1 visible at a time -> 60% less scroll) -->
           <div class="space-y-3">
             <div class="surface-subtle grid grid-cols-3 rounded-xl p-1 text-xs font-semibold" role="tablist" aria-label="Study workspace">
-              <button data-ws="script" class="drawer-ws-tab tab-pill-active h-9 rounded-lg transition">Script &amp; Audio</button>
-              <button data-ws="probes" class="drawer-ws-tab tab-pill-idle h-9 rounded-lg transition">Probes (4)</button>
-              <button data-ws="coach" class="drawer-ws-tab tab-pill-idle h-9 rounded-lg transition">AI Coach</button>
+              <button data-ws="script" role="tab" aria-selected="true" class="drawer-ws-tab tab-pill-active h-9 rounded-lg transition">Script &amp; Audio</button>
+              <button id="drawer-probes-tab" data-ws="probes" role="tab" aria-selected="false" class="drawer-ws-tab tab-pill-idle h-9 rounded-lg transition">Probes</button>
+              <button data-ws="coach" role="tab" aria-selected="false" class="drawer-ws-tab tab-pill-idle h-9 rounded-lg transition">AI Coach</button>
             </div>
 
             <!-- Workspace A: Distraction-Free Script & Shadow Audio -->
@@ -1003,18 +1051,18 @@
         </div>
 
         <!-- TAB 2: POWER EDITOR (AUTO-SAVING LP ANGLES + ADD LP + QUICK PASTE) -->
-        <form id="dpanel-edit" class="hidden space-y-4">
+        <form id="dpanel-edit" class="safe-bottom hidden space-y-4">
           <div class="surface-subtle sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs shadow-sm">
             <span id="edit-word-stats" class="tabular font-medium ink-secondary">0 words · ~0:00</span>
             <button type="submit" class="btn-primary h-9 rounded-lg px-4 text-xs font-semibold">Save Changes</button>
           </div>
           <div class="grid gap-3 sm:grid-cols-3">
             <div class="sm:col-span-2">
-              <label class="mb-1 block text-xs font-semibold ink-secondary">Title</label>
+              <label for="edit-title" class="mb-1 block text-xs font-semibold ink-secondary">Title</label>
               <input id="edit-title" type="text" class="input-calm w-full rounded-xl px-3 py-2 text-sm font-medium" />
             </div>
             <div>
-              <label class="mb-1 block text-xs font-semibold ink-secondary">Pillar</label>
+              <label for="edit-cluster" class="mb-1 block text-xs font-semibold ink-secondary">Pillar</label>
               <select id="edit-cluster" class="input-calm w-full rounded-xl px-3 py-2 text-xs font-semibold">
                 <option value="Customer & Product">Customer &amp; Product</option>
                 <option value="Scale & Architecture">Scale &amp; Architecture</option>
@@ -1026,29 +1074,29 @@
 
           <div class="grid gap-3 sm:grid-cols-2">
             <div>
-              <label class="mb-1 block text-xs font-semibold ink-secondary">Key Metric</label>
+              <label for="edit-metric" class="mb-1 block text-xs font-semibold ink-secondary">Key Metric</label>
               <input id="edit-metric" type="text" class="input-calm w-full rounded-xl px-3 py-2 text-sm font-medium" />
             </div>
             <div>
-              <label class="mb-1 block text-xs font-semibold ink-secondary">1-Line Hook</label>
+              <label for="edit-hook" class="mb-1 block text-xs font-semibold ink-secondary">1-Line Hook</label>
               <input id="edit-hook" type="text" class="input-calm w-full rounded-xl px-3 py-2 text-sm italic" />
             </div>
           </div>
 
           <div>
-            <label class="mb-1 block text-xs font-semibold ink-secondary">Short Context</label>
+            <label for="edit-context" class="mb-1 block text-xs font-semibold ink-secondary">Short Context</label>
             <input id="edit-context" type="text" class="input-calm w-full rounded-xl px-3 py-2 text-xs" />
           </div>
 
           <div class="space-y-2">
-            <label class="block text-xs font-semibold ink-secondary">Core 3-Step Spine (Unchanged across LPs)</label>
+            <label for="edit-beat-0" class="block text-xs font-semibold ink-secondary">Core 3-Step Spine (Unchanged across LPs)</label>
             <input id="edit-beat-0" type="text" placeholder="Step 1" class="input-calm w-full rounded-xl px-3 py-2 text-xs" />
             <input id="edit-beat-1" type="text" placeholder="Step 2" class="input-calm w-full rounded-xl px-3 py-2 text-xs" />
             <input id="edit-beat-2" type="text" placeholder="Step 3" class="input-calm w-full rounded-xl px-3 py-2 text-xs" />
           </div>
 
           <div>
-            <label class="mb-1 block text-xs font-semibold ink-secondary">Default Closing Lesson</label>
+            <label for="edit-close" class="mb-1 block text-xs font-semibold ink-secondary">Default Closing Lesson</label>
             <input id="edit-close" type="text" class="input-calm w-full rounded-xl px-3 py-2 text-xs" />
           </div>
 
@@ -1057,7 +1105,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-xs font-bold ink-primary">LP Angle Tweak</span>
               <div class="flex flex-wrap items-center gap-1.5">
-                <select id="edit-angle-lp-select" class="input-calm h-8 rounded-lg px-2.5 text-xs font-semibold"></select>
+                <select id="edit-angle-lp-select" class="input-calm h-8 rounded-lg px-2.5 text-xs font-semibold" aria-label="LP to edit"></select>
                 <select id="edit-angle-role-select" class="input-calm h-8 rounded-lg px-2 text-xs font-semibold" aria-label="LP role">
                   <option value="Primary">Primary</option>
                   <option value="Backup">Backup</option>
@@ -1067,19 +1115,19 @@
               </div>
             </div>
             <div id="edit-add-lp-row" class="hidden flex-wrap items-center gap-2 border-t pt-2" style="border-color: var(--border);">
-              <select id="edit-new-lp-select" class="input-calm h-8 flex-1 rounded-lg px-2.5 text-xs font-semibold"></select>
+              <select id="edit-new-lp-select" class="input-calm h-8 flex-1 rounded-lg px-2.5 text-xs font-semibold" aria-label="New LP to add"></select>
               <button id="edit-add-lp-confirm" type="button" class="btn-primary h-8 rounded-lg px-3 text-xs font-semibold">Add</button>
             </div>
             <div>
-              <label class="text-xs font-medium ink-secondary">Angle Cue (JP/EN 1-line note)</label>
+              <label for="edit-angle-jp" class="text-xs font-medium ink-secondary">Angle Cue (JP/EN 1-line note)</label>
               <input id="edit-angle-jp" type="text" class="input-calm mt-1 w-full rounded-xl px-3 py-2 text-xs" />
             </div>
             <div>
-              <label class="text-xs font-medium ink-secondary">Opening Shift (English, first 10s)</label>
+              <label for="edit-angle-lead" class="text-xs font-medium ink-secondary">Opening Shift (English, first 10s)</label>
               <input id="edit-angle-lead" type="text" class="input-calm mt-1 w-full rounded-xl px-3 py-2 text-xs" />
             </div>
             <div>
-              <label class="text-xs font-medium ink-secondary">Closing Lesson Shift (English, last 10s)</label>
+              <label for="edit-angle-close" class="text-xs font-medium ink-secondary">Closing Lesson Shift (English, last 10s)</label>
               <input id="edit-angle-close" type="text" class="input-calm mt-1 w-full rounded-xl px-3 py-2 text-xs" />
             </div>
           </div>
@@ -1118,7 +1166,7 @@
         </form>
 
         <!-- TAB 3: MEMO -->
-        <div id="dpanel-memo" class="hidden space-y-3">
+        <div id="dpanel-memo" class="safe-bottom hidden space-y-3">
           <p class="text-xs ink-secondary">Personal notes, phrasing tweaks, and metrics to verify. Auto-saved locally.</p>
           <textarea id="edit-memo" rows="10" class="input-calm w-full rounded-2xl p-4 text-sm leading-relaxed" placeholder="Write your notes here..."></textarea>
           <div class="flex items-center justify-between text-xs ink-muted">
@@ -1183,7 +1231,7 @@
   </div>
 
   <!-- ==================== BACKUP, SYNC & ADVANCED SETTINGS MODAL ==================== -->
-  <div id="data-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="data-modal-title">
+  <div id="data-modal" class="fixed inset-0 z-[65] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="data-modal-title">
     <div id="data-modal-backdrop" class="fixed inset-0 backdrop-blur-[2px]" style="background-color: var(--backdrop);"></div>
     <div class="surface relative z-10 max-h-[88vh] w-full max-w-md overflow-y-auto rounded-2xl border p-5 shadow-2xl">
       <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--border);">
@@ -1220,13 +1268,13 @@
   </div>
 
   <!-- ==================== GEMINI-STYLE AI COACH CHAT MODAL ==================== -->
-  <div id="ai-chat-modal" class="fixed inset-0 z-[60] hidden items-center justify-center p-2 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="ai-chat-title">
+  <div id="ai-chat-modal" class="fixed inset-0 z-[60] hidden items-center justify-center p-0 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="ai-chat-title">
     <div id="ai-chat-backdrop" class="fixed inset-0 backdrop-blur-[2px]" style="background-color: var(--backdrop);"></div>
-    <section class="surface relative z-10 flex h-[90vh] max-h-[820px] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border shadow-2xl">
+    <section class="surface relative z-10 flex h-[100dvh] w-full max-w-3xl flex-col overflow-hidden rounded-none border-0 shadow-2xl sm:h-[88dvh] sm:max-h-[820px] sm:rounded-3xl sm:border">
       <!-- Minimal Gemini-style Top Bar -->
-      <header class="flex items-center justify-between gap-2 border-b px-4 py-3 sm:px-5" style="border-color: var(--border);">
+      <header class="safe-top-pad flex items-center justify-between gap-2 border-b px-4 pb-3 sm:px-5 sm:pt-3" style="border-color: var(--border);">
         <div class="flex min-w-0 items-center gap-2.5">
-          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold" style="background: linear-gradient(135deg, var(--p-indigo-bar), var(--p-teal-bar)); color: #fff;">✦</span>
+          <span class="ai-sparkle flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold" aria-hidden="true">✦</span>
           <div class="min-w-0">
             <h2 id="ai-chat-title" class="truncate text-sm font-bold ink-primary">AI Coach</h2>
           </div>
@@ -1243,7 +1291,7 @@
 
       <!-- Mobile Story Focus Selector (compact) -->
       <div class="border-b px-4 py-2 sm:hidden" style="border-color: var(--border);">
-        <select id="ai-target-story-mobile" class="input-calm h-8 w-full rounded-full px-3 text-[11px] font-medium" aria-label="Optional story focus"></select>
+        <select id="ai-target-story-mobile" class="input-calm h-9 w-full rounded-full px-3 text-xs font-medium" aria-label="Optional story focus"></select>
       </div>
 
       <!-- Spacious Message Stream + Gemini Empty Welcome State -->
@@ -1251,54 +1299,43 @@
         <div id="ai-chat-welcome" class="mx-auto flex h-full max-w-xl flex-col justify-center py-6 space-y-5">
           <div class="space-y-1.5">
             <div class="inline-flex items-center gap-2 text-xs font-semibold" style="color: var(--p-indigo-ink);">
-              <span>✦</span>
+              <span aria-hidden="true">✦</span>
               <span>Full Story Bank &amp; TMAY Loaded</span>
             </div>
-            <h3 class="text-2xl font-bold tracking-tight ink-primary sm:text-3xl">何でも相談してください</h3>
-            <p class="text-xs leading-relaxed ink-secondary sm:text-sm">特定のストーリーや LP の評価、Bar Raiser の想定質問、英語表現のブラッシュアップまで自由に話しかけられます。</p>
+            <h3 id="ai-welcome-heading" class="text-2xl font-bold tracking-tight ink-primary sm:text-3xl">何でも相談してください</h3>
+            <p id="ai-welcome-sub" class="text-xs leading-relaxed ink-secondary sm:text-sm">特定のストーリーや LP の評価、Bar Raiser の想定質問、英語表現のブラッシュアップまで自由に話しかけられます。</p>
           </div>
-          <div id="ai-chat-quick-prompts" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button type="button" data-ai-quick="今のストーリー全体を見て、Amazon面接で弱いLPや穴があれば辛口で教えて" class="surface-subtle hover:opacity-90 rounded-2xl border p-3.5 text-left transition">
-              <div class="text-xs font-semibold ink-primary">ストーリー全体の弱点チェック</div>
-              <div class="mt-0.5 text-[11px] ink-muted">16 LP カバー率と Bar Raiser 目線の穴を診断</div>
-            </button>
-            <button type="button" data-ai-quick="今開いている（または注目中の）ストーリーのLPアングル、今の文章で本当に刺さる？改善案も教えて" class="surface-subtle hover:opacity-90 rounded-2xl border p-3.5 text-left transition">
-              <div class="text-xs font-semibold ink-primary">LP アングルの刺さり具合</div>
-              <div class="mt-0.5 text-[11px] ink-muted">今の文章で本当に証明できているか辛口レビュー</div>
-            </button>
-            <button type="button" data-ai-quick="Bar Raiser ならどのポイントを一番厳しく深掘りしてくる？想定問答も出して" class="surface-subtle hover:opacity-90 rounded-2xl border p-3.5 text-left transition">
-              <div class="text-xs font-semibold ink-primary">Bar Raiser 深掘り予想</div>
-              <div class="mt-0.5 text-[11px] ink-muted">厳しい追撃質問と切り返し案をシミュレーション</div>
-            </button>
-            <button type="button" data-ai-quick="もっと自然で簡潔なネイティブ英語にブラッシュアップして。エディタに反映できるドラフトも作って" class="surface-subtle hover:opacity-90 rounded-2xl border p-3.5 text-left transition">
-              <div class="text-xs font-semibold ink-primary">英語スクリプトを自然に改善</div>
-              <div class="mt-0.5 text-[11px] ink-muted">ネイティブ表現へ磨き上げ＋エディタ反映案</div>
-            </button>
-          </div>
+          <div id="ai-chat-quick-prompts" class="grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
         </div>
 
         <div id="ai-chat-messages" class="mx-auto max-w-2xl space-y-6" role="log" aria-live="polite"></div>
       </div>
 
       <!-- Gemini-Style Floating Pill Composer -->
-      <div class="px-3 pb-3 pt-2 sm:px-6 sm:pb-5">
+      <div class="safe-bottom px-3 pt-2 sm:px-6">
         <div class="mx-auto max-w-2xl space-y-2">
           <!-- Optional Draft Apply Banner (shown only when AI produces a story draft) -->
           <div id="ai-draft-banner" class="pillar-indigo-chip hidden items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-xs">
-            <span id="ai-draft-banner-text" class="truncate font-medium">Draft ready</span>
-            <button id="ai-apply-draft-btn" type="button" class="btn-primary h-8 shrink-0 rounded-xl px-3 text-xs font-semibold" disabled>Apply to Editor</button>
+            <div class="min-w-0 flex-1">
+              <div id="ai-draft-banner-text" class="truncate font-semibold">Draft ready</div>
+              <div id="ai-draft-banner-fields" class="truncate text-[11px] opacity-80"></div>
+            </div>
+            <div class="flex shrink-0 items-center gap-1.5">
+              <button id="ai-apply-draft-btn" type="button" class="btn-primary h-8 rounded-xl px-3 text-xs font-semibold" disabled>Apply to Editor</button>
+              <button id="ai-draft-dismiss-btn" type="button" class="btn-ghost flex h-8 w-8 items-center justify-center rounded-xl text-xs" aria-label="Dismiss draft" title="Dismiss draft">✕</button>
+            </div>
           </div>
 
           <form id="ai-chat-form" class="surface-subtle rounded-3xl border px-3.5 pb-2.5 pt-3 shadow-sm transition focus-within:ring-2" style="border-color: var(--border); --tw-ring-color: color-mix(in srgb, var(--p-indigo-bar) 35%, transparent);">
             <label for="ai-chat-input" class="sr-only">Ask AI Coach</label>
-            <textarea id="ai-chat-input" rows="1" class="w-full resize-none bg-transparent px-1 text-sm leading-relaxed ink-primary outline-none placeholder:opacity-60" style="max-height: 168px;" placeholder="AI Coach に相談する（例: AI passenger の Frugality 今の文章でいいかな？）"></textarea>
+            <textarea id="ai-chat-input" rows="1" class="w-full resize-none bg-transparent px-1 text-sm leading-relaxed ink-primary outline-none placeholder:opacity-60" style="max-height: 168px;" placeholder="Ask anything about your stories, LPs, or English phrasing..."></textarea>
             <div class="mt-2 flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5">
-                <button id="ai-chat-mic-lang" type="button" class="btn-ghost h-8 rounded-full px-2.5 text-[11px] font-semibold" title="音声入力の言語を切替 (日本語 / English)">JP</button>
+                <button id="ai-chat-mic-lang" type="button" class="btn-ghost h-8 rounded-full px-2.5 text-[11px] font-semibold" title="Switch voice input language (JP / EN)">JP</button>
                 <span id="ai-chat-status" class="truncate text-[11px] ink-muted" role="status"></span>
               </div>
               <div class="flex items-center gap-1.5">
-                <button id="ai-chat-mic-btn" type="button" class="btn-ghost flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition" aria-label="Real-time voice input" title="マイクでリアルタイム音声入力">
+                <button id="ai-chat-mic-btn" type="button" class="btn-ghost flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition" aria-label="Real-time voice input" aria-pressed="false" title="Real-time voice input">
                   <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
                   <span id="ai-chat-mic-label" class="hidden sm:inline"></span>
                 </button>
@@ -1813,7 +1850,7 @@
       } catch (e) { return null; }
     }
 
-    let storageWarned = false;
+    let legacyKeysCleaned = false;
     function savePersisted() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -1833,11 +1870,14 @@
           srs: state.srs,
           globalMemo: state.globalMemo
         }));
-      } catch (e) {
-        if (!storageWarned) {
-          storageWarned = true;
-          showToast('Storage quota reached — export a JSON backup');
+        if (!legacyKeysCleaned) {
+          legacyKeysCleaned = true;
+          LEGACY_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch (err) {} });
         }
+        return true;
+      } catch (e) {
+        showToast('Storage full — export a JSON backup now');
+        return false;
       }
     }
 
@@ -1996,10 +2036,23 @@
       else delete state.usedInLoop[id];
     }
     function escapeHtml(str) {
-      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
     function roleWeight(role) { return role === 'Primary' ? 1 : role === 'Backup' ? 2 : 3; }
     function formatClock(sec) { return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+
+    function syncBodyScrollLock() {
+      const anyOpen = Boolean(state.drawerStoryId) ||
+        !document.getElementById('cmdk-modal').classList.contains('hidden') ||
+        !document.getElementById('ai-chat-modal').classList.contains('hidden') ||
+        !document.getElementById('data-modal').classList.contains('hidden');
+      document.body.classList.toggle('overflow-hidden', anyOpen);
+    }
 
     function applyTheme() {
       document.documentElement.setAttribute('data-theme', state.theme);
@@ -2010,7 +2063,7 @@
       if (el1) el1.textContent = lbl;
       if (el2) el2.textContent = lbl;
       const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', state.theme === 'dark' ? '#141417' : '#FAF8F5');
+      if (metaTheme) metaTheme.setAttribute('content', state.theme === 'dark' ? '#121216' : '#FAF8F5');
     }
 
     function getLpDescriptionText(lp) {
@@ -2075,9 +2128,9 @@
 
     function unlockTtsAudioContext() {
       const ctx = getOrCreateTtsAudioCtx();
-      if (!ctx) return;
+      if (!ctx || ctx.state === 'closed') return;
       try {
-        if (ctx.state === 'suspended') {
+        if (ctx.state !== 'running') {
           ctx.resume().catch(() => {});
         }
         const buf = ctx.createBuffer(1, 1, 22050);
@@ -2086,6 +2139,36 @@
         src.connect(ctx.destination);
         src.start(0);
       } catch (e) {}
+    }
+
+    function stopAllAudioOutput({ resetMockSpeaking = true } = {}) {
+      stopScriptTts(false);
+      document.querySelectorAll('audio').forEach(a => {
+        try { if (!a.paused) a.pause(); } catch (e) {}
+      });
+      if (resetMockSpeaking && typeof mockSession !== 'undefined' && mockSession.phase === 'speaking_q') {
+        mockSession.phase = mockSession.completed ? 'done' : 'ready';
+        if (typeof renderMockInterviewUi === 'function') renderMockInterviewUi();
+      }
+    }
+
+    function hasActiveSpeechCapture() {
+      return Boolean(speechCoach && (speechCoach.recording || speechCoach.starting || speechCoach.stopping));
+    }
+
+    function stopAllMicrophones(silent = true, { abortMockNetwork = false } = {}) {
+      if (hasActiveSpeechCapture()) cancelSpeechRecording(silent);
+      if (typeof mockSession !== 'undefined') {
+        if (abortMockNetwork) {
+          mockSession.runId += 1;
+          if (mockSession.abortCtrl) {
+            try { mockSession.abortCtrl.abort(); } catch (e) {}
+            mockSession.abortCtrl = null;
+          }
+        }
+        if (typeof cancelMockRecording === 'function') cancelMockRecording(silent);
+      }
+      if (typeof stopAiChatVoiceInput === 'function') stopAiChatVoiceInput(true);
     }
 
     function primeTtsAudioOnGesture() {
@@ -2290,9 +2373,10 @@
         }
         offset += 8 + size + (size % 2);
       }
-      if (audioFormat !== 1 || bitsPerSample !== 16 || dataOffset < 0 || dataLength <= 0) return null;
+      if (audioFormat !== 1 || bitsPerSample !== 16 || channels < 1 || sampleRate < 1 || dataOffset < 0 || dataLength <= 0) return null;
       const blockAlign = channels * 2;
       const totalFrames = Math.floor(dataLength / blockAlign);
+      if (totalFrames < 1) return null;
       return {
         channels,
         sampleRate,
@@ -2403,7 +2487,9 @@
             best = gap;
           }
         }
-        const chosen = best ? best.snap : Math.max(minTime + 0.2, Math.min(duration - 0.2, est));
+        const maxAllowed = Math.max(minTime + 0.05, duration - 0.05 * (plan.queue.length - i));
+        const rawChosen = best ? best.snap : Math.max(minTime + 0.05, Math.min(maxAllowed, est));
+        const chosen = Math.min(maxAllowed, Math.max(minTime + 0.05, rawChosen));
         snappedStarts.push(chosen);
         minTime = chosen;
       }
@@ -2473,6 +2559,9 @@
           scriptTts.webAudioSource.playbackRate.setValueAtTime(state.ttsRate, now);
         } catch (e) {}
       }
+      if (typeof scriptTts.streamApplyRate === 'function') {
+        try { scriptTts.streamApplyRate(state.ttsRate); } catch (e) {}
+      }
     }
 
     function buildWavFromPcmBytes(pcmBytes, sampleRate = 24000) {
@@ -2535,7 +2624,7 @@
       stopWebAudioPlayback();
       revokeCurrentSliceUrl();
       if (ttsAudio) { try { ttsAudio.pause(); } catch (e) {} }
-      if (ctx.state === 'suspended') {
+      if (ctx.state !== 'running' && ctx.state !== 'closed') {
         try { await ctx.resume(); } catch (e) {}
       }
       const voice = getTtsVoiceMeta(voiceId).id;
@@ -2586,6 +2675,19 @@
       let streamDone = false;
       let lastScheduledNode = null;
       let activePlaybackRate = state.ttsRate || 0.95;
+      scriptTts.streamApplyRate = (newRate) => {
+        if (scriptTts.runId !== runId || !newRate) return;
+        const now = ctx.currentTime;
+        if (startedPlayback) {
+          scriptTts.webAudioOffsetAtMark += (now - scriptTts.webAudioStartCtxTime) * scriptTts.webAudioRateAtMark;
+          scriptTts.webAudioStartCtxTime = now;
+          scriptTts.webAudioRateAtMark = newRate;
+        }
+        activePlaybackRate = newRate;
+        scriptTts.streamNodes.forEach(node => {
+          try { node.playbackRate.setValueAtTime(newRate, now); } catch (e) {}
+        });
+      };
 
       const schedulePcmBlock = (pcmU8) => {
         if (scriptTts.runId !== runId || !pcmU8 || pcmU8.byteLength < 2) return;
@@ -2617,6 +2719,8 @@
             }, 120);
           }
         } else if (nextCtxTime < now + 0.015) {
+          const stallDelta = (now + 0.02) - nextCtxTime;
+          scriptTts.webAudioStartCtxTime += stallDelta;
           nextCtxTime = now + 0.02;
         }
 
@@ -2695,8 +2799,8 @@
         streamDone = true;
         flushPending(true);
 
-        if (totalPcmBytes < 40) {
-          if (onError) onError(new Error('Empty audio stream'));
+        if (totalPcmBytes < 2400) {
+          if (onError) onError(new Error('Incomplete audio stream'));
           return;
         }
 
@@ -2762,7 +2866,7 @@
             if (onError) onError(err);
           });
       };
-      if (ctx.state === 'suspended') {
+      if (ctx.state !== 'running' && ctx.state !== 'closed') {
         ctx.resume().then(startDecode).catch(startDecode);
       } else {
         startDecode();
@@ -3007,6 +3111,7 @@
       scriptTts.queue = [];
       scriptTts.storyTimings = [];
       scriptTts.sliceStartSec = 0;
+      scriptTts.streamApplyRate = null;
       stopWebAudioPlayback();
       revokeCurrentSliceUrl();
       if (ttsAudio) {
@@ -3170,6 +3275,29 @@
         // Check if this specific slice/sentence was already cached earlier
         hasCachedNeuralTts(streamText, voiceId).then((isSliceCached) => {
           if (!scriptTts.active || scriptTts.runId !== runId) return;
+          // Estimate sentence timeline for streaming or cached mid-story suffix
+          let estAcc = 0;
+          const estTimings = streamQueue.map((item, idx) => {
+            const estDur = Math.max(1.0, item.text.length / 15.2);
+            const startSec = estAcc;
+            estAcc += estDur + (streamQueue[idx + 1] && streamQueue[idx + 1].secKey !== item.secKey ? 0.6 : 0.25);
+            return { mapKey: item.mapKey, startSec, endSec: estAcc };
+          });
+          const onSuffixProgress = (elapsedSec) => {
+            if (!scriptTts.active || scriptTts.runId !== runId || isSingle) return;
+            const found = estTimings.find(r => elapsedSec >= r.startSec && elapsedSec < r.endSec)
+              || estTimings[estTimings.length - 1];
+            if (found && found.mapKey !== scriptTts.currentKey) {
+              scriptTts.currentKey = found.mapKey;
+              syncScriptTtsUiInPlace(containerId);
+              const c = document.getElementById(containerId);
+              if (c) {
+                const el = c.querySelector('[data-sent-key="' + CSS.escape(found.mapKey) + '"]');
+                if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }
+              }
+            }
+          };
+
           if (isSliceCached) {
             fetchNeuralTtsBuffer(streamText, voiceId, ctrl ? ctrl.signal : undefined)
               .then(({ buffer, mimeType }) => {
@@ -3178,7 +3306,7 @@
                 scriptTts.loading = false;
                 scriptTts.currentKey = plan.queue[targetIdx].mapKey;
                 syncScriptTtsUiInPlace(containerId);
-                playWavBytesReliably(buffer, mimeType, runId, null, () => {
+                playWavBytesReliably(buffer, mimeType, runId, onSuffixProgress, () => {
                   if (scriptTts.active && scriptTts.runId === runId) stopScriptTts(false, isSingle);
                 }, () => {
                   if (scriptTts.active && scriptTts.runId === runId) stopScriptTts();
@@ -3190,15 +3318,6 @@
 
           scriptTts.loading = true;
           syncScriptTtsUiInPlace(containerId);
-
-          // Estimate sentence timeline during real-time streaming (avg ~14.5 chars/sec)
-          let estAcc = 0;
-          const estTimings = streamQueue.map((item, idx) => {
-            const estDur = Math.max(1.0, item.text.length / 15.2);
-            const startSec = estAcc;
-            estAcc += estDur + (streamQueue[idx + 1] && streamQueue[idx + 1].secKey !== item.secKey ? 0.6 : 0.25);
-            return { mapKey: item.mapKey, startSec, endSec: estAcc };
-          });
 
           streamNeuralTtsRealtime({
             text: streamText,
@@ -3212,20 +3331,7 @@
               scriptTts.currentKey = streamQueue[0].mapKey;
               syncScriptTtsUiInPlace(containerId);
             },
-            onProgress: (elapsedSec) => {
-              if (!scriptTts.active || scriptTts.runId !== runId || isSingle) return;
-              const found = estTimings.find(r => elapsedSec >= r.startSec && elapsedSec < r.endSec)
-                || estTimings[estTimings.length - 1];
-              if (found && found.mapKey !== scriptTts.currentKey) {
-                scriptTts.currentKey = found.mapKey;
-                syncScriptTtsUiInPlace(containerId);
-                const c = document.getElementById(containerId);
-                if (c) {
-                  const el = c.querySelector('[data-sent-key="' + CSS.escape(found.mapKey) + '"]');
-                  if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }
-                }
-              }
-            },
+            onProgress: onSuffixProgress,
             onComplete: () => {
               if (!scriptTts.active || scriptTts.runId !== runId) return;
               scriptTts.abortCtrl = null;
@@ -3249,6 +3355,8 @@
 
     function startScriptTts(story, startKey, containerId, forceSingle = null) {
       primeTtsAudioOnGesture();
+      stopAllMicrophones(true);
+      document.querySelectorAll('audio').forEach(a => { try { if (!a.paused) a.pause(); } catch (e) {} });
       const single = forceSingle !== null ? forceSingle : (Boolean(startKey) && state.ttsShadowMode);
       const plan = buildWholeStoryAudioPlan(story);
       if (!plan.queue.length) {
@@ -3418,9 +3526,28 @@
       errorByKey: {}
     };
 
+    function validateWorkerOrigin(raw) {
+      const value = String(raw || '').trim().replace(/\/+$/, '');
+      if (!value) return '';
+      try {
+        const parsed = new URL(value);
+        if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash) {
+          return null;
+        }
+        return parsed.origin;
+      } catch (e) {
+        return null;
+      }
+    }
+
     function getWorkerUrlOrDefault() {
       try {
-        return (localStorage.getItem(AI_WORKER_URL_KEY) || DEFAULT_AI_WORKER_URL).trim().replace(/\/+$/, '');
+        const stored = localStorage.getItem(AI_WORKER_URL_KEY);
+        if (stored) {
+          const valid = validateWorkerOrigin(stored);
+          if (valid) return valid;
+        }
+        return DEFAULT_AI_WORKER_URL;
       } catch (e) {
         return DEFAULT_AI_WORKER_URL;
       }
@@ -3510,11 +3637,15 @@
 
     function syncRecordingBarsAndPanels() {
       const drillBar = document.getElementById('drill-recording-bar');
+      const showDrillRec = speechCoach.recording && speechCoach.mode === 'drill';
       if (drillBar) {
-        const showDrillRec = speechCoach.recording && speechCoach.mode === 'drill';
         drillBar.classList.toggle('hidden', !showDrillRec);
         drillBar.classList.toggle('flex', showDrillRec);
       }
+      const pacerPauseBtn = document.getElementById('pacer-pause-btn');
+      const pacerResetBtn = document.getElementById('pacer-reset-btn');
+      if (pacerPauseBtn) pacerPauseBtn.classList.toggle('hidden', showDrillRec);
+      if (pacerResetBtn) pacerResetBtn.classList.toggle('hidden', showDrillRec);
 
       // Drawer sticky bottom practice dock state
       const recInDrawer = speechCoach.recording && speechCoach.mode === 'drawer' && state.drawerStoryId === speechCoach.storyId;
@@ -3544,8 +3675,8 @@
         showToast('Microphone recording is unavailable in this browser');
         return;
       }
-      stopScriptTts();
-      if (speechCoach.recording) cancelSpeechRecording(true);
+      stopAllAudioOutput();
+      stopAllMicrophones(true);
 
       const storyId = story ? story.id : 'TMAY';
       const key = mode + ':' + storyId;
@@ -3572,11 +3703,20 @@
         let recorder;
         try {
           const opts = preferredMime
-            ? (isMp4 ? { mimeType: preferredMime } : { mimeType: preferredMime, audioBitsPerSecond: 32000 })
-            : {};
+            ? { mimeType: preferredMime, audioBitsPerSecond: isMp4 ? 48000 : 32000 }
+            : { audioBitsPerSecond: 32000 };
           recorder = new MediaRecorder(stream, opts);
         } catch (err) {
           recorder = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
+        }
+
+        const audioTrack = stream.getAudioTracks()[0];
+        if (audioTrack) {
+          audioTrack.onended = () => {
+            if (speechCoach.recording && mySession === speechCoach.sessionId) {
+              stopAndEvaluateRecording();
+            }
+          };
         }
 
         speechCoach.stream = stream;
@@ -3653,6 +3793,15 @@
       if (!silent) showToast('Recording cancelled');
     }
 
+    function clearSpeechRetry(key) {
+      const prev = speechCoach.retryByKey[key];
+      if (prev && prev.audioUrl) {
+        const usedInResult = speechCoach.lastResultByKey[key] && speechCoach.lastResultByKey[key].audioUrl === prev.audioUrl;
+        if (!usedInResult) { try { URL.revokeObjectURL(prev.audioUrl); } catch (e) {} }
+      }
+      delete speechCoach.retryByKey[key];
+    }
+
     function stopAndEvaluateRecording() {
       if (!speechCoach.recording || speechCoach.stopping || !speechCoach.recorder) return;
       speechCoach.stopping = true;
@@ -3691,11 +3840,13 @@
         }
 
         if (!blob.size || blob.size < 1024 || durationSec < 2) {
+          clearSpeechRetry(key);
           speechCoach.errorByKey[key] = 'Recording was too short (<2s) or empty. Speak for at least a few seconds and try again.';
           syncRecordingBarsAndPanels();
           return;
         }
         if (blob.size > 3300000) {
+          clearSpeechRetry(key);
           const oversizedUrl = URL.createObjectURL(blob);
           speechCoach.retryByKey[key] = { blob, mimeType: detectedMime, durationSec, mode, storyId, targetLp, question, audioUrl: oversizedUrl, oversized: true };
           speechCoach.errorByKey[key] = 'Recording exceeded 3.3 MB (~2.5 min limit). You can still replay your take below, then record a tighter answer.';
@@ -3957,7 +4108,7 @@
               </div>
               <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 ${last.audioUrl ? `<audio controls src="${last.audioUrl}" class="w-full sm:w-60"></audio>` : ''}
-                ${story ? `<button type="button" data-coach-play-model="${story.id}" class="btn-ghost h-9 shrink-0 rounded-lg px-3 text-xs font-semibold" title="Play model English script for comparison">▶ Model</button>` : ''}
+                ${story ? `<button type="button" data-coach-play-model="${escapeHtml(story.id)}" class="btn-ghost h-9 shrink-0 rounded-lg px-3 text-xs font-semibold" title="Play model English script for comparison">▶ Model</button>` : ''}
               </div>
             </div>
 
@@ -4029,7 +4180,7 @@
         resultHtml = `
           <div class="surface rounded-xl border p-3.5 text-xs space-y-1.5">
             <div class="flex items-center justify-between">
-              <span class="font-bold ink-primary">Last Session Takeaway (${lastSaved.totalScore}/100)</span>
+              <span class="font-bold ink-primary">Last Session Takeaway (${Math.round(Number(lastSaved.totalScore) || 0)}/100)</span>
               <span class="ink-muted">${escapeHtml(lastSaved.lp || '')}</span>
             </div>
             ${lastSaved.nextAction ? `<div class="ink-primary"><strong>Focus:</strong> ${escapeHtml(lastSaved.nextAction)}</div>` : ''}
@@ -4041,7 +4192,7 @@
       const historyHtml = history.length > 0 ? `
         <div class="flex flex-wrap items-center gap-1.5 pt-1 text-xs ink-muted">
           <span>Trend:</span>
-          ${history.slice(-6).map((h, i, arr) => `<span class="tabular rounded-md border px-1.5 py-0.5 font-semibold ${i === arr.length - 1 ? 'ink-primary' : ''}" style="border-color: var(--border); background-color: var(--bg-surface);">${h.totalScore}</span>`).join('<span>→</span>')}
+          ${history.slice(-6).map((h, i, arr) => `<span class="tabular rounded-md border px-1.5 py-0.5 font-semibold ${i === arr.length - 1 ? 'ink-primary' : ''}" style="border-color: var(--border); background-color: var(--bg-surface);">${Math.round(Number(h.totalScore) || 0)}</span>`).join('<span>→</span>')}
         </div>
       ` : '';
 
@@ -4132,9 +4283,11 @@
     function renderMemorize() {
       const isLoop = state.memMode === 'loop';
       document.querySelectorAll('.mem-mode-btn').forEach(btn => {
-        btn.className = btn.dataset.memMode === state.memMode
+        const active = btn.dataset.memMode === state.memMode;
+        btn.className = active
           ? 'mem-mode-btn tab-pill-active rounded-lg px-3.5 py-2 transition'
           : 'mem-mode-btn tab-pill-idle rounded-lg px-3.5 py-2 transition';
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
       });
       document.getElementById('today-focus-card').classList.toggle('hidden', isLoop);
       document.getElementById('loop-mode-banner').classList.toggle('hidden', !isLoop);
@@ -4160,17 +4313,17 @@
           const hookMask = state.recallCardsMode && !state.revealedCardFields.has(s.id + ':hook') ? 'recall-concealed' : '';
           const metMask = state.recallCardsMode && !state.revealedCardFields.has(s.id + ':metric') ? 'recall-concealed' : '';
           return `
-            <div tabindex="0" role="button" data-open-drawer="${s.id}" data-open-lp="${escapeHtml(primaryLp ? primaryLp.lp : '')}" class="surface-subtle pillar-${meta.color}-card group flex cursor-pointer flex-col justify-between rounded-xl border p-3.5 text-left transition hover:shadow-sm">
+            <div tabindex="0" role="button" data-open-drawer="${escapeHtml(s.id)}" data-open-lp="${escapeHtml(primaryLp ? primaryLp.lp : '')}" class="surface-subtle pillar-${meta.color}-card group flex cursor-pointer flex-col justify-between rounded-xl border p-3.5 text-left transition hover:shadow-sm">
               <div>
                 <div class="flex items-center justify-between gap-2">
-                  <span class="pillar-${meta.color}-chip rounded-full border px-2 py-0.5 text-[11px] font-semibold">${s.num} · ${escapeHtml(meta.short)}</span>
+                  <span class="pillar-${meta.color}-chip rounded-full border px-2 py-0.5 text-[11px] font-semibold">${escapeHtml(s.num)} · ${escapeHtml(meta.short)}</span>
                   <span class="text-xs font-semibold ink-muted group-hover:underline">Study</span>
                 </div>
                 <div class="mt-2 text-sm font-bold ink-primary">${escapeHtml(s.title)}</div>
-                <div data-reveal-card-field="${s.id}:hook" class="mt-1 text-xs italic ink-secondary ${hookMask}">${escapeHtml(s.hook)}</div>
+                <div data-reveal-card-field="${escapeHtml(s.id)}:hook" class="mt-1 text-xs italic ink-secondary ${hookMask}">${escapeHtml(s.hook)}</div>
               </div>
               <div class="mt-2.5 flex items-center justify-between border-t pt-2 text-xs" style="border-color: var(--border);">
-                <span data-reveal-card-field="${s.id}:metric" class="tabular font-medium ink-primary ${metMask}">${escapeHtml(s.metric)}</span>
+                <span data-reveal-card-field="${escapeHtml(s.id)}:metric" class="tabular font-medium ink-primary ${metMask}">${escapeHtml(s.metric)}</span>
                 <span class="ink-muted">${s.lps.length} LPs</span>
               </div>
             </div>
@@ -4230,23 +4383,23 @@
         ` : '';
 
         return `
-          <article tabindex="0" role="button" data-open-drawer="${story.id}" data-open-lp="${escapeHtml(matchedLpObj ? matchedLpObj.lp : (story.lps[0]?.lp || ''))}" class="story-card surface pillar-${meta.color}-card ${used ? 'card-used' : ''} group flex cursor-pointer flex-col justify-between rounded-2xl border p-4 shadow-sm">
+          <article tabindex="0" role="button" data-open-drawer="${escapeHtml(story.id)}" data-open-lp="${escapeHtml(matchedLpObj ? matchedLpObj.lp : (story.lps[0]?.lp || ''))}" class="story-card surface pillar-${meta.color}-card ${used ? 'card-used' : ''} group flex cursor-pointer flex-col justify-between rounded-2xl border p-4 shadow-sm">
             <div>
               <div class="flex items-center justify-between gap-2">
-                <span class="tabular text-xs font-bold ink-muted">${story.num}</span>
+                <span class="tabular text-xs font-bold ink-muted">${escapeHtml(story.num)}</span>
                 <div class="flex items-center gap-1.5">
                   ${used ? `<span class="rounded-full px-2 py-0.5 text-[11px] font-semibold" style="background-color: var(--amber-soft); color: var(--amber);">${escapeHtml(usedRound)}</span>` : ''}
                   ${matchedLpObj
-                    ? `<span class="pillar-${meta.color}-chip rounded-full border px-2 py-0.5 text-[11px] font-semibold">${matchedLpObj.role}</span>`
+                    ? `<span class="pillar-${meta.color}-chip rounded-full border px-2 py-0.5 text-[11px] font-semibold">${escapeHtml(matchedLpObj.role)}</span>`
                     : `<span class="max-w-[180px] truncate text-[11px] font-medium ink-muted">${escapeHtml(lpShortList)}</span>`
                   }
                 </div>
               </div>
 
               <h3 class="mt-2 text-[15px] font-semibold leading-snug ink-primary">${escapeHtml(story.title)}</h3>
-              <p data-reveal-card-field="${story.id}:hook" class="mt-1 text-xs italic leading-relaxed ink-secondary ${hookMask}">${escapeHtml(story.hook)}</p>
+              <p data-reveal-card-field="${escapeHtml(story.id)}:hook" class="mt-1 text-xs italic leading-relaxed ink-secondary ${hookMask}">${escapeHtml(story.hook)}</p>
 
-              <div data-reveal-card-field="${story.id}:metric" class="pillar-${meta.color}-chip tabular mt-3 inline-block rounded-lg border px-2.5 py-1 text-xs font-semibold ${metMask}">
+              <div data-reveal-card-field="${escapeHtml(story.id)}:metric" class="pillar-${meta.color}-chip tabular mt-3 inline-block rounded-lg border px-2.5 py-1 text-xs font-semibold ${metMask}">
                 ${escapeHtml(story.metric)}
               </div>
 
@@ -4256,7 +4409,7 @@
 
             <div class="mt-3.5 flex items-center justify-between border-t pt-2.5" style="border-color: var(--border);">
               ${statusTextHtml(mLevel, story.id)}
-              <select data-set-used="${story.id}" aria-label="Loop round used" class="input-calm h-9 rounded-lg px-2 text-xs font-semibold">
+              <select data-set-used="${escapeHtml(story.id)}" aria-label="Loop round used" class="input-calm h-9 rounded-lg px-2 text-xs font-semibold">
                 <option value="" ${!usedRound ? 'selected' : ''}>Available</option>
                 <option value="R1" ${usedRound === 'R1' || usedRound === 'Used' ? 'selected' : ''}>Used R1</option>
                 <option value="R2" ${usedRound === 'R2' ? 'selected' : ''}>Used R2</option>
@@ -4339,9 +4492,9 @@
             const used = isUsed(s.id);
             const cls = isPrimary ? 'pillar-' + meta.color + '-chip border' : 'btn-ghost';
             return `
-              <button type="button" data-open-drawer="${s.id}" data-open-lp="${escapeHtml(lp)}" class="${cls} ${used ? 'line-through opacity-60' : ''} mb-1.5 mr-1.5 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition">
+              <button type="button" data-open-drawer="${escapeHtml(s.id)}" data-open-lp="${escapeHtml(lp)}" class="${cls} ${used ? 'line-through opacity-60' : ''} mb-1.5 mr-1.5 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition">
                 <span class="pillar-${meta.color}-dot h-1.5 w-1.5 shrink-0 rounded-full"></span>
-                <span class="tabular opacity-75">${s.num}</span>
+                <span class="tabular opacity-75">${escapeHtml(s.num)}</span>
                 <span>${escapeHtml(s.title)}</span>
               </button>
             `;
@@ -4395,6 +4548,7 @@
             ${isOpen && guide ? `
               <div class="surface-subtle rounded-xl border px-3 py-2.5 text-xs leading-relaxed space-y-1">
                 <div class="font-semibold ink-primary">${escapeHtml(guideText)}</div>
+                ${state.langMode === 'bilingual' ? `<div class="ink-secondary">${escapeHtml(guide.en)}</div>` : ''}
                 <div class="ink-muted">${escapeHtml(guide.cue)}</div>
               </div>
             ` : ''}
@@ -4513,8 +4667,8 @@
     }
 
     function advancePrompt(requeueCurrent) {
-      stopScriptTts();
-      if (speechCoach.recording && speechCoach.mode === 'drill') cancelSpeechRecording(true);
+      stopAllAudioOutput();
+      if (hasActiveSpeechCapture() && speechCoach.mode === 'drill') cancelSpeechRecording(true);
       stopPacer();
       stopProbeSprint();
       const idx = state.drillQueue.indexOf(state.currentPromptId);
@@ -4594,7 +4748,7 @@
         const s = getStoryById(sid);
         if (!s) return '';
         const isSel = state.drillPickedStoryId === s.id;
-        return `<button type="button" data-pick-drill-story="${s.id}" class="${isSel ? 'btn-primary' : 'btn-ghost'} h-8 rounded-lg px-2.5 text-xs font-semibold">${s.num} · ${escapeHtml(s.title)}${isUsed(s.id) ? ' (' + getUsedRound(s.id) + ')' : ''}</button>`;
+        return `<button type="button" data-pick-drill-story="${escapeHtml(s.id)}" class="${isSel ? 'btn-primary' : 'btn-ghost'} h-8 rounded-lg px-2.5 text-xs font-semibold">${escapeHtml(s.num)} · ${escapeHtml(s.title)}${isUsed(s.id) ? ' (' + escapeHtml(getUsedRound(s.id)) + ')' : ''}</button>`;
       }).join('');
 
       // Peek 3 Beats box while speaking
@@ -4602,7 +4756,7 @@
       if (state.drillPhase === 'speak' && state.drillPeekSpine && story) {
         peekBox.classList.remove('hidden');
         peekBox.innerHTML = `
-          <div class="font-semibold ink-primary">${story.num} · ${escapeHtml(story.title)} <span class="font-normal ink-muted">(${escapeHtml(story.metric)})</span></div>
+          <div class="font-semibold ink-primary">${escapeHtml(story.num)} · ${escapeHtml(story.title)} <span class="font-normal ink-muted">(${escapeHtml(story.metric)})</span></div>
           <ol class="space-y-1 ink-primary">${(story.beats || []).map((b, i) => `<li>${i + 1}. ${escapeHtml(b)}</li>`).join('')}</ol>
         `;
       } else {
@@ -4680,7 +4834,7 @@
             altsWrap.classList.add('flex');
             altsList.innerHTML = otherIds.map(aid => {
               const altS = getStoryById(aid);
-              return altS ? `<button type="button" data-switch-reveal-story="${altS.id}" class="btn-ghost h-8 rounded-lg px-2.5 text-xs font-medium">${altS.num} ${escapeHtml(altS.title)}</button>` : '';
+              return altS ? `<button type="button" data-switch-reveal-story="${escapeHtml(altS.id)}" class="btn-ghost h-8 rounded-lg px-2.5 text-xs font-medium">${escapeHtml(altS.num)} ${escapeHtml(altS.title)}</button>` : '';
             }).join('');
           } else {
             altsWrap.classList.add('hidden');
@@ -4732,10 +4886,10 @@
       document.getElementById('tmay-beats').innerHTML = beats.map((b, idx) => `
         <div class="surface-subtle rounded-xl border p-3.5">
           <div class="flex items-center justify-between gap-2 text-xs">
-            <span class="font-semibold ink-primary">${b.num}. ${escapeHtml(b.tag)}</span>
+            <span class="font-semibold ink-primary">${escapeHtml(b.num)}. ${escapeHtml(b.tag)}</span>
             <div class="flex items-center gap-1.5">
               <span class="tabular ink-muted">${escapeHtml(b.time)}</span>
-              <button type="button" data-tmay-play="${idx}" class="btn-ghost flex h-8 w-8 items-center justify-center rounded-lg text-xs" title="Play beat aloud" aria-label="Play beat ${b.num}">▶</button>
+              <button type="button" data-tmay-play="${idx}" class="btn-ghost flex h-8 w-8 items-center justify-center rounded-lg text-xs" title="Play beat aloud" aria-label="Play beat ${escapeHtml(b.num)}">▶</button>
             </div>
           </div>
           <textarea data-tmay-idx="${idx}" rows="3" class="tmay-textarea input-calm mt-2 w-full resize-none rounded-lg p-2.5 text-sm leading-relaxed">${escapeHtml(b.text)}</textarea>
@@ -4753,12 +4907,17 @@
 
     // ==================== SPINE-FIRST DRAWER ====================
     let lastFocusedBeforeDrawer = null;
+    let drawerEditDirty = false;
+    let lastFocusedBeforeCmdk = null;
+    let lastFocusedBeforeDataModal = null;
 
     function renderDrawerWorkspaceTabs() {
       document.querySelectorAll('.drawer-ws-tab').forEach(btn => {
-        btn.className = btn.dataset.ws === state.drawerWorkspace
+        const active = btn.dataset.ws === state.drawerWorkspace;
+        btn.className = active
           ? 'drawer-ws-tab tab-pill-active h-9 rounded-lg transition'
           : 'drawer-ws-tab tab-pill-idle h-9 rounded-lg transition';
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
       });
       document.getElementById('ws-panel-script').classList.toggle('hidden', state.drawerWorkspace !== 'script');
       document.getElementById('ws-panel-probes').classList.toggle('hidden', state.drawerWorkspace !== 'probes');
@@ -4829,9 +4988,12 @@
       const story = getStoryById(storyId);
       if (!story) return;
       if (!state.drawerStoryId) lastFocusedBeforeDrawer = document.activeElement;
-      stopScriptTts(true);
-      if (speechCoach.recording) cancelSpeechRecording(true);
+      stopAllAudioOutput();
+      stopAllMicrophones(true);
+      stopPacer();
+      stopProbeSprint();
       state.drawerStoryId = storyId;
+      drawerEditDirty = false;
       const matched = preferredLp && story.lps.find(x => x.lp === preferredLp);
       state.drawerActiveLp = matched ? matched.lp : (story.lps[0] ? story.lps[0].lp : null);
       state.drawerTab = tab;
@@ -4849,18 +5011,24 @@
       const drawer = document.getElementById('story-drawer');
       drawer.classList.remove('hidden');
       drawer.setAttribute('aria-hidden', 'false');
+      syncBodyScrollLock();
       renderDrawer();
       document.getElementById('drawer-close').focus();
     }
 
     function closeDrawer() {
-      stopScriptTts(true);
-      if (speechCoach.recording && speechCoach.mode === 'drawer') cancelSpeechRecording(true);
+      if (state.drawerStoryId && state.drawerTab === 'edit' && drawerEditDirty) {
+        commitDrawerEditForm({ switchToMemorize: false });
+      }
+      stopAllAudioOutput();
+      if (hasActiveSpeechCapture() && speechCoach.mode === 'drawer') cancelSpeechRecording(true);
       const drawer = document.getElementById('story-drawer');
       drawer.classList.add('hidden');
       drawer.setAttribute('aria-hidden', 'true');
       state.drawerStoryId = null;
       state.editStashedAngles = null;
+      drawerEditDirty = false;
+      syncBodyScrollLock();
       syncRecordingBarsAndPanels();
       if (lastFocusedBeforeDrawer && typeof lastFocusedBeforeDrawer.focus === 'function') {
         try { lastFocusedBeforeDrawer.focus(); } catch (e) {}
@@ -4870,6 +5038,9 @@
 
     function stepDrawer(delta) {
       if (!state.drawerStoryId) return;
+      if (state.drawerTab === 'edit' && drawerEditDirty) {
+        commitDrawerEditForm({ switchToMemorize: false });
+      }
       const idx = state.stories.findIndex(s => s.id === state.drawerStoryId);
       if (idx === -1) return;
       const next = state.stories[(idx + delta + state.stories.length) % state.stories.length];
@@ -4941,7 +5112,7 @@
           const isAct = x.lp === state.drawerActiveLp;
           return `
             <button type="button" data-select-angle="${escapeHtml(x.lp)}" class="h-9 shrink-0 rounded-full border px-3 text-xs font-semibold transition ${isAct ? 'pillar-' + meta.color + '-chip shadow-sm' : 'btn-ghost'}">
-              ${escapeHtml((LP_GUIDE[x.lp] && LP_GUIDE[x.lp].short) || x.lp)} <span class="opacity-65">· ${x.role}</span>
+              ${escapeHtml((LP_GUIDE[x.lp] && LP_GUIDE[x.lp].short) || x.lp)} <span class="opacity-65">· ${escapeHtml(x.role)}</span>
             </button>
           `;
         }).join('');
@@ -4976,12 +5147,16 @@
         syncDrawerRecallUi();
 
         const p = story.probes || {};
-        document.getElementById('drawer-probe-strip').innerHTML = [
+        const probeItems = [
           { label: 'My "I" Ownership', val: p.iLine },
           { label: 'Rejected Option B / Tradeoff', val: p.tradeoff },
           { label: 'Data / Measurement', val: p.data },
           { label: "What I'd Do Differently", val: p.diff }
-        ].map(item => `
+        ];
+        const filledProbesCount = probeItems.filter(item => item.val && String(item.val).trim()).length;
+        const probesTabEl = document.getElementById('drawer-probes-tab');
+        if (probesTabEl) probesTabEl.textContent = 'Probes (' + filledProbesCount + ')';
+        document.getElementById('drawer-probe-strip').innerHTML = probeItems.map(item => `
           <div class="surface-subtle rounded-xl border p-3.5">
             <div class="text-[11px] font-semibold uppercase tracking-wider ink-muted">${escapeHtml(item.label)}</div>
             <p class="mt-1 text-xs leading-relaxed ink-primary">${escapeHtml(item.val || 'Add in Edit tab')}</p>
@@ -5037,9 +5212,12 @@
 
     // ==================== CMD+K QUICK JUMP PALETTE ====================
     function openCmdk() {
+      lastFocusedBeforeCmdk = document.activeElement;
       const modal = document.getElementById('cmdk-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      modal.setAttribute('aria-hidden', 'false');
+      syncBodyScrollLock();
       const input = document.getElementById('cmdk-input');
       input.value = '';
       renderCmdkResults('');
@@ -5049,6 +5227,12 @@
       const modal = document.getElementById('cmdk-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+      modal.setAttribute('aria-hidden', 'true');
+      syncBodyScrollLock();
+      if (lastFocusedBeforeCmdk && typeof lastFocusedBeforeCmdk.focus === 'function') {
+        try { lastFocusedBeforeCmdk.focus(); } catch (e) {}
+      }
+      lastFocusedBeforeCmdk = null;
     }
     function updateEditWordStats() {
       const el = document.getElementById('edit-word-stats');
@@ -5082,7 +5266,7 @@
             lp,
             storyId: lead ? lead.id : null,
             title: lp,
-            sub: lead ? ('Primary: ' + lead.num + ' ' + lead.title + (state.langMode === 'bilingual' && g ? ' · ' + g.ja.slice(0, 32) : '')) : (g ? g.ja : '')
+            sub: lead ? ('Primary: ' + lead.num + ' ' + lead.title + (state.langMode === 'bilingual' && g ? ' · ' + g.ja.slice(0, 32) : '')) : getLpDescriptionText(lp)
           });
         }
       });
@@ -5123,9 +5307,8 @@
 
     // ==================== VIEW SWITCHING ====================
     function switchView(view) {
-      stopScriptTts(true);
-      if (speechCoach.recording) cancelSpeechRecording(true);
-      if (typeof cancelMockRecording === 'function') cancelMockRecording(true);
+      stopAllAudioOutput();
+      stopAllMicrophones(true);
       stopPacer();
       stopProbeSprint();
       state.view = view;
@@ -5134,13 +5317,19 @@
       document.getElementById('view-matrix').classList.toggle('hidden', view !== 'matrix');
 
       document.querySelectorAll('.view-tab').forEach(btn => {
-        btn.className = btn.dataset.view === view
+        const active = btn.dataset.view === view;
+        btn.className = active
           ? 'view-tab tab-pill-active rounded-lg px-3.5 py-1.5 transition'
           : 'view-tab tab-pill-idle rounded-lg px-3.5 py-1.5 transition';
+        if (active) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
       });
       document.querySelectorAll('.mobile-view-tab').forEach(btn => {
         const active = btn.dataset.view === view;
-        btn.className = 'mobile-view-tab flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ' + (active ? 'ink-primary' : 'ink-muted');
+        btn.className = 'mobile-view-tab flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ' + (active ? '' : 'ink-muted');
+        btn.style.color = active ? 'var(--p-indigo-bar)' : '';
+        if (active) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
       });
 
       if (view === 'memorize') renderMemorize();
@@ -5199,7 +5388,9 @@
       if (state.view === 'memorize') renderMemorize();
       else if (state.view === 'matrix') renderMatrix();
       else if (state.practiceMode === 'drill') renderDrill();
+      else if (state.practiceMode === 'mock') renderMockInterviewUi();
       if (state.drawerStoryId) renderDrawer();
+      if (typeof renderAiChatLocale === 'function') renderAiChatLocale();
       closeOverflowMenu();
       showToast(state.langMode === 'bilingual' ? 'Coaching cues: EN + JP' : 'Coaching cues: English only');
     });
@@ -5276,9 +5467,8 @@
 
     document.querySelectorAll('.view-tab, .mobile-view-tab').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
     document.querySelectorAll('.pmode-btn').forEach(btn => btn.addEventListener('click', () => {
-      stopScriptTts(true);
-      if (speechCoach.recording) cancelSpeechRecording(true);
-      if (typeof cancelMockRecording === 'function') cancelMockRecording(true);
+      stopAllAudioOutput();
+      stopAllMicrophones(true);
       stopPacer();
       stopProbeSprint();
       state.practiceMode = btn.dataset.pmode;
@@ -5317,6 +5507,13 @@
       }
       const btn = e.target.closest('[data-open-drawer]');
       if (btn) openDrawer(btn.dataset.openDrawer, btn.dataset.openLp || null, 'memorize');
+    });
+    document.getElementById('today-focus-grid').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const card = e.target.closest('[data-open-drawer]');
+      if (!card) return;
+      e.preventDefault();
+      openDrawer(card.dataset.openDrawer, card.dataset.openLp || null, 'memorize');
     });
     document.getElementById('pillar-filter-bar').addEventListener('click', (e) => {
       const btn = e.target.closest('.pillar-filter-btn');
@@ -5538,7 +5735,7 @@
         state.ttsRate = TTS_RATES[(TTS_RATES.indexOf(state.ttsRate) + 1) % TTS_RATES.length];
         savePersisted();
         if (scriptTts.active && story && scriptTts.containerId === 'reveal-script-body') {
-          if (state.ttsVoice !== 'device' && (scriptTts.loading || scriptTts.webAudioSource || (ttsAudio && !ttsAudio.paused))) {
+          if (state.ttsVoice !== 'device' && (scriptTts.loading || scriptTts.webAudioSource || (scriptTts.streamNodes && scriptTts.streamNodes.length > 0) || (ttsAudio && !ttsAudio.paused))) {
             applyLivePlaybackRate();
           } else {
             startScriptTts(story, scriptTts.currentKey, 'reveal-script-body');
@@ -5645,9 +5842,9 @@
     }, { passive: true });
 
     document.querySelectorAll('.drawer-tab').forEach(btn => btn.addEventListener('click', () => {
-      if (btn.dataset.dtab !== 'memorize') stopScriptTts(true);
-      if (state.drawerTab === 'edit' && btn.dataset.dtab !== 'edit') {
-        document.getElementById('dpanel-edit').requestSubmit();
+      if (btn.dataset.dtab !== 'memorize') stopAllAudioOutput();
+      if (state.drawerTab === 'edit' && btn.dataset.dtab !== 'edit' && drawerEditDirty) {
+        commitDrawerEditForm({ switchToMemorize: false });
       }
       state.drawerTab = btn.dataset.dtab;
       renderDrawer();
@@ -5775,7 +5972,7 @@
         state.ttsRate = TTS_RATES[(TTS_RATES.indexOf(state.ttsRate) + 1) % TTS_RATES.length];
         savePersisted();
         if (scriptTts.active && scriptTts.containerId === 'ws-panel-script') {
-          if (state.ttsVoice !== 'device' && (scriptTts.loading || scriptTts.webAudioSource || (ttsAudio && !ttsAudio.paused))) {
+          if (state.ttsVoice !== 'device' && (scriptTts.loading || scriptTts.webAudioSource || (scriptTts.streamNodes && scriptTts.streamNodes.length > 0) || (ttsAudio && !ttsAudio.paused))) {
             applyLivePlaybackRate();
           } else {
             startScriptTts(story, scriptTts.currentKey, 'ws-panel-script');
@@ -5899,6 +6096,7 @@
       sel.innerHTML = state.editStashedAngles.map(x => '<option value="' + escapeHtml(x.lp) + '" ' + (x.lp === newLp ? 'selected' : '') + '>' + escapeHtml(x.lp) + '</option>').join('');
       state.drawerActiveLp = newLp;
       loadAngleIntoEditFields(newLp);
+      drawerEditDirty = true;
       document.getElementById('edit-add-lp-row').classList.add('hidden');
       document.getElementById('edit-add-lp-row').classList.remove('flex');
       showToast('Added LP angle: ' + newLp);
@@ -5926,6 +6124,7 @@
       if (parsed.result) { document.getElementById('edit-script-result').value = parsed.result; filled.push('Result'); }
       document.getElementById('quick-paste-input').value = '';
       document.getElementById('quick-paste-box').classList.add('hidden');
+      drawerEditDirty = true;
       showToast('Filled ' + filled.length + '/4 fields — click Save Changes');
       updateEditWordStats();
     });
@@ -5933,10 +6132,16 @@
       document.getElementById(id).addEventListener('input', updateEditWordStats);
     });
 
-    document.getElementById('dpanel-edit').addEventListener('submit', (e) => {
-      e.preventDefault();
+    ['input', 'change'].forEach(evName => {
+      document.getElementById('dpanel-edit').addEventListener(evName, (e) => {
+        if (e.target && e.target.id === 'edit-angle-lp-select') return;
+        drawerEditDirty = true;
+      });
+    });
+
+    function commitDrawerEditForm({ switchToMemorize = false } = {}) {
       const story = getStoryById(state.drawerStoryId);
-      if (!story) return;
+      if (!story) return false;
       stashCurrentAngleEditFields();
       story.title = document.getElementById('edit-title').value.trim() || story.title;
       story.cluster = document.getElementById('edit-cluster').value || story.cluster;
@@ -5973,12 +6178,21 @@
         });
       }
       story.script = nextScript;
+      drawerEditDirty = false;
       savePersisted();
-      state.drawerTab = 'memorize';
-      renderDrawer();
+      if (switchToMemorize) {
+        state.drawerTab = 'memorize';
+        renderDrawer();
+      }
       renderMemorize();
       renderMatrix();
       showToast('Story & LP angles saved');
+      return true;
+    }
+
+    document.getElementById('dpanel-edit').addEventListener('submit', (e) => {
+      e.preventDefault();
+      commitDrawerEditForm({ switchToMemorize: true });
     });
 
     document.getElementById('edit-delete-story-btn').addEventListener('click', () => {
@@ -6017,36 +6231,46 @@
     // Backup & Advanced Settings Modal
     function openDataModal() {
       closeOverflowMenu();
+      lastFocusedBeforeDataModal = document.activeElement;
       document.getElementById('settings-worker-url').value = getWorkerUrlOrDefault();
       const m = document.getElementById('data-modal');
       m.classList.remove('hidden');
       m.classList.add('flex');
+      m.setAttribute('aria-hidden', 'false');
+      syncBodyScrollLock();
+      document.getElementById('data-modal-close').focus();
     }
     function closeDataModal() {
       const m = document.getElementById('data-modal');
       m.classList.add('hidden');
       m.classList.remove('flex');
+      m.setAttribute('aria-hidden', 'true');
+      syncBodyScrollLock();
+      if (lastFocusedBeforeDataModal && typeof lastFocusedBeforeDataModal.focus === 'function') {
+        try { lastFocusedBeforeDataModal.focus(); } catch (e) {}
+      }
+      lastFocusedBeforeDataModal = null;
     }
     document.getElementById('data-modal-btn').addEventListener('click', openDataModal);
     document.getElementById('data-modal-close').addEventListener('click', closeDataModal);
     document.getElementById('data-modal-backdrop').addEventListener('click', closeDataModal);
     document.getElementById('settings-worker-url').addEventListener('change', (e) => {
-      const value = e.target.value.trim().replace(/\/+$/, '');
-      if (!value) {
+      const raw = e.target.value.trim();
+      if (!raw) {
         try { localStorage.removeItem(AI_WORKER_URL_KEY); } catch (err) {}
         e.target.value = DEFAULT_AI_WORKER_URL;
         showToast('Reset AI endpoint to default');
         return;
       }
-      try {
-        const parsed = new URL(value);
-        if (parsed.protocol !== 'https:' || parsed.pathname !== '/' || parsed.search || parsed.hash) throw new Error();
-        localStorage.setItem(AI_WORKER_URL_KEY, value);
-        e.target.value = value;
-        showToast('AI endpoint saved');
-      } catch (err) {
-        showToast('Enter a valid HTTPS origin URL');
+      const valid = validateWorkerOrigin(raw);
+      if (!valid) {
+        e.target.value = getWorkerUrlOrDefault();
+        showToast('Enter a valid HTTPS origin URL (e.g. https://example.workers.dev)');
+        return;
       }
+      try { localStorage.setItem(AI_WORKER_URL_KEY, valid); } catch (err) {}
+      e.target.value = valid;
+      showToast('AI endpoint saved');
     });
 
     // ==================== GEMINI-STYLE AI COACH CHAT (REAL-TIME STREAMING VOICE + SSE STREAMING) ====================
@@ -6056,6 +6280,8 @@
     let aiRequestController = null;
     let aiChatRequestId = 0;
     let aiChatStreaming = false;
+    let lastAiChatCompEndAt = 0;
+    let aiChatPrevFocus = null;
 
     function autoResizeAiChatInput() {
       const el = document.getElementById('ai-chat-input');
@@ -6064,41 +6290,328 @@
       el.style.height = Math.min(168, Math.max(24, el.scrollHeight)) + 'px';
     }
 
-    function scrollAiChatToBottom() {
+    function scrollAiChatToBottom(force = false) {
       const scroller = document.getElementById('ai-chat-scroll');
-      if (scroller) scroller.scrollTop = scroller.scrollHeight;
+      if (!scroller) return;
+      const distFromBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+      if (force || distFromBottom < 96) {
+        scroller.scrollTop = scroller.scrollHeight;
+      }
+    }
+
+    function formatInlineMdSafe(rawLine) {
+      const codeSlots = [];
+      let s = String(rawLine || '').replace(/`([^`\n]+)`/g, (_, inner) => {
+        const idx = codeSlots.length;
+        codeSlots.push('<code>' + escapeHtml(inner) + '</code>');
+        return '\uE000CODE' + idx + '\uE001';
+      });
+      s = escapeHtml(s);
+      s = s.replace(/\*\*\*([^*\n]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+      s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+      s = s.replace(/(^|[\s(>「『（])\*([^*\n]+)\*(?=[\s.,!?;:)<」』）]|$)/g, '$1<em>$2</em>');
+      s = s.replace(/\uE000CODE(\d+)\uE001/g, (_, i) => codeSlots[Number(i)] || '');
+      return s;
     }
 
     function formatAiMarkdownSafe(raw) {
-      let safe = escapeHtml(String(raw || ''));
-      safe = safe.replace(/`([^`\n]+)`/g, '<code class="rounded px-1.5 py-0.5 text-[12px]" style="background-color: var(--bg-hover);">$1</code>');
-      safe = safe.replace(/\*\*([^*\n]+)\*\*/g, '<strong class="font-semibold ink-primary">$1</strong>');
-      safe = safe.replace(/^###\s+(.+)$/gm, '<div class="mt-3 mb-1 text-[13px] font-bold ink-primary">$1</div>');
-      safe = safe.replace(/^##\s+(.+)$/gm, '<div class="mt-3.5 mb-1 text-sm font-bold ink-primary">$1</div>');
-      safe = safe.replace(/^[-*]\s+(.+)$/gm, '<div class="flex gap-2 pl-1"><span class="ink-muted">•</span><span class="min-w-0 flex-1">$1</span></div>');
-      return safe;
+      const src = String(raw || '').replace(/\r\n/g, '\n');
+      // 1. Protect fenced code blocks first so backticks/markdown inside English blocks are never mangled
+      const fenceSlots = [];
+      const tokenized = src.replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, lang, body) => {
+        const idx = fenceSlots.length;
+        fenceSlots.push('<pre><code>' + escapeHtml(body.replace(/\n$/, '')) + '</code></pre>');
+        return '\n\uE000FENCE' + idx + '\uE001\n';
+      });
+
+      const lines = tokenized.split('\n');
+      const out = [];
+      let paraBuf = [];
+      let listType = null; // 'ul' | 'ol'
+      let listItems = [];
+      let quoteBuf = [];
+
+      const flushPara = () => {
+        if (!paraBuf.length) return;
+        out.push('<p>' + paraBuf.map(formatInlineMdSafe).join('<br>') + '</p>');
+        paraBuf = [];
+      };
+      const flushList = () => {
+        if (!listType) return;
+        out.push('<' + listType + '>' + listItems.map(it => '<li>' + formatInlineMdSafe(it) + '</li>').join('') + '</' + listType + '>');
+        listType = null;
+        listItems = [];
+      };
+      const flushQuote = () => {
+        if (!quoteBuf.length) return;
+        out.push('<blockquote>' + quoteBuf.map(formatInlineMdSafe).join('<br>') + '</blockquote>');
+        quoteBuf = [];
+      };
+      const flushAll = () => { flushPara(); flushList(); flushQuote(); };
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        const fenceMatch = trimmed.match(/^\uE000FENCE(\d+)\uE001$/);
+        if (fenceMatch) {
+          flushAll();
+          out.push(fenceSlots[Number(fenceMatch[1])] || '');
+          continue;
+        }
+        if (!trimmed) {
+          flushAll();
+          continue;
+        }
+        if (/^-{3,}$|^\*{3,}$/.test(trimmed)) {
+          flushAll();
+          out.push('<hr>');
+          continue;
+        }
+        const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+        if (hMatch) {
+          flushAll();
+          const tag = hMatch[1].length <= 2 ? 'h2' : (hMatch[1].length === 3 ? 'h3' : 'h4');
+          out.push('<' + tag + '>' + formatInlineMdSafe(hMatch[2]) + '</' + tag + '>');
+          continue;
+        }
+        const qMatch = line.match(/^\s*>\s?(.*)$/);
+        if (qMatch) {
+          flushPara();
+          flushList();
+          quoteBuf.push(qMatch[1]);
+          continue;
+        }
+        const ulMatch = line.match(/^\s*[-*•]\s+(.+)$/);
+        if (ulMatch) {
+          flushPara();
+          flushQuote();
+          if (listType && listType !== 'ul') flushList();
+          listType = 'ul';
+          listItems.push(ulMatch[1]);
+          continue;
+        }
+        const olMatch = line.match(/^\s*\d+[.)]\s+(.+)$/);
+        if (olMatch) {
+          flushPara();
+          flushQuote();
+          if (listType && listType !== 'ol') flushList();
+          listType = 'ol';
+          listItems.push(olMatch[1]);
+          continue;
+        }
+        flushList();
+        flushQuote();
+        paraBuf.push(line);
+      }
+      flushAll();
+      return out.join('');
     }
 
-    function extractStoryDraftBlock(rawText) {
-      const text = String(rawText || '');
-      const fenceRegex = /```story-draft\s*([\s\S]*?)```/i;
-      const match = text.match(fenceRegex);
-      if (!match) {
-        // While streaming an incomplete story-draft block at the end, hide the raw JSON fence cleanly
-        const partialIdx = text.search(/```story-draft/i);
-        if (partialIdx !== -1) {
-          return { displayText: text.slice(0, partialIdx).trim(), draft: null, buildingDraft: true };
-        }
-        return { displayText: text.trim(), draft: null, buildingDraft: false };
-      }
-      const displayText = text.replace(fenceRegex, '').trim();
+    function tryParseDraftJson(raw) {
+      const cleaned = String(raw || '').trim().replace(/,\s*([}\]])/g, '$1');
+      if (!cleaned.startsWith('{')) return null;
       try {
-        const parsed = JSON.parse(match[1].trim());
-        if (parsed && typeof parsed === 'object') {
-          return { displayText, draft: parsed, buildingDraft: false };
+        const parsed = JSON.parse(cleaned);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+        const hasDraftKey = ['storyId', 'title', 'metric', 'hook', 'context', 'beats', 'close', 'lps', 'probes', 'script']
+          .some(k => k in parsed);
+        return hasDraftKey ? parsed : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function extractStoryDraftBlock(rawText, isFinal = false) {
+      const text = String(rawText || '');
+      let latestParsed = null;
+      let displayText = text;
+      const globalFence = /```(story-draft|json)\s*([\s\S]*?)```/gi;
+      displayText = text.replace(globalFence, (fullMatch, lang, body) => {
+        const parsed = tryParseDraftJson(body);
+        if (parsed) {
+          latestParsed = parsed;
+          return '';
         }
-      } catch (e) {}
-      return { displayText, draft: null, buildingDraft: false };
+        // Never silently delete unparsed content on final render — keep readable text!
+        return fullMatch;
+      }).trim();
+
+      if (!latestParsed) {
+        const partialIdx = displayText.search(/```story-draft/i);
+        if (partialIdx !== -1) {
+          if (!isFinal) {
+            return { displayText: displayText.slice(0, partialIdx).trim(), draft: null, buildingDraft: true };
+          }
+          // On final render with an unclosed fence, attempt recovery; otherwise preserve readable content
+          const afterFence = displayText.slice(partialIdx).replace(/^```story-draft\s*/i, '');
+          const recovered = tryParseDraftJson(afterFence);
+          if (recovered) {
+            return { displayText: displayText.slice(0, partialIdx).trim(), draft: recovered, buildingDraft: false };
+          }
+        }
+      }
+      return { displayText, draft: latestParsed, buildingDraft: false };
+    }
+
+    function extractEnglishTextFromDraft(draft) {
+      if (!draft || typeof draft !== 'object') return '';
+      const parts = [];
+      if (draft.script && typeof draft.script === 'object') {
+        ['open', 'st', 'action', 'result'].forEach(k => {
+          if (typeof draft.script[k] === 'string' && draft.script[k].trim()) parts.push(draft.script[k].trim());
+        });
+      }
+      if (!parts.length && Array.isArray(draft.lps)) {
+        draft.lps.forEach(a => {
+          if (a && typeof a.leadEn === 'string' && a.leadEn.trim()) parts.push(a.leadEn.trim());
+          if (a && typeof a.closeEn === 'string' && a.closeEn.trim()) parts.push(a.closeEn.trim());
+        });
+      }
+      if (!parts.length && typeof draft.hook === 'string' && draft.hook.trim()) parts.push(draft.hook.trim());
+      return parts.join('\n\n');
+    }
+
+    function extractBestEnglishForVoiceOrCopy(displayText, draft) {
+      const fromDraft = extractEnglishTextFromDraft(draft);
+      if (fromDraft) return fromDraft;
+      const lines = String(displayText || '').split('\n').map(l => l.replace(/^[\s>*#-]+/, '').trim()).filter(Boolean);
+      const enLines = lines.filter(l => {
+        const latin = (l.match(/[A-Za-z]/g) || []).length;
+        const cjk = (l.match(/[\u3040-\u30ff\u3400-\u9fff]/g) || []).length;
+        return latin >= 18 && latin > cjk * 3;
+      });
+      if (enLines.length) return enLines.join('\n');
+      return String(displayText || '').replace(/[#*`]/g, '').trim();
+    }
+
+    function getDraftChangedFieldLabels(draft) {
+      if (!draft || typeof draft !== 'object') return [];
+      const labels = [];
+      if (typeof draft.title === 'string' && draft.title.trim()) labels.push('Title');
+      if (typeof draft.metric === 'string' && draft.metric.trim()) labels.push('Metric');
+      if (typeof draft.hook === 'string' && draft.hook.trim()) labels.push('Hook');
+      if (typeof draft.context === 'string' && draft.context.trim()) labels.push('Context');
+      if (Array.isArray(draft.beats) && draft.beats.some(b => typeof b === 'string' && b.trim())) labels.push('3-Step Spine');
+      if (typeof draft.close === 'string' && draft.close.trim()) labels.push('Close');
+      if (Array.isArray(draft.lps) && draft.lps.length) labels.push('LP Angles (' + draft.lps.length + ')');
+      if (draft.probes && typeof draft.probes === 'object' && Object.values(draft.probes).some(v => typeof v === 'string' && v.trim())) labels.push('Probes');
+      if (draft.script && typeof draft.script === 'object') {
+        const secCount = ['open', 'st', 'action', 'result'].filter(k => typeof draft.script[k] === 'string' && draft.script[k].trim()).length;
+        if (secCount) labels.push('Script (' + secCount + '/4)');
+      }
+      return labels;
+    }
+
+    function resolveStoryFromDraft(draft, fallbackId) {
+      const candidates = [];
+      if (draft && typeof draft.storyId === 'string' && draft.storyId.trim()) candidates.push(draft.storyId.trim());
+      if (draft && typeof draft.title === 'string' && draft.title.trim()) candidates.push(draft.title.trim());
+      for (const raw of candidates) {
+        const exact = getStoryById(raw);
+        if (exact) return exact;
+        const norm = raw.toLowerCase();
+        const byCiId = state.stories.find(s => String(s.id || '').toLowerCase() === norm);
+        if (byCiId) return byCiId;
+        const numOnly = norm.replace(/^s/, '').replace(/^0+/, '');
+        if (/^\d+$/.test(numOnly)) {
+          const byNum = state.stories.find(s => String(s.num || '').replace(/^0+/, '') === numOnly);
+          if (byNum) return byNum;
+        }
+        const byTitle = state.stories.find(s => String(s.title || '').toLowerCase().includes(norm) || norm.includes(String(s.title || '').toLowerCase()));
+        if (byTitle) return byTitle;
+      }
+      return fallbackId ? getStoryById(fallbackId) : null;
+    }
+
+    function renderInlineDraftPreviewCard(draft, resolvedStory) {
+      const card = document.createElement('div');
+      card.className = 'surface rounded-2xl border p-3.5 space-y-2.5 text-xs shadow-sm';
+      card.style.borderColor = 'var(--p-indigo-border)';
+
+      const header = document.createElement('div');
+      header.className = 'flex flex-wrap items-center justify-between gap-2 border-b pb-2';
+      header.style.borderColor = 'var(--border)';
+      const titleText = resolvedStory
+        ? ('Edited Draft · ' + resolvedStory.num + ' ' + resolvedStory.title)
+        : 'Edited Draft Preview';
+      const labels = getDraftChangedFieldLabels(draft);
+      header.innerHTML =
+        '<div class="min-w-0">' +
+          '<div class="font-bold ink-primary">' + escapeHtml(titleText) + '</div>' +
+          (labels.length ? '<div class="text-[11px] ink-muted">' + escapeHtml(labels.join(' · ')) + '</div>' : '') +
+        '</div>';
+
+      const btnWrap = document.createElement('div');
+      btnWrap.className = 'flex shrink-0 flex-wrap items-center gap-1.5';
+      const enText = extractEnglishTextFromDraft(draft);
+      if (enText) {
+        const listenBtn = document.createElement('button');
+        listenBtn.type = 'button';
+        listenBtn.className = 'btn-ghost h-7 rounded-lg px-2 text-[11px] font-semibold';
+        listenBtn.textContent = '▶ Listen EN';
+        listenBtn.addEventListener('click', () => speakShortSnippet(enText.slice(0, 1500)));
+        btnWrap.appendChild(listenBtn);
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn-ghost h-7 rounded-lg px-2 text-[11px] font-semibold';
+        copyBtn.textContent = 'Copy EN';
+        copyBtn.addEventListener('click', () => copyTextToClipboard(enText, 'Copied edited English'));
+        btnWrap.appendChild(copyBtn);
+      }
+      const applyBtn = document.createElement('button');
+      applyBtn.type = 'button';
+      applyBtn.className = 'btn-primary h-7 rounded-lg px-2.5 text-[11px] font-semibold';
+      applyBtn.textContent = 'Apply to Editor';
+      applyBtn.addEventListener('click', () => applyDraftToEditor(draft, resolvedStory ? resolvedStory.id : null));
+      btnWrap.appendChild(applyBtn);
+      header.appendChild(btnWrap);
+      card.appendChild(header);
+
+      const body = document.createElement('div');
+      body.className = 'space-y-2 leading-relaxed ink-primary';
+      const addSection = (lbl, val) => {
+        if (!val || !String(val).trim()) return;
+        const block = document.createElement('div');
+        block.innerHTML =
+          '<div class="text-[10px] font-bold uppercase tracking-wider ink-muted">' + escapeHtml(lbl) + '</div>' +
+          '<div class="mt-0.5 whitespace-pre-wrap text-[13px] leading-relaxed ink-primary">' + escapeHtml(String(val).trim()) + '</div>';
+        body.appendChild(block);
+      };
+      addSection('Title', draft.title);
+      addSection('Hook', draft.hook);
+      addSection('Metric', draft.metric);
+      addSection('Context', draft.context);
+      if (Array.isArray(draft.beats) && draft.beats.some(b => typeof b === 'string' && b.trim())) {
+        addSection('3-Step Spine', draft.beats.filter(Boolean).map((b, i) => (i + 1) + '. ' + b).join('\n'));
+      }
+      if (Array.isArray(draft.lps)) {
+        draft.lps.forEach(a => {
+          if (!a || typeof a !== 'object') return;
+          const lpName = String(a.lp || 'LP Angle');
+          const lines = [];
+          if (a.jp) lines.push(a.jp);
+          if (a.leadEn) lines.push('Open 10s: ' + a.leadEn);
+          if (a.closeEn) lines.push('Close 10s: ' + a.closeEn);
+          if (lines.length) addSection('LP Angle · ' + lpName, lines.join('\n'));
+        });
+      }
+      if (draft.script && typeof draft.script === 'object') {
+        addSection('Opening (10s)', draft.script.open);
+        addSection('Situation & Task (20s)', draft.script.st);
+        addSection('Actions (60s)', draft.script.action);
+        addSection('Result & Closing (20s)', draft.script.result);
+      }
+      if (draft.probes && typeof draft.probes === 'object') {
+        const pLines = [];
+        if (draft.probes.iLine) pLines.push('My "I" role: ' + draft.probes.iLine);
+        if (draft.probes.tradeoff) pLines.push('Tradeoff: ' + draft.probes.tradeoff);
+        if (draft.probes.data) pLines.push('Data: ' + draft.probes.data);
+        if (draft.probes.diff) pLines.push('Differently: ' + draft.probes.diff);
+        if (pLines.length) addSection('Bar Raiser Probes', pLines.join('\n'));
+      }
+      addSection('Closing Lesson', draft.close);
+      card.appendChild(body);
+      return card;
     }
 
     function createAiChatMessageRow(role, text, isStreaming = false) {
@@ -6114,59 +6627,79 @@
         bubble.textContent = text;
         row.appendChild(bubble);
         list.appendChild(row);
-        scrollAiChatToBottom();
-        return { row, bodyEl: bubble, actionsEl: null };
+        scrollAiChatToBottom(true);
+        return { row, bodyEl: bubble, draftSlot: null, actionsEl: null };
       }
 
       row.className = 'flex items-start gap-3';
       const avatar = document.createElement('span');
-      avatar.className = 'mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold' + (isStreaming ? ' animate-pulse' : '');
-      avatar.style.background = 'linear-gradient(135deg, var(--p-indigo-bar), var(--p-teal-bar))';
-      avatar.style.color = '#fff';
+      avatar.className = 'ai-sparkle mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold' + (isStreaming ? ' animate-pulse' : '');
+      avatar.setAttribute('aria-hidden', 'true');
       avatar.textContent = '✦';
 
       const col = document.createElement('div');
-      col.className = 'min-w-0 flex-1 space-y-2';
+      col.className = 'min-w-0 flex-1 space-y-2.5';
 
       const bodyEl = document.createElement('div');
-      bodyEl.className = 'whitespace-pre-wrap break-words text-sm leading-7 ink-primary';
+      bodyEl.className = 'ai-md break-words text-sm ink-primary';
       if (text) {
         bodyEl.innerHTML = formatAiMarkdownSafe(text);
       } else if (isStreaming) {
         bodyEl.innerHTML = '<span class="inline-flex items-center gap-1.5 text-xs ink-muted"><span class="h-1.5 w-1.5 animate-pulse rounded-full" style="background-color: var(--p-indigo-bar);"></span>Thinking…</span>';
       }
 
+      const draftStatusEl = document.createElement('div');
+      draftStatusEl.className = 'hidden';
+
+      const draftSlot = document.createElement('div');
+      draftSlot.className = 'space-y-2';
+
       const actionsEl = document.createElement('div');
-      actionsEl.className = 'hidden items-center gap-1 pt-0.5';
+      actionsEl.className = 'hidden flex-wrap items-center gap-1.5 pt-0.5';
       col.appendChild(bodyEl);
+      col.appendChild(draftStatusEl);
+      col.appendChild(draftSlot);
       col.appendChild(actionsEl);
       row.appendChild(avatar);
       row.appendChild(col);
       list.appendChild(row);
-      scrollAiChatToBottom();
-      return { row, avatar, bodyEl, actionsEl };
+      scrollAiChatToBottom(true);
+      return { row, avatar, bodyEl, draftStatusEl, draftSlot, actionsEl };
     }
 
-    function attachAssistantActions(actionsEl, finalText) {
-      if (!actionsEl || !finalText) return;
+    function attachAssistantActions(actionsEl, finalText, draft = null) {
+      if (!actionsEl || (!finalText && !draft)) return;
       actionsEl.replaceChildren();
       actionsEl.classList.remove('hidden');
       actionsEl.classList.add('flex');
 
+      const bestEnglish = extractBestEnglishForVoiceOrCopy(finalText, draft);
+      const hasDistinctEnglish = Boolean(bestEnglish && bestEnglish.length > 20 && bestEnglish !== finalText);
+
+      if (hasDistinctEnglish) {
+        const copyEnBtn = document.createElement('button');
+        copyEnBtn.type = 'button';
+        copyEnBtn.className = 'btn-ghost flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium ink-secondary';
+        copyEnBtn.textContent = 'Copy English';
+        copyEnBtn.addEventListener('click', () => copyTextToClipboard(bestEnglish, 'Copied English'));
+        actionsEl.appendChild(copyEnBtn);
+      }
+
       const copyBtn = document.createElement('button');
       copyBtn.type = 'button';
       copyBtn.className = 'btn-ghost flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium ink-muted';
-      copyBtn.textContent = 'Copy';
-      copyBtn.addEventListener('click', () => copyTextToClipboard(finalText, 'Copied response'));
-
-      const speakBtn = document.createElement('button');
-      speakBtn.type = 'button';
-      speakBtn.className = 'btn-ghost flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium ink-muted';
-      speakBtn.textContent = '▶ Listen';
-      speakBtn.addEventListener('click', () => speakShortSnippet(finalText.replace(/[#*`]/g, '').slice(0, 1400)));
-
+      copyBtn.textContent = hasDistinctEnglish ? 'Copy All' : 'Copy';
+      copyBtn.addEventListener('click', () => copyTextToClipboard(finalText || bestEnglish, 'Copied response'));
       actionsEl.appendChild(copyBtn);
-      actionsEl.appendChild(speakBtn);
+
+      if (bestEnglish) {
+        const speakBtn = document.createElement('button');
+        speakBtn.type = 'button';
+        speakBtn.className = 'btn-ghost flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium ink-muted';
+        speakBtn.textContent = '▶ Listen EN';
+        speakBtn.addEventListener('click', () => speakShortSnippet(bestEnglish.slice(0, 1400)));
+        actionsEl.appendChild(speakBtn);
+      }
     }
 
     function setAiChatSendMode(streaming) {
@@ -6198,6 +6731,7 @@
     function updateApplyDraftButtonUi() {
       const banner = document.getElementById('ai-draft-banner');
       const textEl = document.getElementById('ai-draft-banner-text');
+      const fieldsEl = document.getElementById('ai-draft-banner-fields');
       const btn = document.getElementById('ai-apply-draft-btn');
       if (!latestAiDraft) {
         if (banner) { banner.classList.add('hidden'); banner.classList.remove('flex'); }
@@ -6206,13 +6740,53 @@
       }
       const resolvedId = latestAiDraftStoryId || getAiTargetStoryId() || '';
       const story = resolvedId ? getStoryById(resolvedId) : null;
+      const labels = getDraftChangedFieldLabels(latestAiDraft);
       if (banner) { banner.classList.remove('hidden'); banner.classList.add('flex'); }
       if (textEl) {
         textEl.textContent = story
-          ? ('Draft ready: ' + story.num + ' · ' + story.title)
-          : 'Draft ready — select a story in the top dropdown to apply';
+          ? ('Draft ready · ' + story.num + ' ' + story.title)
+          : 'Draft ready — select a story above to apply';
       }
+      if (fieldsEl) fieldsEl.textContent = labels.length ? ('Fields: ' + labels.join(' · ')) : '';
       if (btn) btn.disabled = !story;
+    }
+
+    function renderAiChatLocale() {
+      const en = state.langMode === 'en';
+      const h = document.getElementById('ai-welcome-heading');
+      const sub = document.getElementById('ai-welcome-sub');
+      const input = document.getElementById('ai-chat-input');
+      const qp = document.getElementById('ai-chat-quick-prompts');
+      if (h) h.textContent = en ? 'How can I help you prepare?' : '何でも相談してください';
+      if (sub) {
+        sub.textContent = en
+          ? 'Ask anything across your stories, LP angles, Bar Raiser probes, TMAY, or English phrasing.'
+          : '特定のストーリーや LP の評価、Bar Raiser の想定質問、英語表現のブラッシュアップまで自由に話しかけられます。';
+      }
+      if (input) {
+        input.placeholder = en
+          ? 'Ask anything about your stories, LP angles, or English phrasing...'
+          : 'AI Coach に相談する（例: このストーリーの Frugality、今の文章で十分強い？）';
+      }
+      if (qp) {
+        const prompts = en ? [
+          { t: 'Audit Story Bank gaps', d: 'Find weak LPs & Bar Raiser blind spots across all stories', q: 'Review my entire Story Bank candidly. Which Amazon Leadership Principles have weak coverage or blind spots?' },
+          { t: 'Critique LP alignment', d: 'Check whether my focused story truly proves the target LP', q: 'Does my focused story genuinely prove its target Leadership Principle, or what feels thin? Give concrete English upgrades.' },
+          { t: 'Simulate Bar Raiser probes', d: 'Predict tough follow-ups & sharpest pushback answers', q: 'What are the toughest Bar Raiser follow-up probes on my focused story, and how should I answer them concisely in English?' },
+          { t: 'Tighten English script', d: 'Polish to natural, crisp executive English + editor draft', q: 'Tighten my focused story into crisp, natural executive English (90-120s). Show the full revised English clearly and attach an editor draft.' }
+        ] : [
+          { t: 'ストーリー全体の弱点チェック', d: '16 LP カバー率と Bar Raiser 目線の穴を診断', q: '今のストーリー全体を見て、Amazon面接で弱いLPや穴があれば辛口で教えて' },
+          { t: 'LP アングルの刺さり具合', d: '今の文章で本当に証明できているか辛口レビュー', q: '注目中のストーリーのLPアングル、今の文章で本当に刺さる？英語の改善案も具体的に出して' },
+          { t: 'Bar Raiser 深掘り予想', d: '厳しい追撃質問と切り返し案をシミュレーション', q: 'Bar Raiser ならどのポイントを一番厳しく深掘りしてくる？英語の想定問答も出して' },
+          { t: '英語スクリプトを自然に改善', d: 'ネイティブ表現へ磨き上げ＋エディタ反映案', q: 'もっと自然で簡潔なネイティブ英語にブラッシュアップして。修正後の英語全文を表示して、エディタ反映用ドラフトも作って' }
+        ];
+        qp.innerHTML = prompts.map(p =>
+          '<button type="button" data-ai-quick="' + escapeHtml(p.q) + '" class="surface-subtle hover:opacity-90 rounded-2xl border p-3.5 text-left transition">' +
+            '<div class="text-xs font-semibold ink-primary">' + escapeHtml(p.t) + '</div>' +
+            '<div class="mt-0.5 text-[11px] ink-muted">' + escapeHtml(p.d) + '</div>' +
+          '</button>'
+        ).join('');
+      }
     }
 
     function clearAiChat() {
@@ -6235,6 +6809,11 @@
 
     function openAiChat() {
       closeOverflowMenu();
+      stopAllAudioOutput();
+      stopAllMicrophones(true);
+      stopPacer();
+      stopProbeSprint();
+      aiChatPrevFocus = document.activeElement;
       const prevVal = getAiTargetStoryId();
       const selectedId = state.drawerStoryId || prevVal || '';
       ['ai-target-story', 'ai-target-story-mobile'].forEach(selId => {
@@ -6253,10 +6832,17 @@
         });
         el.value = selectedId;
       });
+      renderAiChatLocale();
+      if (!aiChatMic.recording) {
+        aiChatMic.langIdx = state.langMode === 'en' ? 1 : 0;
+        updateAiChatMicUi();
+      }
       updateApplyDraftButtonUi();
       const modal = document.getElementById('ai-chat-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      modal.setAttribute('aria-hidden', 'false');
+      syncBodyScrollLock();
       const welcome = document.getElementById('ai-chat-welcome');
       if (welcome) welcome.classList.toggle('hidden', aiChatHistory.length > 0);
       autoResizeAiChatInput();
@@ -6265,14 +6851,22 @@
 
     function closeAiChat(wipe = false) {
       if (typeof stopAiChatVoiceInput === 'function') stopAiChatVoiceInput(true);
+      stopAllAudioOutput();
       const modal = document.getElementById('ai-chat-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+      modal.setAttribute('aria-hidden', 'true');
       if (wipe) clearAiChat();
+      syncBodyScrollLock();
+      if (aiChatPrevFocus && typeof aiChatPrevFocus.focus === 'function') {
+        try { aiChatPrevFocus.focus(); } catch (e) {}
+      }
+      aiChatPrevFocus = null;
     }
 
-    function buildFullBankContextForChat(focusedStoryId) {
-      const allStories = state.stories.map(s => ({
+    function buildFullBankContextForChat(focusedStoryId, userHint = '') {
+      const hintLow = String(userHint || '').toLowerCase();
+      const fullEntries = state.stories.map(s => ({
         id: s.id,
         num: s.num,
         title: s.title,
@@ -6281,25 +6875,138 @@
         context: s.context,
         beats: s.beats,
         close: s.close,
-        lps: (s.lps || []).map(a => ({ lp: a.lp, jp: a.jp, leadEn: a.leadEn, closeEn: a.closeEn })),
-        probes: s.probes || [],
+        lps: (s.lps || []).map(a => ({ lp: a.lp, role: a.role, jp: a.jp, leadEn: a.leadEn, closeEn: a.closeEn })),
+        probes: (s.probes && typeof s.probes === 'object' && !Array.isArray(s.probes)) ? s.probes : {},
         script: s.script || {}
       }));
-      const focused = focusedStoryId ? allStories.find(s => s.id === focusedStoryId) : null;
+      const focused = focusedStoryId ? fullEntries.find(s => s.id === focusedStoryId) : null;
+      const fullPayload = JSON.stringify({
+        focusedStoryId: focused ? focused.id : null,
+        focusedStoryTitle: focused ? focused.title : null,
+        stories: fullEntries,
+        tmay: state.tmay || {}
+      });
+      // Stay safely under Worker 100k text / 300k byte ceiling even with huge banks
+      if (fullPayload.length <= 68000) return fullPayload;
+      const compactStories = fullEntries.map(s => {
+        const isHot = s.id === focusedStoryId ||
+          (hintLow && (hintLow.includes(String(s.title || '').toLowerCase().slice(0, 12)) ||
+            (s.lps || []).some(a => hintLow.includes(String(a.lp || '').toLowerCase()))));
+        if (isHot) return s;
+        return {
+          id: s.id,
+          num: s.num,
+          title: s.title,
+          metric: s.metric,
+          hook: s.hook,
+          beats: s.beats,
+          lps: (s.lps || []).map(a => ({ lp: a.lp, role: a.role }))
+        };
+      });
       return JSON.stringify({
         focusedStoryId: focused ? focused.id : null,
         focusedStoryTitle: focused ? focused.title : null,
-        stories: allStories,
+        stories: compactStories,
         tmay: state.tmay || {}
       });
     }
 
-    document.getElementById('ai-chat-btn').addEventListener('click', openAiChat);
+    function buildBudgetedChatHistory(systemCharLen) {
+      const budget = Math.max(8000, 82000 - systemCharLen);
+      let slice = aiChatHistory.slice(-16);
+      // Ensure strict user-first role alternation
+      while (slice.length && slice[0].role !== 'user') slice = slice.slice(1);
+      let total = slice.reduce((sum, m) => sum + String(m.content || '').length, 0);
+      while (slice.length > 2 && total > budget) {
+        const removed = slice.shift();
+        total -= String(removed.content || '').length;
+        while (slice.length && slice[0].role !== 'user') {
+          const r2 = slice.shift();
+          total -= String(r2.content || '').length;
+        }
+      }
+      return slice;
+    }
+
+    function applyDraftToEditor(draft, explicitStoryId = null) {
+      if (!draft || typeof draft !== 'object') return;
+      const story = resolveStoryFromDraft(draft, explicitStoryId || latestAiDraftStoryId || getAiTargetStoryId());
+      if (!story) {
+        showToast('Select a story in the top dropdown to apply this draft');
+        return;
+      }
+      const script = (draft.script && typeof draft.script === 'object') ? draft.script : {};
+      let firstEditedLp = (story.lps && story.lps[0]) ? story.lps[0].lp : null;
+      if (Array.isArray(draft.lps) && draft.lps.length) {
+        const firstValid = draft.lps.find(a => a && typeof a.lp === 'string' && a.lp.trim());
+        if (firstValid) firstEditedLp = firstValid.lp.trim();
+      }
+      closeAiChat(false);
+      openDrawer(story.id, firstEditedLp, 'edit');
+      if (typeof draft.title === 'string' && draft.title.trim()) document.getElementById('edit-title').value = draft.title.trim();
+      if (typeof draft.metric === 'string' && draft.metric.trim()) document.getElementById('edit-metric').value = draft.metric.trim();
+      if (typeof draft.hook === 'string' && draft.hook.trim()) document.getElementById('edit-hook').value = draft.hook.trim();
+      if (typeof draft.context === 'string' && draft.context.trim()) document.getElementById('edit-context').value = draft.context.trim();
+      if (Array.isArray(draft.beats)) {
+        draft.beats.slice(0, 3).forEach((beat, index) => {
+          const el = document.getElementById('edit-beat-' + index);
+          if (el && typeof beat === 'string' && beat.trim()) el.value = beat.trim();
+        });
+      }
+      if (typeof draft.close === 'string' && draft.close.trim()) document.getElementById('edit-close').value = draft.close.trim();
+      if (Array.isArray(draft.lps) && draft.lps.length && Array.isArray(state.editStashedAngles)) {
+        draft.lps.forEach(item => {
+          if (!item || typeof item !== 'object' || typeof item.lp !== 'string' || !item.lp.trim()) return;
+          const lpName = item.lp.trim();
+          let target = state.editStashedAngles.find(x => x.lp.toLowerCase() === lpName.toLowerCase());
+          const canonicalLp = LP_ORDER.find(l => l.toLowerCase() === lpName.toLowerCase());
+          if (!target && canonicalLp) {
+            target = { lp: canonicalLp, role: 'Backup', jp: '', leadEn: '', closeEn: '' };
+            state.editStashedAngles.push(target);
+          }
+          if (target) {
+            if (typeof item.role === 'string' && ['Primary', 'Backup', 'Special'].includes(item.role)) target.role = item.role;
+            if (typeof item.jp === 'string' && item.jp.trim()) target.jp = item.jp.trim();
+            if (typeof item.leadEn === 'string' && item.leadEn.trim()) target.leadEn = item.leadEn.trim();
+            if (typeof item.closeEn === 'string' && item.closeEn.trim()) target.closeEn = item.closeEn.trim();
+            firstEditedLp = target.lp;
+          }
+        });
+        const sel = document.getElementById('edit-angle-lp-select');
+        if (sel) {
+          sel.innerHTML = state.editStashedAngles.map(x => '<option value="' + escapeHtml(x.lp) + '" ' + (x.lp === firstEditedLp ? 'selected' : '') + '>' + escapeHtml(x.lp) + '</option>').join('');
+        }
+        state.drawerActiveLp = firstEditedLp;
+        loadAngleIntoEditFields(firstEditedLp);
+      }
+      if (draft.probes && typeof draft.probes === 'object') {
+        if (typeof draft.probes.iLine === 'string' && draft.probes.iLine.trim()) document.getElementById('edit-probe-i').value = draft.probes.iLine.trim();
+        if (typeof draft.probes.tradeoff === 'string' && draft.probes.tradeoff.trim()) document.getElementById('edit-probe-tradeoff').value = draft.probes.tradeoff.trim();
+        if (typeof draft.probes.data === 'string' && draft.probes.data.trim()) document.getElementById('edit-probe-data').value = draft.probes.data.trim();
+        if (typeof draft.probes.diff === 'string' && draft.probes.diff.trim()) document.getElementById('edit-probe-diff').value = draft.probes.diff.trim();
+      }
+      if (typeof script.open === 'string' && script.open.trim()) document.getElementById('edit-script-open').value = script.open.trim();
+      if (typeof script.st === 'string' && script.st.trim()) document.getElementById('edit-script-st').value = script.st.trim();
+      if (typeof script.action === 'string' && script.action.trim()) document.getElementById('edit-script-action').value = script.action.trim();
+      if (typeof script.result === 'string' && script.result.trim()) document.getElementById('edit-script-result').value = script.result.trim();
+      drawerEditDirty = true;
+      updateEditWordStats();
+      latestAiDraft = null;
+      latestAiDraftStoryId = null;
+      updateApplyDraftButtonUi();
+      showToast('Draft loaded into Edit — review and click Save Changes');
+    }
+
     const headerAiChatBtn = document.getElementById('header-ai-chat-btn');
     if (headerAiChatBtn) headerAiChatBtn.addEventListener('click', openAiChat);
     document.getElementById('ai-chat-close').addEventListener('click', () => closeAiChat(false));
     document.getElementById('ai-chat-backdrop').addEventListener('click', () => closeAiChat(false));
     document.getElementById('ai-chat-clear-btn').addEventListener('click', clearAiChat);
+    document.getElementById('ai-draft-dismiss-btn').addEventListener('click', () => {
+      latestAiDraft = null;
+      latestAiDraftStoryId = null;
+      updateApplyDraftButtonUi();
+    });
 
     ['ai-target-story', 'ai-target-story-mobile'].forEach(selId => {
       const el = document.getElementById(selId);
@@ -6321,10 +7028,22 @@
       document.getElementById('ai-chat-form').requestSubmit();
     });
 
-    document.getElementById('ai-chat-input').addEventListener('input', autoResizeAiChatInput);
-    document.getElementById('ai-chat-input').addEventListener('keydown', (e) => {
-      // Gemini behavior: Enter sends (safely ignoring Japanese IME composition), Shift+Enter inserts newline
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+    const aiChatInputEl = document.getElementById('ai-chat-input');
+    aiChatInputEl.addEventListener('compositionend', () => { lastAiChatCompEndAt = Date.now(); });
+    aiChatInputEl.addEventListener('input', () => {
+      autoResizeAiChatInput();
+      if (aiChatMic.recording && !aiChatMic.programmaticWrite) {
+        // User manually edited textarea while voice dictation is active: re-anchor prefix cleanly
+        aiChatMic.committedPrefix = aiChatInputEl.value;
+        if (aiChatMic.speechRec) {
+          try { aiChatMic.speechRec.stop(); } catch (e) {}
+        }
+      }
+    });
+    aiChatInputEl.addEventListener('keydown', (e) => {
+      // Gemini behavior: Enter sends (safely ignoring Japanese IME on Chrome AND macOS Safari), Shift+Enter inserts newline
+      const recentlyComposed = (Date.now() - lastAiChatCompEndAt) < 65;
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && !recentlyComposed) {
         e.preventDefault();
         if (!aiChatStreaming) document.getElementById('ai-chat-form').requestSubmit();
       }
@@ -6332,7 +7051,6 @@
 
     document.getElementById('ai-chat-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      // Clicking Stop while streaming aborts cleanly like Gemini
       if (aiChatStreaming) {
         aiChatRequestId += 1;
         if (aiRequestController) aiRequestController.abort();
@@ -6342,7 +7060,12 @@
         return;
       }
 
-      // If voice dictation is active when user hits Send, stop mic cleanly and send full spoken text immediately
+      // MediaRecorder fallback: transcribe first and auto-submit instead of dropping audio!
+      if (aiChatMic.recording && aiChatMic.recorder) {
+        aiChatMic.autoSendAfterTranscribe = true;
+        stopAiChatVoiceInput(false, false);
+        return;
+      }
       if (aiChatMic.recording) {
         stopAiChatVoiceInput(false, true);
       }
@@ -6356,20 +7079,20 @@
       const targetId = getAiTargetStoryId();
       const systemPrompt = [
         'You are a candid, sharp, supportive Amazon Bar Raiser & MBA behavioral interview coach having an open, general conversation with the candidate.',
-        'Respond naturally in the user’s language (Japanese or English). Answer ANY question freely and directly: critiquing a specific story or LP angle (e.g. whether a story truly proves Frugality or Ownership), comparing multiple stories, suggesting sharper phrasing or tradeoffs, simulating Bar Raiser probes, reviewing TMAY, or giving general interview/career advice.',
-        'Do NOT be overly rigid or refuse to help waiting for extra facts—always give honest, concrete, immediately actionable feedback and examples right away. Keep the candidate’s real facts intact; if you suggest adding a detail or metric that is not in their bank yet, simply mark it clearly as a placeholder like [例: ○○] so they can confirm or swap it.',
-        'You have the candidate’s complete Story Bank and TMAY below. Even if focusedStoryId is null or points to another story, always look up whichever story the user mentions by name/keyword.',
-        'Write a clean, easy-to-read conversational response with light markdown (**bold**, bullets) when helpful. Do NOT wrap your normal answer in JSON.',
-        'ONLY when the user asks to rewrite, edit, or produce an updated version of a story that they might load into the editor, optionally append ONE fenced block at the very end of your reply:',
-        '```story-draft\n{"storyId":"S1","title":"...","metric":"...","hook":"...","context":"...","beats":["...","...","..."],"close":"...","script":{"open":"...","st":"...","action":"...","result":"..."}}\n```',
-        'Include only the fields you changed (plus storyId matching the story’s id), and omit the ```story-draft block completely for normal discussion or advice.'
+        'Respond naturally in the user’s language (Japanese or English). Answer ANY question freely and directly: critiquing a specific story or LP angle, comparing multiple stories, suggesting sharper phrasing or tradeoffs, simulating Bar Raiser probes, reviewing TMAY, or giving general interview/career advice.',
+        'Do NOT be overly rigid or stall waiting for extra facts—always give honest, concrete, immediately actionable feedback and examples right away. Keep the candidate’s real facts intact; if suggesting a metric or detail not yet in their bank, mark it clearly as [例: ○○] or [e.g., X%].',
+        'CRITICAL VISIBILITY RULE: Whenever you edit, rewrite, or propose English sentences, LP angles, or STAR scripts, ALWAYS display the complete revised English clearly in your visible conversational reply (never put the edited English ONLY inside the machine-readable story-draft block).',
+        'You have the candidate’s Story Bank and TMAY below. Even if focusedStoryId is null or points to another story, always look up whichever story the user mentions by name or keyword.',
+        'Write clean markdown (**bold**, bullets, blockquotes, or fenced blocks for English scripts). Do NOT wrap your normal conversational reply in JSON.',
+        'ONLY when the user asks to rewrite, edit, or update a story for the editor, ALSO append ONE fenced block at the very end after your visible English text:',
+        '```story-draft\n{"storyId":"S1","title":"...","metric":"...","hook":"...","context":"...","beats":["...","...","..."],"close":"...","lps":[{"lp":"Frugality","role":"Primary","jp":"...","leadEn":"...","closeEn":"..."}],"probes":{"iLine":"...","tradeoff":"...","data":"...","diff":"..."},"script":{"open":"...","st":"...","action":"...","result":"..."}}\n```',
+        'Include only changed fields plus storyId matching the story’s id. Omit the ```story-draft block for normal Q&A or strategy discussion.'
       ].join('\n');
 
-      const systemContent = systemPrompt + '\n\nUSER STORY BANK DATA:\n' + buildFullBankContextForChat(targetId);
-      const conversation = aiChatHistory.slice(-16);
+      const systemContent = systemPrompt + '\n\nUSER STORY BANK DATA:\n' + buildFullBankContextForChat(targetId, userMessage);
+      const conversation = buildBudgetedChatHistory(systemContent.length);
 
       createAiChatMessageRow('user', userMessage);
-      aiChatHistory.push({ role: 'user', content: userMessage });
       input.value = '';
       autoResizeAiChatInput();
       status.textContent = '';
@@ -6380,6 +7103,8 @@
       const controller = new AbortController();
       aiRequestController = controller;
       let fullStreamText = '';
+      let streamErrorMsg = '';
+      let streamFinishReason = '';
 
       try {
         const response = await fetch(workerUrl + '/chat', {
@@ -6409,37 +7134,53 @@
           throw new Error((errJson && errJson.error && errJson.error.message) || ('HTTP ' + response.status));
         }
 
+        const renderProgress = () => {
+          const parsed = extractStoryDraftBlock(fullStreamText, false);
+          if (parsed.displayText) {
+            aiRow.bodyEl.innerHTML = formatAiMarkdownSafe(parsed.displayText);
+          }
+          if (aiRow.draftStatusEl) {
+            if (parsed.buildingDraft) {
+              aiRow.draftStatusEl.className = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium pillar-indigo-chip border';
+              aiRow.draftStatusEl.innerHTML = '<span class="h-1.5 w-1.5 animate-pulse rounded-full" style="background-color: var(--p-indigo-bar);"></span><span>' + (state.langMode === 'en' ? 'Preparing editor draft…' : 'エディタ反映用ドラフトを準備中…') + '</span>';
+            } else {
+              aiRow.draftStatusEl.className = 'hidden';
+              aiRow.draftStatusEl.innerHTML = '';
+            }
+          }
+          scrollAiChatToBottom(false);
+        };
+
+        const processSseLine = (rawLine) => {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) return;
+          const payloadStr = line.slice(5).trim();
+          if (!payloadStr || payloadStr === '[DONE]') return;
+          try {
+            const evt = JSON.parse(payloadStr);
+            if (evt.error) streamErrorMsg = String(evt.error);
+            if (evt.finishReason) streamFinishReason = String(evt.finishReason);
+            if (evt.delta) {
+              fullStreamText += evt.delta;
+              renderProgress();
+            }
+          } catch (e) {}
+        };
+
         if (ctype.includes('text/event-stream') && response.body && response.body.getReader) {
           const reader = response.body.getReader();
           const decoder = new TextDecoder();
           let lineBuf = '';
-          const renderProgress = () => {
-            const parsed = extractStoryDraftBlock(fullStreamText);
-            const shown = parsed.displayText + (parsed.buildingDraft ? '\n\n*(ドラフトを生成中…)*' : '');
-            aiRow.bodyEl.innerHTML = formatAiMarkdownSafe(shown);
-            scrollAiChatToBottom();
-          };
           while (true) {
             const { value, done } = await reader.read();
             if (done || requestId !== aiChatRequestId) break;
             lineBuf += decoder.decode(value, { stream: true });
             const lines = lineBuf.split(/\r?\n/);
             lineBuf = lines.pop() || '';
-            for (const rawLine of lines) {
-              const line = rawLine.trim();
-              if (!line.startsWith('data:')) continue;
-              const payloadStr = line.slice(5).trim();
-              if (!payloadStr || payloadStr === '[DONE]') continue;
-              try {
-                const evt = JSON.parse(payloadStr);
-                if (evt.delta) {
-                  fullStreamText += evt.delta;
-                  renderProgress();
-                }
-              } catch (e) {}
-            }
+            for (const l of lines) processSseLine(l);
           }
           lineBuf += decoder.decode();
+          if (lineBuf.trim()) processSseLine(lineBuf);
         } else {
           const rawText = await response.text();
           let result = null;
@@ -6448,6 +7189,8 @@
         }
 
         if (requestId !== aiChatRequestId) return;
+        if (aiRow.draftStatusEl) { aiRow.draftStatusEl.className = 'hidden'; aiRow.draftStatusEl.innerHTML = ''; }
+        if (streamErrorMsg && !fullStreamText.trim()) throw new Error(streamErrorMsg);
         if (!fullStreamText.trim()) throw new Error('Gemini returned an empty response.');
 
         let displayText = fullStreamText;
@@ -6462,40 +7205,62 @@
           } catch (e) {}
         }
         if (!extractedDraft) {
-          const res = extractStoryDraftBlock(displayText);
+          const res = extractStoryDraftBlock(displayText, true);
           displayText = res.displayText;
           extractedDraft = res.draft;
         }
 
-        const finalDisplay = displayText || 'ドラフトを作成しました。';
+        const resolvedStory = extractedDraft ? resolveStoryFromDraft(extractedDraft, targetId) : null;
+        const fallbackNote = state.langMode === 'en' ? 'Prepared your edited draft below.' : '編集ドラフトを下に表示しました。';
+        const finalDisplay = displayText || (extractedDraft ? fallbackNote : fullStreamText.trim());
         aiRow.bodyEl.innerHTML = formatAiMarkdownSafe(finalDisplay);
-        if (aiRow.avatar) aiRow.avatar.classList.remove('animate-pulse');
-        attachAssistantActions(aiRow.actionsEl, finalDisplay);
-        scrollAiChatToBottom();
-        aiChatHistory.push({ role: 'assistant', content: finalDisplay });
+
+        if (streamFinishReason === 'MAX_TOKENS' || streamErrorMsg) {
+          const warn = document.createElement('div');
+          warn.className = 'mt-2 rounded-xl border px-3 py-2 text-xs pillar-terra-chip';
+          warn.textContent = streamErrorMsg
+            ? ('Stream interrupted: ' + streamErrorMsg)
+            : (state.langMode === 'en' ? 'Response reached max length — reply "Continue" to see the rest.' : '出力上限に達しました。「続きを書いて」と送ると続きを生成します。');
+          aiRow.draftSlot.appendChild(warn);
+        } else if (streamFinishReason === 'SAFETY' || streamFinishReason === 'RECITATION') {
+          const warn = document.createElement('div');
+          warn.className = 'mt-2 rounded-xl border px-3 py-2 text-xs pillar-terra-chip';
+          warn.textContent = 'Response stopped by safety filter (' + streamFinishReason + ').';
+          aiRow.draftSlot.appendChild(warn);
+        }
 
         if (extractedDraft && typeof extractedDraft === 'object') {
           latestAiDraft = extractedDraft;
-          const draftStoryId = (typeof extractedDraft.storyId === 'string' && getStoryById(extractedDraft.storyId))
-            ? extractedDraft.storyId
-            : (targetId || null);
-          latestAiDraftStoryId = draftStoryId;
-          if (draftStoryId) syncAiTargetSelects(draftStoryId);
+          latestAiDraftStoryId = resolvedStory ? resolvedStory.id : (targetId || null);
+          if (latestAiDraftStoryId) syncAiTargetSelects(latestAiDraftStoryId);
+          aiRow.draftSlot.appendChild(renderInlineDraftPreviewCard(extractedDraft, resolvedStory));
           updateApplyDraftButtonUi();
         }
+
+        if (aiRow.avatar) aiRow.avatar.classList.remove('animate-pulse');
+        attachAssistantActions(aiRow.actionsEl, finalDisplay, extractedDraft);
+        scrollAiChatToBottom(false);
+
+        // Commit BOTH user + assistant turns only after a real reply arrives (keeps history strictly alternating!)
+        aiChatHistory.push({ role: 'user', content: userMessage });
+        aiChatHistory.push({ role: 'assistant', content: finalDisplay });
       } catch (err) {
         if (aiRow.avatar) aiRow.avatar.classList.remove('animate-pulse');
+        if (aiRow.draftStatusEl) { aiRow.draftStatusEl.className = 'hidden'; aiRow.draftStatusEl.innerHTML = ''; }
         if (requestId !== aiChatRequestId || (err && err.name === 'AbortError')) {
           if (fullStreamText.trim()) {
-            const partial = extractStoryDraftBlock(fullStreamText).displayText || fullStreamText.trim();
+            const partial = extractStoryDraftBlock(fullStreamText, true).displayText || fullStreamText.trim();
             aiRow.bodyEl.innerHTML = formatAiMarkdownSafe(partial);
-            attachAssistantActions(aiRow.actionsEl, partial);
+            attachAssistantActions(aiRow.actionsEl, partial, null);
+            aiChatHistory.push({ role: 'user', content: userMessage });
             aiChatHistory.push({ role: 'assistant', content: partial });
+          } else {
+            aiRow.bodyEl.innerHTML = '<span class="text-xs ink-muted">Stopped.</span>';
           }
           return;
         }
         const message = err && err.message ? err.message : 'Unknown error';
-        aiRow.bodyEl.textContent = 'Error: ' + message;
+        aiRow.bodyEl.innerHTML = '<div class="rounded-xl border px-3 py-2 text-xs pillar-terra-chip">Error: ' + escapeHtml(message) + '</div>';
         status.textContent = 'Request failed.';
       } finally {
         if (requestId === aiChatRequestId) {
@@ -6507,47 +7272,26 @@
     });
 
     document.getElementById('ai-apply-draft-btn').addEventListener('click', () => {
-      if (!latestAiDraft) return;
-      const targetId = latestAiDraftStoryId || getAiTargetStoryId();
-      const story = targetId ? getStoryById(targetId) : null;
-      if (!story) {
-        showToast('Select a story in the top dropdown to apply this draft');
-        return;
-      }
-      const draft = latestAiDraft;
-      const script = (draft.script && typeof draft.script === 'object') ? draft.script : {};
-      closeAiChat(false);
-      openDrawer(story.id, (story.lps && story.lps[0]) ? story.lps[0].lp : null, 'edit');
-      if (typeof draft.title === 'string' && draft.title.trim()) document.getElementById('edit-title').value = draft.title;
-      if (typeof draft.metric === 'string' && draft.metric.trim()) document.getElementById('edit-metric').value = draft.metric;
-      if (typeof draft.hook === 'string' && draft.hook.trim()) document.getElementById('edit-hook').value = draft.hook;
-      if (typeof draft.context === 'string' && draft.context.trim()) document.getElementById('edit-context').value = draft.context;
-      if (Array.isArray(draft.beats)) {
-        draft.beats.slice(0, 3).forEach((beat, index) => {
-          const el = document.getElementById('edit-beat-' + index);
-          if (el && typeof beat === 'string' && beat.trim()) el.value = beat;
-        });
-      }
-      if (typeof draft.close === 'string' && draft.close.trim()) document.getElementById('edit-close').value = draft.close;
-      if (typeof script.open === 'string' && script.open.trim()) document.getElementById('edit-script-open').value = script.open;
-      if (typeof script.st === 'string' && script.st.trim()) document.getElementById('edit-script-st').value = script.st;
-      if (typeof script.action === 'string' && script.action.trim()) document.getElementById('edit-script-action').value = script.action;
-      if (typeof script.result === 'string' && script.result.trim()) document.getElementById('edit-script-result').value = script.result;
-      updateEditWordStats();
-      showToast('Draft loaded into Edit — review and click Save Changes');
+      applyDraftToEditor(latestAiDraft, latestAiDraftStoryId);
     });
 
     // ==================== GEMINI-LIKE REAL-TIME STREAMING VOICE INPUT ====================
     const aiChatMic = {
       recording: false,
+      starting: false,
       wantRecording: false,
       transcribing: false,
+      programmaticWrite: false,
+      autoSendAfterTranscribe: false,
+      sessionId: 0,
       speechRec: null,
       committedPrefix: '',
       restartTimer: null,
+      consecutiveErrRestarts: 0,
       recorder: null,
       stream: null,
       chunks: [],
+      transcribeCtrl: null,
       langModes: [
         { id: 'ja', label: 'JP', bcp: 'ja-JP' },
         { id: 'en', label: 'EN', bcp: 'en-US' }
@@ -6562,19 +7306,20 @@
       const status = document.getElementById('ai-chat-status');
       if (!btn || !lbl) return;
       if (langBtn) langBtn.textContent = aiChatMic.langModes[aiChatMic.langIdx].label;
+      btn.setAttribute('aria-pressed', aiChatMic.recording ? 'true' : 'false');
       if (aiChatMic.recording) {
         btn.className = 'flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition animate-pulse';
-        btn.style.backgroundColor = 'var(--p-terra-bar)';
-        btn.style.color = '#fff';
+        btn.style.backgroundColor = '#DC2626';
+        btn.style.color = '#FFFFFF';
         lbl.textContent = 'Listening';
         lbl.classList.remove('hidden');
         btn.disabled = false;
-        if (status) status.textContent = '🎙 話した内容がリアルタイムに入力されます…';
-      } else if (aiChatMic.transcribing) {
+        if (status) status.textContent = state.langMode === 'en' ? '🎙 Listening live…' : '🎙 話した内容がリアルタイムに入力されます…';
+      } else if (aiChatMic.transcribing || aiChatMic.starting) {
         btn.className = 'btn-ghost flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition';
         btn.style.backgroundColor = '';
         btn.style.color = '';
-        lbl.textContent = 'Transcribing…';
+        lbl.textContent = aiChatMic.starting ? 'Mic…' : 'Transcribing…';
         lbl.classList.remove('hidden');
         btn.disabled = true;
       } else {
@@ -6589,6 +7334,15 @@
 
     function stopAiChatVoiceInput(cancel = false, keepTextForSend = false) {
       aiChatMic.wantRecording = false;
+      aiChatMic.starting = false;
+      if (cancel) {
+        aiChatMic.sessionId += 1;
+        aiChatMic.autoSendAfterTranscribe = false;
+        if (aiChatMic.transcribeCtrl) {
+          try { aiChatMic.transcribeCtrl.abort(); } catch (e) {}
+          aiChatMic.transcribeCtrl = null;
+        }
+      }
       if (aiChatMic.restartTimer) { clearTimeout(aiChatMic.restartTimer); aiChatMic.restartTimer = null; }
       if (aiChatMic.speechRec) {
         const sr = aiChatMic.speechRec;
@@ -6601,10 +7355,13 @@
       if (aiChatMic.recorder) {
         const rec = aiChatMic.recorder;
         aiChatMic.recorder = null;
-        if (cancel || keepTextForSend) rec.onstop = null;
+        if (cancel) {
+          rec.onstop = null;
+          aiChatMic.chunks = [];
+        }
         if (rec.state !== 'inactive') { try { rec.stop(); } catch (e) {} }
       }
-      if ((cancel || keepTextForSend) && aiChatMic.stream) {
+      if (cancel && aiChatMic.stream) {
         aiChatMic.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
         aiChatMic.stream = null;
       }
@@ -6620,16 +7377,20 @@
       if (!SR) return false;
       const input = document.getElementById('ai-chat-input');
       const langMeta = aiChatMic.langModes[aiChatMic.langIdx];
+      const isMobileUa = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
 
       const launchRecognizer = () => {
         if (!aiChatMic.wantRecording) return;
         const sr = new SR();
         sr.lang = langMeta.bcp;
-        sr.continuous = true;
+        // Mobile Safari/Chrome emits duplicated cumulative finals with continuous=true; single-utterance auto-restart avoids duplication
+        sr.continuous = !isMobileUa;
         sr.interimResults = true;
         sr.maxAlternatives = 1;
         aiChatMic.speechRec = sr;
         let sessionFinal = '';
+        let sessionInterim = '';
+        let gotAnySpeech = false;
 
         sr.onresult = (ev) => {
           if (!aiChatMic.wantRecording) return;
@@ -6641,9 +7402,17 @@
             else interim += piece;
           }
           sessionFinal = finals;
+          sessionInterim = interim;
+          if (finals || interim) {
+            gotAnySpeech = true;
+            aiChatMic.consecutiveErrRestarts = 0;
+          }
           const prefix = aiChatMic.committedPrefix;
-          const sep = (prefix && (finals || interim) && !/[\s\n]$/.test(prefix) && !/^[\s、。,.!?]/.test(finals || interim)) ? ' ' : '';
-          input.value = prefix + sep + (finals + interim);
+          const live = finals + interim;
+          const sep = (prefix && live && !/[\s\n]$/.test(prefix) && !/^[\s、。,.!?]/.test(live)) ? ' ' : '';
+          aiChatMic.programmaticWrite = true;
+          input.value = prefix + sep + live;
+          aiChatMic.programmaticWrite = false;
           autoResizeAiChatInput();
           input.scrollTop = input.scrollHeight;
         };
@@ -6652,27 +7421,38 @@
           const code = ev && ev.error ? String(ev.error) : '';
           if (code === 'not-allowed' || code === 'service-not-allowed') {
             stopAiChatVoiceInput(true);
-            showToast('マイク権限を許可してください');
+            showToast(state.langMode === 'en' ? 'Microphone permission required' : 'マイク権限を許可してください');
             return;
           }
-          // Ignore transient 'no-speech' / 'aborted' — onend will seamlessly restart while user pauses!
+          if (code === 'audio-capture' || code === 'network' || code === 'language-not-supported') {
+            stopAiChatVoiceInput(true);
+            showToast('Voice input stopped (' + code + ')');
+            return;
+          }
         };
 
         sr.onend = () => {
           if (aiChatMic.speechRec === sr) aiChatMic.speechRec = null;
-          if (sessionFinal) {
+          const toCommit = (sessionFinal || sessionInterim || '').trim();
+          if (toCommit) {
             const prefix = aiChatMic.committedPrefix;
-            const sep = (prefix && !/[\s\n]$/.test(prefix) && !/^[\s、。,.!?]/.test(sessionFinal)) ? ' ' : '';
-            aiChatMic.committedPrefix = prefix + sep + sessionFinal;
+            const sep = (prefix && !/[\s\n]$/.test(prefix) && !/^[\s、。,.!?]/.test(toCommit)) ? ' ' : '';
+            aiChatMic.committedPrefix = prefix + sep + toCommit;
+            aiChatMic.programmaticWrite = true;
             input.value = aiChatMic.committedPrefix;
+            aiChatMic.programmaticWrite = false;
             autoResizeAiChatInput();
           }
           if (aiChatMic.wantRecording) {
-            // Auto-restart transparently so pausing 5-10s to think NEVER cuts off voice input!
+            if (!gotAnySpeech) aiChatMic.consecutiveErrRestarts += 1;
+            if (aiChatMic.consecutiveErrRestarts >= 5) {
+              stopAiChatVoiceInput(false);
+              return;
+            }
             aiChatMic.restartTimer = setTimeout(() => {
               aiChatMic.restartTimer = null;
               if (aiChatMic.wantRecording) launchRecognizer();
-            }, 120);
+            }, 150);
           } else {
             aiChatMic.recording = false;
             updateAiChatMicUi();
@@ -6687,6 +7467,7 @@
       };
 
       aiChatMic.committedPrefix = input.value;
+      aiChatMic.consecutiveErrRestarts = 0;
       aiChatMic.wantRecording = true;
       aiChatMic.recording = true;
       updateAiChatMicUi();
@@ -6695,16 +7476,16 @@
     }
 
     async function toggleAiChatVoiceInput() {
-      if (aiChatMic.transcribing) return;
+      if (aiChatMic.transcribing || aiChatMic.starting) return;
       if (aiChatMic.recording) {
         stopAiChatVoiceInput(false);
         const input = document.getElementById('ai-chat-input');
         if (input) input.focus();
         return;
       }
-      stopScriptTts(true);
+      stopAllAudioOutput();
+      stopAllMicrophones(true);
 
-      // Primary: Real-time streaming SpeechRecognition straight into the textarea (just like Gemini!)
       if (startRealtimeSpeechSession()) return;
 
       // Fallback for browsers without SpeechRecognition (e.g. Firefox): MediaRecorder -> /transcribe
@@ -6715,41 +7496,71 @@
         showToast('Voice input is unavailable in this browser');
         return;
       }
+      const mySession = ++aiChatMic.sessionId;
+      aiChatMic.starting = true;
+      updateAiChatMicUi();
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const modalOpen = !document.getElementById('ai-chat-modal').classList.contains('hidden');
+        if (aiChatMic.sessionId !== mySession || !modalOpen) {
+          stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+          aiChatMic.starting = false;
+          updateAiChatMicUi();
+          return;
+        }
         const mime = pickRecorderMimeType();
-        const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        let rec;
+        try {
+          rec = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 32000 }) : new MediaRecorder(stream);
+        } catch (e) {
+          rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        }
+        aiChatMic.starting = false;
         aiChatMic.stream = stream;
         aiChatMic.recorder = rec;
         aiChatMic.chunks = [];
         aiChatMic.recording = true;
+        const track = stream.getAudioTracks()[0];
+        if (track) track.onended = () => { if (aiChatMic.recording) stopAiChatVoiceInput(false); };
         rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) aiChatMic.chunks.push(ev.data); };
         rec.onstop = async () => {
+          const shouldAutoSend = aiChatMic.autoSendAfterTranscribe;
+          aiChatMic.autoSendAfterTranscribe = false;
           if (aiChatMic.stream) {
             aiChatMic.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
             aiChatMic.stream = null;
           }
           const blob = new Blob(aiChatMic.chunks, { type: rec.mimeType || mime || 'audio/mp4' });
           aiChatMic.chunks = [];
-          if (!blob || blob.size < 400) {
+          if (aiChatMic.sessionId !== mySession || !blob || blob.size < 400) {
             aiChatMic.transcribing = false;
             updateAiChatMicUi();
+            return;
+          }
+          if (blob.size > 3300000) {
+            aiChatMic.transcribing = false;
+            updateAiChatMicUi();
+            showToast('Voice clip too long — keep under 2 minutes');
             return;
           }
           aiChatMic.transcribing = true;
           updateAiChatMicUi();
           if (status) status.textContent = 'Transcribing voice…';
+          const ctrl = new AbortController();
+          aiChatMic.transcribeCtrl = ctrl;
           try {
             const audioBase64 = await blobToBase64(blob);
             const res = await fetch(getWorkerUrlOrDefault() + '/transcribe', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
+              signal: ctrl.signal,
               body: JSON.stringify({
                 audioBase64,
                 mimeType: normalizeRecordedMime(blob.type || rec.mimeType || mime),
                 langHint: langMeta.id
               })
             });
+            if (aiChatMic.sessionId !== mySession) return;
             const data = await res.json().catch(() => null);
             if (!res.ok || !data || !data.text) throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
             const transcript = data.text.trim();
@@ -6759,9 +7570,14 @@
               input.focus();
             }
             if (status) status.textContent = '';
+            if (shouldAutoSend && input.value.trim()) {
+              document.getElementById('ai-chat-form').requestSubmit();
+            }
           } catch (err) {
+            if (err && err.name === 'AbortError') return;
             if (status) status.textContent = 'Voice transcription failed';
           } finally {
+            if (aiChatMic.transcribeCtrl === ctrl) aiChatMic.transcribeCtrl = null;
             aiChatMic.transcribing = false;
             updateAiChatMicUi();
           }
@@ -6769,7 +7585,9 @@
         rec.start();
         updateAiChatMicUi();
       } catch (err) {
-        showToast('Microphone permission required');
+        aiChatMic.starting = false;
+        updateAiChatMicUi();
+        showToast(state.langMode === 'en' ? 'Microphone permission required' : 'マイク権限を許可してください');
       }
     }
 
@@ -6779,7 +7597,7 @@
       if (wasRec) stopAiChatVoiceInput(false);
       aiChatMic.langIdx = (aiChatMic.langIdx + 1) % aiChatMic.langModes.length;
       updateAiChatMicUi();
-      showToast('音声入力言語: ' + aiChatMic.langModes[aiChatMic.langIdx].label);
+      showToast((state.langMode === 'en' ? 'Voice language: ' : '音声入力言語: ') + aiChatMic.langModes[aiChatMic.langIdx].label);
       if (wasRec) startRealtimeSpeechSession();
     });
 
@@ -6799,6 +7617,8 @@
       chunks: [],
       recStartedAt: 0,
       recTimerId: null,
+      starting: false,
+      abortCtrl: null,
       runId: 0
     };
 
@@ -6821,12 +7641,22 @@
       const clean = String(text || '').trim();
       if (!clean) { if (onDone) onDone(); return; }
       primeTtsAudioOnGesture();
-      stopScriptTts(true);
+      stopAllAudioOutput({ resetMockSpeaking: false });
       const runId = ++scriptTts.runId;
+      let watchdogId = null;
       const doneOnce = (() => {
         let called = false;
-        return () => { if (!called) { called = true; if (onDone) onDone(); } };
+        return () => {
+          if (called) return;
+          called = true;
+          if (watchdogId) { clearTimeout(watchdogId); watchdogId = null; }
+          if (onDone) onDone();
+        };
       })();
+      const watchdogMs = Math.max(12000, Math.min(90000, clean.length * 140));
+      watchdogId = setTimeout(() => {
+        if (scriptTts.runId === runId) doneOnce();
+      }, watchdogMs);
 
       if (state.ttsVoice === 'device' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
         speakWithDeviceFallback(clean, doneOnce, doneOnce);
@@ -6842,10 +7672,13 @@
         });
         return;
       }
+      const ctrl = new AbortController();
+      scriptTts.abortCtrl = ctrl;
       streamNeuralTtsRealtime({
         text: clean,
         voiceId,
         runId,
+        signal: ctrl.signal,
         onComplete: doneOnce,
         onError: () => {
           if (scriptTts.runId !== runId) { doneOnce(); return; }
@@ -6855,6 +7688,7 @@
     }
 
     function cancelMockRecording(silent = false) {
+      mockSession.starting = false;
       if (mockSession.recTimerId) { clearInterval(mockSession.recTimerId); mockSession.recTimerId = null; }
       if (mockSession.recorder) {
         const rec = mockSession.recorder;
@@ -6886,11 +7720,28 @@
       const feed = document.getElementById('mock-feed');
       const controls = document.getElementById('mock-turn-controls');
       const debriefEl = document.getElementById('mock-debrief');
+      const restartBtn = document.getElementById('mock-restart-btn');
+      const subtitleEl = document.getElementById('mock-subtitle');
       if (!badge || !feed || !controls || !debriefEl) return;
+
+      const isEn = state.langMode === 'en';
+      if (subtitleEl) {
+        subtitleEl.textContent = isEn
+          ? 'The interviewer never interrupts while you pause or think. Tap "Done Speaking" when you finish each turn.'
+          : '考え込んだり詰まったりしても面接官は途中で割り込みません。話し終えたら「Done Speaking」で次の深掘りへ進みます。';
+      }
+      if (restartBtn) {
+        restartBtn.classList.toggle('hidden', !mockSession.active && !mockSession.history.length);
+      }
 
       if (!mockSession.active && !mockSession.history.length) {
         badge.textContent = 'Ready';
-        feed.innerHTML = `
+        feed.innerHTML = isEn ? `
+          <div class="py-6 text-center text-xs ink-muted space-y-1.5">
+            <p class="font-semibold ink-secondary">Continuous behavioral voice roleplay: Prompt → Answer → Follow-up Probes</p>
+            <p>Pause and think naturally — the interviewer will never cut you off. Press "Done Speaking" to advance.</p>
+            <p>After the final turn, receive a consolidated Bar Raiser debrief across all answers and delivery.</p>
+          </div>` : `
           <div class="py-6 text-center text-xs ink-muted space-y-1.5">
             <p class="font-semibold ink-secondary">本番と同じ「質問 → 回答 → 深掘り」の連続音声ロールプレイ</p>
             <p>詰まったり考え込んでも面接官は途中で割り込みません。話し終えたら「Done Speaking」を押してください。</p>
@@ -6911,7 +7762,7 @@
         if (item.role === 'interviewer') {
           return `
             <div class="flex justify-start">
-              <div class="surface max-w-[92%] rounded-2xl border px-4 py-3 text-sm leading-relaxed shadow-xs">
+              <div class="surface max-w-[92%] rounded-2xl border px-4 py-3 text-sm leading-relaxed shadow-sm">
                 <div class="mb-1 flex items-center justify-between gap-2 text-[11px] font-semibold ink-muted">
                   <span>Bar Raiser${item.probeFocus ? ' · ' + escapeHtml(item.probeFocus) : ''}</span>
                   <button type="button" data-mock-replay="${idx}" class="btn-ghost rounded-lg px-2 py-0.5 text-[11px] font-semibold">▶ Replay</button>
@@ -6925,19 +7776,20 @@
           : '';
         return `
           <div class="flex justify-end">
-            <div class="btn-primary max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-relaxed">
-              <div class="mb-1 text-[11px] font-semibold opacity-80">You${durBadge}</div>
-              <p class="whitespace-pre-wrap">${escapeHtml(item.text)}</p>
+            <div class="pillar-indigo-chip max-w-[92%] rounded-2xl border px-4 py-3 text-sm leading-relaxed">
+              <div class="mb-1 text-[11px] font-semibold opacity-80">You${escapeHtml(durBadge)}</div>
+              <p class="whitespace-pre-wrap ink-primary">${escapeHtml(item.text)}</p>
             </div>
           </div>`;
       }).join('');
       feed.scrollTop = feed.scrollHeight;
 
       if (mockSession.phase === 'speaking_q') {
+        const skipLabel = mockSession.completed ? 'Skip & Get Debrief' : 'Start Answering Now';
         controls.innerHTML = `
           <div class="surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs">
             <span class="font-semibold ink-primary">🔊 Interviewer speaking…</span>
-            <button type="button" id="mock-skip-voice-btn" class="btn-primary h-9 rounded-lg px-3.5 text-xs font-semibold">Start Answering Now</button>
+            <button type="button" id="mock-skip-voice-btn" class="btn-primary h-9 rounded-lg px-3.5 text-xs font-semibold">${skipLabel}</button>
           </div>`;
       } else if (mockSession.phase === 'recording') {
         const sec = Math.max(0, Math.floor((Date.now() - mockSession.recStartedAt) / 1000));
@@ -6980,9 +7832,9 @@
       } else if (mockSession.phase === 'ready') {
         controls.innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <button type="button" id="mock-answer-btn" class="btn-primary flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-xs font-semibold sm:flex-none">
+            <button type="button" id="mock-answer-btn" class="btn-primary flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-xs font-semibold sm:flex-none" ${mockSession.starting ? 'disabled' : ''}>
               <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-              <span>Start Answering</span>
+              <span>${mockSession.starting ? 'Opening Mic…' : 'Start Answering'}</span>
             </button>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" id="mock-type-toggle-btn" class="btn-ghost h-10 rounded-xl px-3 text-xs font-semibold">Type</button>
@@ -6995,6 +7847,11 @@
 
       if (mockSession.debrief) {
         const d = mockSession.debrief;
+        const sc = (d.scores && typeof d.scores === 'object') ? d.scores : {};
+        const totalScoreNum = Math.max(0, Math.min(100, Math.round(Number(d.totalScore) || 0)));
+        const strengths = Array.isArray(d.strengths) ? d.strengths : [];
+        const improvements = Array.isArray(d.improvements) ? d.improvements : [];
+        const deliveryNotes = Array.isArray(d.deliveryAndPronunciation) ? d.deliveryAndPronunciation : [];
         const axes = [
           { k: 'lpAlignment', label: 'LP Proof' },
           { k: 'starStructure', label: 'STAR Flow' },
@@ -7008,7 +7865,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p class="text-[11px] font-bold uppercase tracking-wider ink-muted">Bar Raiser Post-Interview Debrief</p>
-                <h3 class="mt-0.5 text-lg font-bold ink-primary">${escapeHtml(d.verdict)} · <span class="tabular">${d.totalScore} / 100</span></h3>
+                <h3 class="mt-0.5 text-lg font-bold ink-primary">${escapeHtml(d.verdict || 'Evaluated')} · <span class="tabular">${totalScoreNum} / 100</span></h3>
               </div>
               <span class="pillar-indigo-chip rounded-full border px-3 py-1 text-xs font-semibold">${escapeHtml(mockSession.targetLp)}</span>
             </div>
@@ -7016,16 +7873,16 @@
               ${axes.map(a => `
                 <div class="surface-subtle rounded-xl border p-2.5 text-center">
                   <div class="text-[11px] font-medium ink-muted">${a.label}</div>
-                  <div class="tabular mt-0.5 text-base font-bold ink-primary">${d.scores[a.k]}<span class="text-xs font-normal ink-muted">/20</span></div>
+                  <div class="tabular mt-0.5 text-base font-bold ink-primary">${Math.max(0, Math.min(20, Math.round(Number(sc[a.k]) || 0)))}<span class="text-xs font-normal ink-muted">/20</span></div>
                 </div>`).join('')}
             </div>
-            <p class="text-sm leading-relaxed ink-primary">${escapeHtml(d.summary)}</p>
+            <p class="text-sm leading-relaxed ink-primary">${escapeHtml(d.summary || '')}</p>
             ${d.probeHandlingNote ? `<div class="surface-subtle rounded-xl border p-3 text-xs leading-relaxed"><span class="font-bold ink-primary">Follow-up Probe Handling: </span><span class="ink-secondary">${escapeHtml(d.probeHandlingNote)}</span></div>` : ''}
             <div class="grid gap-3 sm:grid-cols-2">
-              ${d.strengths.length ? `<div class="surface-subtle rounded-xl border p-3.5 text-xs space-y-1.5"><div class="font-bold ink-primary">Strengths</div><ul class="list-disc pl-4 space-y-1 ink-secondary">${d.strengths.map(s => '<li>' + escapeHtml(s) + '</li>').join('')}</ul></div>` : ''}
-              ${d.improvements.length ? `<div class="surface-subtle rounded-xl border p-3.5 text-xs space-y-1.5"><div class="font-bold ink-primary">Priority Fixes</div><ul class="list-disc pl-4 space-y-1 ink-secondary">${d.improvements.map(s => '<li>' + escapeHtml(s) + '</li>').join('')}</ul></div>` : ''}
+              ${strengths.length ? `<div class="surface-subtle rounded-xl border p-3.5 text-xs space-y-1.5"><div class="font-bold ink-primary">Strengths</div><ul class="list-disc pl-4 space-y-1 ink-secondary">${strengths.map(s => '<li>' + escapeHtml(s) + '</li>').join('')}</ul></div>` : ''}
+              ${improvements.length ? `<div class="surface-subtle rounded-xl border p-3.5 text-xs space-y-1.5"><div class="font-bold ink-primary">Priority Fixes</div><ul class="list-disc pl-4 space-y-1 ink-secondary">${improvements.map(s => '<li>' + escapeHtml(s) + '</li>').join('')}</ul></div>` : ''}
             </div>
-            ${d.deliveryAndPronunciation.length ? `<div class="surface-subtle rounded-xl border p-3.5 text-xs space-y-1.5"><div class="font-bold ink-primary">Spoken Delivery &amp; Pronunciation Across Turns</div><ul class="list-disc pl-4 space-y-1 ink-secondary">${d.deliveryAndPronunciation.map(s => '<li>' + escapeHtml(s) + '</li>').join('')}</ul></div>` : ''}
+            ${deliveryNotes.length ? `<div class="surface-subtle rounded-xl border p-3.5 text-xs space-y-1.5"><div class="font-bold ink-primary">Spoken Delivery &amp; Pronunciation Across Turns</div><ul class="list-disc pl-4 space-y-1 ink-secondary">${deliveryNotes.map(s => '<li>' + escapeHtml(s) + '</li>').join('')}</ul></div>` : ''}
             ${d.nextAction ? `<div class="pillar-teal-chip rounded-xl border p-3 text-xs font-medium">Next Drill: ${escapeHtml(d.nextAction)}</div>` : ''}
           </article>`;
       } else {
@@ -7035,8 +7892,8 @@
     }
 
     function startMockInterview() {
-      cancelMockRecording(true);
-      stopScriptTts(true);
+      stopAllAudioOutput({ resetMockSpeaking: false });
+      stopAllMicrophones(true, { abortMockNetwork: true });
       primeTtsAudioOnGesture();
       const selectedLp = document.getElementById('mock-lp-select').value;
       const maxTurns = Number(document.getElementById('mock-turns-select').value) || 4;
@@ -7061,29 +7918,65 @@
     }
 
     async function startMockRecording() {
-      if (!mockSession.active || mockSession.completed) return;
-      if (mockSession.phase === 'recording' || mockSession.phase === 'thinking') return;
+      if (!mockSession.active || mockSession.completed || mockSession.starting) return;
+      if (mockSession.phase === 'recording' || mockSession.phase === 'thinking' || mockSession.phase === 'debriefing') return;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
         showToast('Microphone unavailable — use Type mode');
         document.getElementById('mock-text-form').classList.remove('hidden');
         return;
       }
-      stopScriptTts(true);
+      stopAllAudioOutput();
+      stopAllMicrophones(true);
+      const myRun = mockSession.runId;
+      mockSession.starting = true;
+      renderMockInterviewUi();
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const appLocked = document.getElementById('app-shell').classList.contains('hidden');
+        const wrongView = state.view !== 'practice' || state.practiceMode !== 'mock';
+        if (mockSession.runId !== myRun || !mockSession.starting || !mockSession.active || mockSession.completed || appLocked || wrongView || document.hidden) {
+          stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+          mockSession.starting = false;
+          renderMockInterviewUi();
+          return;
+        }
         const mime = pickRecorderMimeType();
-        const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        const isMp4 = mime.startsWith('audio/mp4') || mime.startsWith('audio/aac');
+        let rec;
+        try {
+          const opts = mime ? { mimeType: mime, audioBitsPerSecond: isMp4 ? 48000 : 32000 } : { audioBitsPerSecond: 32000 };
+          rec = new MediaRecorder(stream, opts);
+        } catch (e) {
+          rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        }
+        const track = stream.getAudioTracks()[0];
+        if (track) {
+          track.onended = () => {
+            if (mockSession.phase === 'recording' && mockSession.runId === myRun) finishMockRecording();
+          };
+        }
         mockSession.stream = stream;
         mockSession.recorder = rec;
         mockSession.chunks = [];
         mockSession.recStartedAt = Date.now();
+        mockSession.starting = false;
         mockSession.phase = 'recording';
         document.getElementById('mock-text-form').classList.add('hidden');
         rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) mockSession.chunks.push(ev.data); };
         rec.start();
-        mockSession.recTimerId = setInterval(updateMockTimerText, 500);
+        mockSession.recTimerId = setInterval(() => {
+          if (mockSession.phase !== 'recording' || mockSession.runId !== myRun) return;
+          const sec = Math.floor((Date.now() - mockSession.recStartedAt) / 1000);
+          if (sec >= 180) {
+            finishMockRecording();
+            return;
+          }
+          updateMockTimerText();
+        }, 500);
         renderMockInterviewUi();
       } catch (err) {
+        mockSession.starting = false;
+        renderMockInterviewUi();
         showToast('Allow microphone permission to speak aloud');
       }
     }
@@ -7113,6 +8006,12 @@
           showToast('Recording was too short — try again');
           return;
         }
+        if (blob.size > 3300000) {
+          mockSession.phase = 'ready';
+          renderMockInterviewUi();
+          showToast('Recording exceeded 3.3 MB (~2.5 min) — try a tighter answer');
+          return;
+        }
         try {
           const audioBase64 = await blobToBase64(blob);
           await submitMockTurn({ audioBase64, mimeType: normalizeRecordedMime(blob.type || mimeHint), durationSec }, runId);
@@ -7128,18 +8027,29 @@
 
     async function submitMockTurn(turnPayload, runId) {
       const nextTurnNum = mockSession.turnNumber + 1;
-      const res = await fetch(getWorkerUrlOrDefault() + '/mock-interview', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'turn',
-          targetLp: mockSession.targetLp,
-          turnNumber: nextTurnNum,
-          maxTurns: mockSession.maxTurns,
-          history: mockSession.history,
-          ...turnPayload
-        })
-      });
+      if (mockSession.abortCtrl) { try { mockSession.abortCtrl.abort(); } catch (e) {} }
+      const ctrl = new AbortController();
+      mockSession.abortCtrl = ctrl;
+      const timeoutId = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 45000);
+      let res;
+      try {
+        res = await fetch(getWorkerUrlOrDefault() + '/mock-interview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            action: 'turn',
+            targetLp: mockSession.targetLp,
+            turnNumber: nextTurnNum,
+            maxTurns: mockSession.maxTurns,
+            history: mockSession.history,
+            ...turnPayload
+          })
+        });
+      } finally {
+        clearTimeout(timeoutId);
+        if (mockSession.abortCtrl === ctrl) mockSession.abortCtrl = null;
+      }
       const data = await res.json().catch(() => null);
       if (mockSession.runId !== runId) return;
       if (!res.ok || !data || !data.text) {
@@ -7162,6 +8072,14 @@
         probeFocus: parsed.probeFocus || (parsed.isInterviewComplete ? 'Wrap-up' : 'Follow-up Probe')
       });
       mockSession.completed = Boolean(parsed.isInterviewComplete || nextTurnNum >= mockSession.maxTurns);
+      const appLocked = document.getElementById('app-shell').classList.contains('hidden');
+      if (appLocked) return;
+      const onMockView = state.view === 'practice' && state.practiceMode === 'mock' && !document.hidden;
+      if (!onMockView) {
+        mockSession.phase = mockSession.completed ? 'done' : 'ready';
+        renderMockInterviewUi();
+        return;
+      }
       mockSession.phase = 'speaking_q';
       renderMockInterviewUi();
 
@@ -7181,15 +8099,20 @@
     async function requestMockDebrief() {
       if (!mockSession.history.some(h => h.role === 'candidate')) return;
       cancelMockRecording(true);
-      stopScriptTts(true);
+      stopAllAudioOutput();
       const runId = mockSession.runId;
       mockSession.completed = true;
       mockSession.phase = 'debriefing';
       renderMockInterviewUi();
+      if (mockSession.abortCtrl) { try { mockSession.abortCtrl.abort(); } catch (e) {} }
+      const ctrl = new AbortController();
+      mockSession.abortCtrl = ctrl;
+      const timeoutId = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 45000);
       try {
         const res = await fetch(getWorkerUrlOrDefault() + '/mock-interview', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: ctrl.signal,
           body: JSON.stringify({
             action: 'debrief',
             targetLp: mockSession.targetLp,
@@ -7211,6 +8134,9 @@
         mockSession.phase = 'done';
         renderMockInterviewUi();
         showToast('Debrief failed: ' + (err && err.message ? err.message : 'retry'));
+      } finally {
+        clearTimeout(timeoutId);
+        if (mockSession.abortCtrl === ctrl) mockSession.abortCtrl = null;
       }
     }
 
@@ -7219,14 +8145,36 @@
     document.getElementById('mock-feed').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-mock-replay]');
       if (!btn) return;
+      if (mockSession.phase === 'recording' || mockSession.phase === 'thinking' || mockSession.phase === 'debriefing') return;
       const item = mockSession.history[Number(btn.dataset.mockReplay)];
-      if (item && item.text) speakInterviewerLine(item.text);
+      if (!item || !item.text) return;
+      if (mockSession.phase === 'speaking_q') {
+        const runId = mockSession.runId;
+        speakInterviewerLine(item.text, () => {
+          if (mockSession.runId !== runId) return;
+          if (mockSession.completed) {
+            mockSession.phase = 'done';
+            renderMockInterviewUi();
+            requestMockDebrief();
+          } else if (mockSession.phase === 'speaking_q') {
+            mockSession.phase = 'ready';
+            renderMockInterviewUi();
+          }
+        });
+      } else {
+        speakInterviewerLine(item.text);
+      }
     });
     document.getElementById('mock-turn-controls').addEventListener('click', (e) => {
       if (e.target.closest('#mock-skip-voice-btn')) {
-        stopScriptTts(true);
-        if (mockSession.completed) { mockSession.phase = 'done'; renderMockInterviewUi(); }
-        else { startMockRecording(); }
+        stopAllAudioOutput();
+        if (mockSession.completed) {
+          mockSession.phase = 'done';
+          renderMockInterviewUi();
+          requestMockDebrief();
+        } else {
+          startMockRecording();
+        }
         return;
       }
       if (e.target.closest('#mock-answer-btn')) { startMockRecording(); return; }
@@ -7245,9 +8193,11 @@
     });
     document.getElementById('mock-text-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (mockSession.phase !== 'ready' && mockSession.phase !== 'speaking_q') return;
       const ta = document.getElementById('mock-text-input');
       const txt = ta.value.trim();
       if (!txt || !mockSession.active || mockSession.completed) return;
+      stopAllAudioOutput();
       const runId = mockSession.runId;
       ta.value = '';
       document.getElementById('mock-text-form').classList.add('hidden');
@@ -7279,24 +8229,162 @@
       showToast('JSON backup downloaded');
     });
 
+    function stripProtoKeys(obj) {
+      if (Array.isArray(obj)) return obj.map(stripProtoKeys);
+      if (obj && typeof obj === 'object') {
+        const out = {};
+        for (const k of Object.keys(obj)) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+          out[k] = stripProtoKeys(obj[k]);
+        }
+        return out;
+      }
+      return obj;
+    }
+
+    function sanitizeImportedStory(raw, idx) {
+      if (!raw || typeof raw !== 'object') return null;
+      const str = (v, max = 4000) => (typeof v === 'string' ? v.slice(0, max) : '');
+      const id = str(raw.id, 64).trim() || ('S_IMPORT_' + (idx + 1));
+      const num = str(raw.num, 12).trim() || String(idx + 1).padStart(2, '0');
+      const validClusters = CLUSTERS.map(c => c.key);
+      const cluster = validClusters.includes(raw.cluster) ? raw.cluster : validClusters[0];
+      const lps = Array.isArray(raw.lps)
+        ? raw.lps.filter(x => x && typeof x === 'object' && typeof x.lp === 'string' && x.lp.trim()).map(x => ({
+            lp: x.lp.trim().slice(0, 64),
+            role: ['Primary', 'Backup', 'Special'].includes(x.role) ? x.role : 'Backup',
+            jp: str(x.jp, 600),
+            leadEn: str(x.leadEn, 800),
+            closeEn: str(x.closeEn, 800)
+          }))
+        : [];
+      const beats = Array.isArray(raw.beats) ? raw.beats.filter(b => typeof b === 'string').slice(0, 6).map(b => b.slice(0, 400)) : [];
+      const p = (raw.probes && typeof raw.probes === 'object' && !Array.isArray(raw.probes)) ? raw.probes : {};
+      const sc = (raw.script && typeof raw.script === 'object' && !Array.isArray(raw.script)) ? raw.script : {};
+      const probeQuestions = Array.isArray(raw.probeQuestions) ? raw.probeQuestions.filter(q => typeof q === 'string').slice(0, 8).map(q => q.slice(0, 400)) : [];
+      const practiceHistory = Array.isArray(raw.practiceHistory)
+        ? raw.practiceHistory.filter(h => h && typeof h === 'object').slice(-15).map(h => ({
+            ts: Number.isFinite(Number(h.ts)) ? Number(h.ts) : Date.now(),
+            lp: str(h.lp, 64),
+            durationSec: Math.max(0, Math.min(600, Math.round(Number(h.durationSec) || 0))),
+            totalScore: Math.max(0, Math.min(100, Math.round(Number(h.totalScore) || 0))),
+            verdict: str(h.verdict, 80),
+            nextAction: str(h.nextAction, 300),
+            topFix: str(h.topFix, 240)
+          }))
+        : [];
+      const cleaned = {
+        id,
+        num,
+        cluster,
+        title: str(raw.title, 200) || 'Untitled Story',
+        metric: str(raw.metric, 240),
+        hook: str(raw.hook, 500),
+        context: str(raw.context, 800),
+        beats,
+        close: str(raw.close, 500),
+        lps: lps.length ? lps : [{ lp: 'Ownership', role: 'Primary', jp: '', leadEn: '', closeEn: '' }],
+        probes: {
+          iLine: str(p.iLine, 600),
+          tradeoff: str(p.tradeoff, 600),
+          data: str(p.data, 600),
+          diff: str(p.diff, 600)
+        },
+        probeQuestions,
+        script: {
+          open: str(sc.open, 2000),
+          st: str(sc.st, 3000),
+          action: str(sc.action, 5000),
+          result: str(sc.result, 2500)
+        },
+        memo: str(raw.memo, 4000),
+        practiceHistory
+      };
+      if (typeof raw.vaultRev === 'number' && Number.isFinite(raw.vaultRev)) cleaned.vaultRev = raw.vaultRev;
+      if (raw.scriptLpMap && typeof raw.scriptLpMap === 'object' && !Array.isArray(raw.scriptLpMap)) {
+        const cleanMap = {};
+        for (const [k, v] of Object.entries(raw.scriptLpMap)) {
+          if (typeof k === 'string' && typeof v === 'string' && k.length < 32 && v.length < 64) cleanMap[k] = v;
+        }
+        cleaned.scriptLpMap = cleanMap;
+      }
+      return cleaned;
+    }
+
+    function sanitizeImportedBackup(rawData) {
+      const data = stripProtoKeys(rawData);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid backup object');
+      const out = {};
+      if (Array.isArray(data.stories)) {
+        const cleanStories = data.stories.slice(0, 60).map((s, i) => sanitizeImportedStory(s, i)).filter(Boolean);
+        if (cleanStories.length) out.stories = cleanStories;
+      }
+      if (data.tmay && typeof data.tmay === 'object' && !Array.isArray(data.tmay)) {
+        const cleanTmay = {};
+        ['general', 'mobility'].forEach(k => {
+          if (Array.isArray(data.tmay[k])) {
+            cleanTmay[k] = data.tmay[k].slice(0, 10).map((b, i) => ({
+              num: String((b && b.num) || (i + 1)).slice(0, 8),
+              tag: String((b && b.tag) || '').slice(0, 80),
+              time: String((b && b.time) || '').slice(0, 32),
+              text: String((b && b.text) || '').slice(0, 3000)
+            }));
+          }
+        });
+        if (Object.keys(cleanTmay).length) out.tmay = cleanTmay;
+      }
+      if (data.mastery && typeof data.mastery === 'object' && !Array.isArray(data.mastery)) {
+        out.mastery = {};
+        for (const [k, v] of Object.entries(data.mastery)) {
+          const n = Number(v);
+          if (Number.isInteger(n) && n >= 0 && n <= 2) out.mastery[k.slice(0, 64)] = n;
+        }
+      }
+      if (data.usedInLoop && typeof data.usedInLoop === 'object' && !Array.isArray(data.usedInLoop)) {
+        out.usedInLoop = {};
+        for (const [k, v] of Object.entries(data.usedInLoop)) {
+          if (typeof v === 'string' && v.length <= 16) out.usedInLoop[k.slice(0, 64)] = v;
+          else if (v === true) out.usedInLoop[k.slice(0, 64)] = 'R1';
+        }
+      }
+      if (data.srs && typeof data.srs === 'object' && !Array.isArray(data.srs)) {
+        out.srs = {};
+        for (const [k, v] of Object.entries(data.srs)) {
+          if (v && typeof v === 'object') {
+            out.srs[k.slice(0, 64)] = {
+              dueAt: Number.isFinite(Number(v.dueAt)) ? Number(v.dueAt) : 0,
+              intervalDays: Math.max(0, Math.min(365, Number(v.intervalDays) || 0)),
+              reps: Math.max(0, Math.min(1000, Math.round(Number(v.reps) || 0)))
+            };
+          }
+        }
+      }
+      if (typeof data.globalMemo === 'string') out.globalMemo = data.globalMemo.slice(0, 20000);
+      if (data.theme === 'dark' || data.theme === 'light') out.theme = data.theme;
+      if (data.langMode === 'en' || data.langMode === 'bilingual') out.langMode = data.langMode;
+      if (typeof data.ttsRate === 'number' && TTS_RATES.includes(data.ttsRate)) out.ttsRate = data.ttsRate;
+      return out;
+    }
+
     document.getElementById('import-json-input').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const data = JSON.parse(reader.result);
+          const raw = JSON.parse(reader.result);
+          const data = sanitizeImportedBackup(raw);
           if (Array.isArray(data.stories) && data.stories.length > 0) {
             state.stories = mergeStoriesWithDefaults(data.stories, DEFAULT_STORIES, false);
           }
-          if (data.tmay && typeof data.tmay === 'object') state.tmay = data.tmay;
-          if (data.mastery && typeof data.mastery === 'object') state.mastery = data.mastery;
-          if (data.usedInLoop && typeof data.usedInLoop === 'object') state.usedInLoop = data.usedInLoop;
-          if (data.srs && typeof data.srs === 'object') state.srs = data.srs;
+          if (data.tmay) state.tmay = Object.assign(deepClone(DEFAULT_TMAY), data.tmay);
+          if (data.mastery) state.mastery = data.mastery;
+          if (data.usedInLoop) state.usedInLoop = data.usedInLoop;
+          if (data.srs) state.srs = data.srs;
           if (typeof data.globalMemo === 'string') state.globalMemo = data.globalMemo;
-          if (data.theme === 'dark' || data.theme === 'light') { state.theme = data.theme; applyTheme(); }
-          if (data.langMode === 'en' || data.langMode === 'bilingual') state.langMode = data.langMode;
-          if (typeof data.ttsRate === 'number' && TTS_RATES.includes(data.ttsRate)) state.ttsRate = data.ttsRate;
+          if (data.theme) { state.theme = data.theme; applyTheme(); }
+          if (data.langMode) state.langMode = data.langMode;
+          if (data.ttsRate) state.ttsRate = data.ttsRate;
           closeDrawer();
           savePersisted(); buildDrillQueue(); renderProgress(); switchView(state.view); closeDataModal();
           showToast('Backup imported');
@@ -7324,7 +8412,7 @@
       showToast('Reset to vault default');
     });
 
-    // Keyboard Shortcuts (Guarded against button/summary/audio Spacebar hijacking + Cmd+K)
+    // Keyboard Shortcuts (Guarded against modifier keys, button/summary/audio Spacebar hijacking + Cmd+K)
     document.addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         if (!document.getElementById('app-shell').classList.contains('hidden')) {
@@ -7337,8 +8425,12 @@
       if (e.key === 'Escape') {
         if (!document.getElementById('cmdk-modal').classList.contains('hidden')) { closeCmdk(); return; }
         if (!document.getElementById('ai-chat-modal').classList.contains('hidden')) { closeAiChat(false); return; }
-        closeOverflowMenu(); closeDrawer(); closeDataModal(); return;
+        if (!document.getElementById('data-modal').classList.contains('hidden')) { closeDataModal(); return; }
+        if (!document.getElementById('overflow-menu').classList.contains('hidden')) { closeOverflowMenu(); return; }
+        if (state.drawerStoryId) { closeDrawer(); return; }
+        return;
       }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       const modalOpen =
         !document.getElementById('cmdk-modal').classList.contains('hidden') ||
         !document.getElementById('ai-chat-modal').classList.contains('hidden') ||
@@ -7355,8 +8447,8 @@
       const isInteractiveFocus = tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'AUDIO' || tag === 'A';
 
       if (state.drawerStoryId) {
-        if (e.key === 'ArrowLeft') stepDrawer(-1);
-        else if (e.key === 'ArrowRight') stepDrawer(1);
+        if (e.key === 'ArrowLeft' && !isInteractiveFocus) stepDrawer(-1);
+        else if (e.key === 'ArrowRight' && !isInteractiveFocus) stepDrawer(1);
         else if (e.code === 'Space' && state.drawerTab === 'memorize' && !isInteractiveFocus) {
           e.preventDefault();
           cycleDrawerRecallLevel();
@@ -7368,8 +8460,13 @@
         if (e.code === 'Space' && !isInteractiveFocus) {
           e.preventDefault();
           if (mockSession.phase === 'recording') finishMockRecording();
-          else if (mockSession.phase === 'ready' || mockSession.phase === 'speaking_q') {
-            stopScriptTts(true);
+          else if (mockSession.completed && mockSession.phase === 'speaking_q') {
+            stopAllAudioOutput();
+            mockSession.phase = 'done';
+            renderMockInterviewUi();
+            requestMockDebrief();
+          } else if (mockSession.phase === 'ready' || mockSession.phase === 'speaking_q') {
+            stopAllAudioOutput();
             startMockRecording();
           }
         }
@@ -7377,7 +8474,7 @@
       }
 
       if (state.view === 'practice' && state.practiceMode === 'drill') {
-        const isRecDrill = speechCoach.recording && speechCoach.mode === 'drill';
+        const isRecDrill = hasActiveSpeechCapture() && speechCoach.mode === 'drill';
         if (e.code === 'Space' && !isInteractiveFocus) {
           e.preventDefault();
           if (isRecDrill) stopAndEvaluateRecording();
@@ -7389,7 +8486,7 @@
         else if (e.key.toLowerCase() === 'r' && state.drillPhase === 'speak') { state.pacerElapsed = 0; startPacer(); updatePacerUI(); }
         else if (e.key.toLowerCase() === 's' && state.drillPhase === 'reveal') {
           state.drillScriptVisible = !state.drillScriptVisible;
-          if (!state.drillScriptVisible) stopScriptTts(true);
+          if (!state.drillScriptVisible) stopAllAudioOutput();
           renderDrillScriptOnly();
         }
         else if (e.key.toLowerCase() === 'e') { const p = getPromptById(state.currentPromptId); const st = getActiveDrillStory(); if (st) openDrawer(st.id, p.lp, 'memorize'); }
@@ -7415,10 +8512,16 @@
       state.drillMicOn = (saved && typeof saved.drillMicOn === 'boolean') ? saved.drillMicOn : true;
       state.vaultSyncedAt = (saved && saved.vaultSyncedAt) ? saved.vaultSyncedAt : 0;
 
-      const hasNewerVault = Boolean(VAULT_UPDATED_AT && saved && VAULT_UPDATED_AT > (saved.localUpdatedAt || 0) && VAULT_UPDATED_AT > (saved.vaultSyncedAt || 0));
+      const hasNewerVault = Boolean(VAULT_UPDATED_AT && saved && VAULT_UPDATED_AT > (saved.vaultSyncedAt || 0));
       state.stories = (saved && Array.isArray(saved.stories) && saved.stories.length > 0)
         ? mergeStoriesWithDefaults(saved.stories, DEFAULT_STORIES, false)
         : deepClone(DEFAULT_STORIES);
+      state.tmay = (saved && saved.tmay) ? saved.tmay : deepClone(DEFAULT_TMAY);
+      state.mastery = (saved && saved.mastery) ? saved.mastery : {};
+      state.usedInLoop = (saved && saved.usedInLoop) ? saved.usedInLoop : {};
+      state.srs = (saved && saved.srs) ? saved.srs : {};
+      state.globalMemo = (saved && typeof saved.globalMemo === 'string') ? saved.globalMemo : '';
+
       const anyAutoUpgraded = Boolean(saved && Array.isArray(saved.stories) && DEFAULT_STORIES.some(def => {
         const old = saved.stories.find(s => s && s.id === def.id);
         return old && (def.vaultRev || 0) > (old.vaultRev || 0);
@@ -7428,11 +8531,6 @@
         savePersisted();
       }
       document.getElementById('vault-sync-banner').classList.toggle('hidden', !hasNewerVault || anyAutoUpgraded);
-      state.tmay = (saved && saved.tmay) ? saved.tmay : deepClone(DEFAULT_TMAY);
-      state.mastery = (saved && saved.mastery) ? saved.mastery : {};
-      state.usedInLoop = (saved && saved.usedInLoop) ? saved.usedInLoop : {};
-      state.srs = (saved && saved.srs) ? saved.srs : {};
-      state.globalMemo = (saved && typeof saved.globalMemo === 'string') ? saved.globalMemo : '';
 
       document.getElementById('lang-label').textContent = state.langMode === 'bilingual' ? 'EN + JP' : 'EN Only';
       document.getElementById('lock-screen').classList.add('hidden');
@@ -7449,7 +8547,22 @@
     }
 
     document.getElementById('vault-sync-load-btn').addEventListener('click', () => {
-      state.stories = deepClone(DEFAULT_STORIES);
+      const existingById = new Map((state.stories || []).map(s => [s.id, s]));
+      const mergedDefaults = deepClone(DEFAULT_STORIES).map(def => {
+        const local = existingById.get(def.id);
+        if (local) {
+          if (Array.isArray(local.practiceHistory) && local.practiceHistory.length) {
+            def.practiceHistory = deepClone(local.practiceHistory);
+          }
+          if (local.memo && local.memo.trim()) {
+            def.memo = local.memo;
+          }
+        }
+        return def;
+      });
+      const defaultIds = new Set(DEFAULT_STORIES.map(d => d.id));
+      const customStories = (state.stories || []).filter(s => s && !defaultIds.has(s.id));
+      state.stories = [...mergedDefaults, ...customStories];
       state.tmay = deepClone(DEFAULT_TMAY);
       state.vaultSyncedAt = VAULT_UPDATED_AT || Date.now();
       savePersisted();
@@ -7457,7 +8570,7 @@
       buildDrillQueue();
       renderProgress();
       switchView(state.view);
-      showToast('Loaded updated vault stories');
+      showToast('Loaded updated vault stories (local memos & scores preserved)');
     });
     document.getElementById('vault-sync-keep-btn').addEventListener('click', () => {
       state.vaultSyncedAt = VAULT_UPDATED_AT || Date.now();
@@ -7467,22 +8580,55 @@
 
     document.getElementById('lock-now-btn').addEventListener('click', () => {
       closeOverflowMenu();
-      stopScriptTts(true);
-      if (speechCoach.recording) cancelSpeechRecording(true);
-      if (typeof cancelMockRecording === 'function') cancelMockRecording(true);
-      if (typeof stopAiChatVoiceInput === 'function') stopAiChatVoiceInput(true);
+      stopAllAudioOutput({ resetMockSpeaking: false });
+      stopAllMicrophones(true, { abortMockNetwork: true });
+      stopPacer();
+      stopProbeSprint();
       abortAllSpeechEvaluations();
       revokeAllSpeechAudioUrls();
       speechCoach.lastResultByKey = {};
       speechCoach.retryByKey = {};
       speechCoach.errorByKey = {};
+      mockSession.runId += 1;
+      mockSession.active = false;
+      mockSession.completed = false;
+      mockSession.history = [];
+      mockSession.deliveryNotes = [];
+      mockSession.debrief = null;
+      mockSession.phase = 'idle';
       closeAiChat(true);
       closeCmdk();
+      drawerEditDirty = false;
       closeDrawer();
       closeDataModal();
+      DEFAULT_STORIES = [];
+      DEFAULT_TMAY = { general: [], mobility: [] };
+      BLIND_PROMPTS = [];
+      saved = null;
       state.stories = [];
       state.tmay = { general: [], mobility: [] };
+      state.mastery = {};
+      state.usedInLoop = {};
+      state.srs = {};
       state.globalMemo = '';
+      state.editStashedAngles = null;
+      ttsBufferCache.clear();
+      ttsTimingCache.clear();
+      ttsInFlight.clear();
+      ['clusters-container', 'today-focus-grid', 'matrix-tbody', 'matrix-mobile-cards', 'tmay-beats', 'cmdk-results', 'mock-feed', 'mock-debrief', 'ws-panel-script', 'ai-chat-messages'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = '';
+      });
+      ['drill-question', 'global-memo'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if ('value' in el) el.value = '';
+        else el.textContent = '';
+      });
+      ['ai-target-story', 'ai-target-story-mobile'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.replaceChildren();
+      });
       try { localStorage.removeItem(VAULT_REMEMBER_KEY); } catch (e) {}
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('lock-screen').classList.remove('hidden');
@@ -7492,13 +8638,18 @@
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && scriptTts.active) stopScriptTts();
+      if (document.hidden) {
+        stopAllAudioOutput();
+        stopAllMicrophones(true);
+        stopPacer();
+        stopProbeSprint();
+      }
     });
     window.addEventListener('pagehide', () => {
-      stopScriptTts(true);
-      if (speechCoach.recording) cancelSpeechRecording(true);
-      if (typeof cancelMockRecording === 'function') cancelMockRecording(true);
-      if (typeof stopAiChatVoiceInput === 'function') stopAiChatVoiceInput(true);
+      stopAllAudioOutput();
+      stopAllMicrophones(true, { abortMockNetwork: true });
+      stopPacer();
+      stopProbeSprint();
       abortAllSpeechEvaluations();
       revokeAllSpeechAudioUrls();
     });
@@ -7542,7 +8693,11 @@
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        try { localStorage.setItem(VAULT_REMEMBER_KEY, pw); } catch (e) {}
+        try {
+          if (localStorage.getItem(VAULT_REMEMBER_KEY) !== null) {
+            localStorage.setItem(VAULT_REMEMBER_KEY, pw);
+          }
+        } catch (e) {}
         document.getElementById('new-passphrase-input').value = '';
         showToast('Encrypted index.html downloaded');
       } catch (err) {
@@ -7582,6 +8737,14 @@
     (async function initVault() {
       applyTheme();
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let swReloadToastShown = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (hadController && !swReloadToastShown) {
+            swReloadToastShown = true;
+            showToast('App updated — reload for latest version');
+          }
+        });
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
       let remembered = null;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'story-bank-pwa-v16';
+const CACHE_NAME = 'story-bank-pwa-v17';
 const ASSETS = [
   './',
   './index.html',
@@ -37,6 +37,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  if (event.request.cache === 'no-store') return;
   let reqUrl;
   try {
     reqUrl = new URL(event.request.url);
@@ -49,8 +50,12 @@ self.addEventListener('fetch', (event) => {
   const isAllowedExternal = ALLOWED_EXTERNAL_HOSTS.has(reqUrl.hostname);
   if (!isSameOrigin && !isAllowedExternal) return;
 
+  const networkReq = (isSameOrigin && event.request.mode === 'navigate')
+    ? new Request(event.request, { cache: 'no-cache' })
+    : event.request;
+
   event.respondWith(
-    fetch(event.request)
+    fetch(networkReq)
       .then((res) => {
         if (res && (res.status === 200 || (isAllowedExternal && res.type === 'opaque'))) {
           const copy = res.clone();
@@ -59,10 +64,11 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(async () => {
-        const cached = await caches.match(event.request);
+        const cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match(event.request);
         if (cached) return cached;
         if (event.request.mode === 'navigate') {
-          return caches.match('./index.html');
+          return cache.match('./index.html');
         }
         return new Response('', { status: 503, statusText: 'Offline' });
       })
