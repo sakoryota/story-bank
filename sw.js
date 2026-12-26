@@ -1,11 +1,24 @@
-const CACHE_NAME = 'story-bank-pwa-v24';
+const CACHE_NAME = 'story-bank-pwa-v25';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
-  './apple-touch-icon.png'
+  './apple-touch-icon.png',
+  './styles/app.css',
+  './js/01-constants.js',
+  './js/02-vault-state.js',
+  './js/03-audio-tts.js',
+  './js/04-speech-coach.js',
+  './js/05-views-memorize-drill.js',
+  './js/06-ui-events.js',
+  './js/07-ai-coach.js',
+  './js/08-vr-studio.js',
+  './js/09-backup-shortcuts.js',
+  './js/10-cloud-sync.js',
+  './js/11-health-checkup.js',
+  './js/12-boot.js'
 ];
 const ALLOWED_EXTERNAL_HOSTS = new Set([
   'cdn.tailwindcss.com',
