@@ -15,6 +15,8 @@ function bootAppWithPayload(payload, passphrase = null) {
   state.langMode = (saved && (saved.langMode === 'en' || saved.langMode === 'bilingual')) ? saved.langMode : 'bilingual';
   state.ttsRate = (saved && typeof saved.ttsRate === 'number' && TTS_RATES.includes(saved.ttsRate)) ? saved.ttsRate : 0.95;
   state.ttsVoice = (saved && typeof saved.ttsVoice === 'string' && TTS_VOICES.some(v => v.id === saved.ttsVoice)) ? saved.ttsVoice : 'Charon';
+  state.ttsEngine = (saved && (saved.ttsEngine === 'local' || saved.ttsEngine === 'cloud')) ? saved.ttsEngine : 'local';
+  state.rnnoiseOn = (saved && typeof saved.rnnoiseOn === 'boolean') ? saved.rnnoiseOn : true;
   state.ttsShadowMode = Boolean(saved && saved.ttsShadowMode);
   state.drillMicOn = (saved && typeof saved.drillMicOn === 'boolean') ? saved.drillMicOn : true;
   state.vaultSyncedAt = (saved && saved.vaultSyncedAt) ? saved.vaultSyncedAt : 0;
@@ -56,6 +58,8 @@ function bootAppWithPayload(payload, passphrase = null) {
   buildDrillQueue();
   renderProgress();
   switchView('memorize');
+  if (state.rnnoiseOn && typeof warmRnnoiseWasm === 'function') warmRnnoiseWasm();
+  if (typeof renderLocalTtsStatusUi === 'function') renderLocalTtsStatusUi();
   if (passphrase) {
     // P0-3 FIX: If first sync (rev === 0) on a device with pre-existing local state, mark dirty so we merge instead of silently overwriting!
     syncMeta = loadSyncMeta();

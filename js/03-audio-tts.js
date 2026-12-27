@@ -40,6 +40,7 @@ if (ttsAudio) {
   try { ttsAudio.playsInline = true; } catch (e) {}
 }
 let ttsAudioCtx = null;
+let ttsOutputAnalyser = null;
 let ttsAudioUnlocked = false;
 const ttsBufferCache = new Map();
 const ttsTimingCache = new Map();
@@ -55,6 +56,21 @@ function getOrCreateTtsAudioCtx() {
     ttsAudioCtx = null;
   }
   return ttsAudioCtx;
+}
+
+function getTtsOutputNode(ctx) {
+  if (!ctx) return null;
+  if (ttsOutputAnalyser && ttsOutputAnalyser.context === ctx) return ttsOutputAnalyser;
+  try {
+    const an = ctx.createAnalyser();
+    an.fftSize = 512;
+    an.smoothingTimeConstant = 0.65;
+    an.connect(ctx.destination);
+    ttsOutputAnalyser = an;
+    return an;
+  } catch (e) {
+    return ctx.destination;
+  }
 }
 
 function unlockTtsAudioContext() {
@@ -79,6 +95,7 @@ function suspendTtsAudioContext() {
 }
 
 function closeTtsAudioContext() {
+  ttsOutputAnalyser = null;
   if (ttsAudioCtx) {
     const ctx = ttsAudioCtx;
     ttsAudioCtx = null;
@@ -213,10 +230,20 @@ function putTtsBuffer(cacheKey, entry) {
   return entry;
 }
 
+function getEffectiveTtsCacheVoice(voiceId) {
+  const raw = String(voiceId || '');
+  if (raw.startsWith('local:')) return raw;
+  const base = getTtsVoiceMeta(raw).id;
+  if (typeof isLocalNeuralTtsPreferred === 'function' && isLocalNeuralTtsPreferred()) {
+    return 'local:' + base;
+  }
+  return base;
+}
+
 async function hasCachedNeuralTts(rawText, voiceId) {
   const text = String(rawText || '').trim();
   if (!text) return false;
-  const voice = getTtsVoiceMeta(voiceId).id;
+  const voice = getEffectiveTtsCacheVoice(voiceId);
   const cacheKey = voice + '::' + hashTtsKey(text);
   if (ttsBufferCache.has(cacheKey)) return true;
   if (typeof caches !== 'undefined') {
@@ -232,7 +259,9 @@ async function hasCachedNeuralTts(rawText, voiceId) {
 async function fetchNeuralTtsBuffer(rawText, voiceId, signal) {
   const text = String(rawText || '').trim();
   if (!text) throw new Error('Empty text');
-  const voice = getTtsVoiceMeta(voiceId).id;
+  const useLocal = typeof isLocalNeuralTtsPreferred === 'function' && isLocalNeuralTtsPreferred();
+  const baseVoice = getTtsVoiceMeta(voiceId).id;
+  const voice = useLocal ? ('local:' + baseVoice) : baseVoice;
   const cacheKey = voice + '::' + hashTtsKey(text);
   if (ttsBufferCache.has(cacheKey)) {
     return ttsBufferCache.get(cacheKey);
@@ -254,6 +283,17 @@ async function fetchNeuralTtsBuffer(rawText, voiceId, signal) {
   if (ttsInFlight.has(cacheKey)) {
     return ttsInFlight.get(cacheKey);
   }
+
+  if (useLocal && typeof fetchLocalNeuralTtsBuffer === 'function') {
+    const localPromise = fetchLocalNeuralTtsBuffer(text, baseVoice, signal);
+    ttsInFlight.set(cacheKey, localPromise);
+    try {
+      return await localPromise;
+    } finally {
+      if (ttsInFlight.get(cacheKey) === localPromise) ttsInFlight.delete(cacheKey);
+    }
+  }
+
   const workerUrl = getWorkerUrlOrDefault();
   if (!workerUrl) throw new Error('No Worker URL');
 
@@ -261,7 +301,7 @@ async function fetchNeuralTtsBuffer(rawText, voiceId, signal) {
     const res = await fetch(workerUrl + '/tts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: text.slice(0, 4000), voice }),
+      body: JSON.stringify({ text: text.slice(0, 4000), voice: baseVoice }),
       signal
     });
     if (!res.ok) {
@@ -541,7 +581,7 @@ function buildWavFromPcmBytes(pcmBytes, sampleRate = 24000) {
 async function persistTtsBufferToCache(rawText, voiceId, wavArrayBuffer) {
   const text = String(rawText || '').trim();
   if (!text || !wavArrayBuffer || wavArrayBuffer.byteLength <= 44) return;
-  const voice = getTtsVoiceMeta(voiceId).id;
+  const voice = String(voiceId || '').startsWith('local:') ? String(voiceId) : getTtsVoiceMeta(voiceId).id;
   const cacheKey = voice + '::' + hashTtsKey(text);
   putTtsBuffer(cacheKey, { buffer: wavArrayBuffer, mimeType: 'audio/wav' });
   if (typeof caches !== 'undefined') {
@@ -556,6 +596,10 @@ async function persistTtsBufferToCache(rawText, voiceId, wavArrayBuffer) {
 }
 
 async function streamNeuralTtsRealtime(opts) {
+  // Zero-Cost Local Kokoro-82M C++/WASM Route ($0 · 0ms cloud I/O!)
+  if (typeof isLocalNeuralTtsPreferred === 'function' && isLocalNeuralTtsPreferred() && typeof streamLocalNeuralTts === 'function') {
+    return streamLocalNeuralTts(opts);
+  }
   const {
     text,
     voiceId,
@@ -653,7 +697,7 @@ async function streamNeuralTtsRealtime(opts) {
     const src = ctx.createBufferSource();
     src.buffer = audioBuf;
     src.playbackRate.value = activePlaybackRate;
-    src.connect(ctx.destination);
+    src.connect(getTtsOutputNode(ctx));
 
     const now = ctx.currentTime;
     if (!startedPlayback) {
@@ -789,7 +833,7 @@ function playBufferWithWebAudio(arrayBuffer, runId, onProgress, onEnd, onError) 
         const src = ctx.createBufferSource();
         src.buffer = audioBuf;
         src.playbackRate.value = state.ttsRate;
-        src.connect(ctx.destination);
+        src.connect(getTtsOutputNode(ctx));
         scriptTts.webAudioSource = src;
         scriptTts.webAudioStartCtxTime = ctx.currentTime;
         scriptTts.webAudioOffsetAtMark = 0;
@@ -832,7 +876,9 @@ function playWavBytesReliably(wavBytes, mimeType, runId, onProgress, onEnd, onEr
   revokeCurrentSliceUrl();
   stopWebAudioPlayback();
 
-  if (!ttsAudio) {
+  const vrEl = document.getElementById('vr-theater-overlay');
+  const vrOpen = Boolean(vrEl && !vrEl.classList.contains('hidden'));
+  if (!ttsAudio || (vrOpen && getOrCreateTtsAudioCtx())) {
     playBufferWithWebAudio(rawBuf, runId, onProgress, onEnd, onError);
     return;
   }
@@ -952,12 +998,13 @@ function speakShortSnippet(text) {
   primeTtsAudioOnGesture();
   stopScriptTts();
   const runId = ++scriptTts.runId;
-  if (state.ttsVoice === 'device' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+  const canRunOfflineLocal = typeof isLocalNeuralTtsPreferred === 'function' && isLocalNeuralTtsPreferred() && typeof localNeuralTts !== 'undefined' && localNeuralTts.status === 'ready';
+  if (state.ttsVoice === 'device' || (typeof navigator !== 'undefined' && navigator.onLine === false && !canRunOfflineLocal)) {
     speakWithDeviceFallback(clean);
     return;
   }
   const voiceId = getTtsVoiceMeta(state.ttsVoice).id;
-  const cacheKey = voiceId + '::' + hashTtsKey(clean);
+  const cacheKey = getEffectiveTtsCacheVoice(voiceId) + '::' + hashTtsKey(clean);
   if (ttsBufferCache.has(cacheKey)) {
     const cached = ttsBufferCache.get(cacheKey);
     playWavBytesReliably(cached.buffer, cached.mimeType, runId, null, null, () => {
@@ -1064,6 +1111,7 @@ function stopScriptTts(skipDomSync = false, keepLast = false) {
     try { scriptTts.abortCtrl.abort(); } catch (e) {}
     scriptTts.abortCtrl = null;
   }
+  if (typeof cancelLocalNeuralTtsJobs === 'function') cancelLocalNeuralTtsJobs();
   const wasActive = scriptTts.active;
   scriptTts.active = false;
   scriptTts.loading = false;
@@ -1127,7 +1175,7 @@ function speakDeviceQueueItem(runId) {
 
 function playFullStoryNeural(story, plan, startIdx, containerId, single, runId, startCharOffset = 0) {
   const voiceId = getTtsVoiceMeta(state.ttsVoice).id;
-  const storyAudioKey = voiceId + '::' + hashTtsKey(plan.fullText);
+  const storyAudioKey = getEffectiveTtsCacheVoice(voiceId) + '::' + hashTtsKey(plan.fullText);
   const midWordStart = startCharOffset > 0;
   scriptTts.pendingStartIdx = startIdx;
   scriptTts.pendingSingle = single;
@@ -1246,7 +1294,7 @@ function playFullStoryNeural(story, plan, startIdx, containerId, single, runId, 
     };
 
     // Instant in-memory hit for repeated word/phrase practice (0ms delay!)
-    const sliceAudioKey = voiceId + '::' + hashTtsKey(streamText);
+    const sliceAudioKey = getEffectiveTtsCacheVoice(voiceId) + '::' + hashTtsKey(streamText);
     if (ttsBufferCache.has(sliceAudioKey)) {
       const cached = ttsBufferCache.get(sliceAudioKey);
       scriptTts.loading = false;
@@ -1479,7 +1527,10 @@ function renderAnnotatedScriptHtml(story, options = {}) {
   const hasManualOverrides = story.scriptLpMap && Object.keys(story.scriptLpMap).length > 0;
 
   const voiceMeta = getTtsVoiceMeta(state.ttsVoice);
-  const voiceBtnLabel = voiceMeta.id === 'device' ? 'Device' : ('AI · ' + voiceMeta.short);
+  const usingLocalTts = typeof isLocalNeuralTtsPreferred === 'function' && isLocalNeuralTtsPreferred();
+  const voiceBtnLabel = voiceMeta.id === 'device'
+    ? 'Device'
+    : (usingLocalTts ? ('Local · ' + voiceMeta.short) : ('Cloud · ' + voiceMeta.short));
   // Single sleek transport bar (Audio + Voice + Shadow Mode + Speed + LP Underline Toggle + Copy)
   const toolbarHtml = `
     <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3" style="border-color: var(--border);">

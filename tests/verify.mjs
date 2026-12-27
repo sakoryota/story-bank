@@ -19,10 +19,15 @@ const workerEntrySrc = fs.readFileSync(path.join(REPO, 'cloudflare/worker.js'), 
 const workerSyncSrc = fs.readFileSync(path.join(REPO, 'cloudflare/src/routes/sync.js'), 'utf8');
 
 const jsDir = path.join(REPO, 'js');
-const jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js')).sort();
-assert(jsFiles.length >= 12, `Expected modular js/*.js files, found ${jsFiles.length}`);
+// Parse EXACT <script defer src="./js/..."> load order from index.html so VM boot matches real browser execution 1:1!
+const orderedJsFromHtml = [...html.matchAll(/<script\b[^>]*\bsrc=["']\.\/js\/([^"']+\.js)["']/gi)].map(m => m[1]);
+const diskJsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js')).sort();
+assert.deepEqual([...orderedJsFromHtml].sort(), diskJsFiles, 'Every js/*.js file on disk must be loaded by index.html');
+const jsFiles = orderedJsFromHtml;
+assert(jsFiles.length >= 16, `Expected 16+ modular js/*.js files, found ${jsFiles.length}`);
 const jsByFile = Object.fromEntries(jsFiles.map(f => [f, fs.readFileSync(path.join(jsDir, f), 'utf8')]));
 const allJsCode = jsFiles.map(f => jsByFile[f]).join('\n');
+const kokoroWorkerSrc = fs.readFileSync(path.join(REPO, 'js/workers/kokoro-tts.worker.js'), 'utf8');
 
 console.log('=== 1. Syntax & Modular Integrity Checks ===');
 // Inline scripts in index.html
@@ -40,10 +45,11 @@ for (const m of scriptMatches) {
 assert(vaultInlineScript.includes('/*VAULT_START*/') && vaultInlineScript.includes('/*VAULT_END*/'), 'index.html must preserve /*VAULT_START*/ .. /*VAULT_END*/');
 assert(/(\/\*VAULT_START\*\/[\s\S]*?const ENCRYPTED_PAYLOAD = )[\s\S]*?(;\s*\/\/ \/\*VAULT_END\*\/)/.test(html), 'reencrypt-export-btn regex must match index.html');
 
-// Each client JS module individually + combined in load order
+// Each client JS module individually + combined in load order + module worker syntax
 for (const f of jsFiles) {
   new vm.Script(jsByFile[f], { filename: `js/${f}` });
 }
+new vm.Script(kokoroWorkerSrc.replace(/\bawait\s+import\(/g, 'await Promise.resolve('), { filename: 'js/workers/kokoro-tts.worker.js' });
 new vm.Script(vaultInlineScript + '\n' + allJsCode, { filename: 'combined-client.js' });
 
 // REAL SEQUENTIAL <script defer> LOAD-ORDER EXECUTION TEST (catches cross-file forward references & TDZ crashes!)
@@ -131,6 +137,10 @@ new vm.Script(vaultInlineScript + '\n' + allJsCode, { filename: 'combined-client
   assert(typeof bootCtx.pullAndSyncCloud === 'function', 'Sequential boot defined pullAndSyncCloud');
   assert(typeof bootCtx.renderHealthView === 'function', 'Sequential boot defined renderHealthView');
   assert(typeof bootCtx.openAiChatForHealthUpgrade === 'function', 'Sequential boot defined openAiChatForHealthUpgrade');
+  assert(typeof bootCtx.streamLocalNeuralTts === 'function', 'Sequential boot defined streamLocalNeuralTts');
+  assert(typeof bootCtx.acquireStudioMicStream === 'function', 'Sequential boot defined acquireStudioMicStream');
+  assert(typeof bootCtx.renderArticulatedAvatarSvg === 'function', 'Sequential boot defined renderArticulatedAvatarSvg');
+  assert(typeof bootCtx.estimateFundamentalPitchHz === 'function', 'Sequential boot defined estimateFundamentalPitchHz');
 }
 console.log(`PASS: ${inlineScripts} inline scripts + ${jsFiles.length} modular js/*.js files parsed & sequentially executed cleanly (zero forward-reference / TDZ errors).`);
 
@@ -168,7 +178,12 @@ assert(!/AQ\.Ab8RN6/.test(allRepoText), 'API key leakage detected');
 assert(!/\bBOLDLY\b/.test(allRepoText), 'Plaintext personal story leakage detected');
 assert(!/iZFQfpnpi9o61Ykp/.test(allRepoText), 'Passphrase leakage detected');
 assert(!/\.hidden\s*\{\s*display:\s*none\s*!important/i.test(cssSrc + html), 'NEVER put !important on .hidden');
-assert(/CACHE_NAME\s*=\s*['"]story-bank-pwa-v25['"]/.test(swSrc), 'sw.js CACHE_NAME should be v25');
+assert(/CACHE_NAME\s*=\s*['"]story-bank-pwa-v26['"]/.test(swSrc), 'sw.js CACHE_NAME should be v26');
+assert(swSrc.includes('./js/workers/kokoro-tts.worker.js'), 'sw.js ASSETS must cache kokoro-tts.worker.js');
+assert(swSrc.includes('transformers-cache') && swSrc.includes('kokoro-voices'), 'sw.js activate MUST preserve transformers-cache & kokoro-voices across app updates');
+assert(kokoroWorkerSrc.includes('splitter.close()'), 'kokoro-tts.worker.js MUST explicitly close TextSplitterStream so kokoro-js@1.2.1 generator terminates');
+assert(jsByFile['14-wasm-mic-dsp.js'].includes('audioCtx.sampleRate === 48000'), 'RNNoise AudioWorklet must guard 48kHz native sampleRate');
+assert(jsByFile['03-audio-tts.js'].includes('getEffectiveTtsCacheVoice(voiceId) + \'::\' + hashTtsKey(plan.fullText)'), 'playFullStoryNeural must use getEffectiveTtsCacheVoice for 0ms local replay cache hits');
 assert(/binding\s*=\s*"SYNC_KV"/.test(wranglerSrc) && /5171038a87da4820b72dc4f0cd1e848e/.test(wranglerSrc), 'wrangler.toml must bind SYNC_KV');
 assert(/Local Camera Only · Never Uploaded/.test(html), 'Local-only camera privacy badge missing');
 assert(/audio:\s*false/.test(allJsCode), 'Video getUserMedia must explicitly pass audio: false');
@@ -257,12 +272,21 @@ const fnsToExtract = [
   'mergeSyncBundles',
   'scoreToHealthGrade',
   'extractOpeningTrigrams',
-  'computeLocalPortfolioHealth'
+  'computeLocalPortfolioHealth',
+  'mapVoiceIdToKokoro',
+  'float32ToInt16Bytes',
+  'renderArticulatedAvatarSvg',
+  'computeVisemeFromSpectrum',
+  'estimateFundamentalPitchHz',
+  'computePitchVarietyMetrics',
+  'scoreEyeContactFromBlendshapes'
 ];
 
 const lpOrderMatch = jsByFile['01-constants.js'].match(/const LP_ORDER = (\[[\s\S]*?\]);/);
 const healthAcronymsMatch = jsByFile['11-health-checkup.js'].match(/const HEALTH_COMMON_ACRONYMS = new Set\(\[[\s\S]*?\]\);/);
-assert(lpOrderMatch && healthAcronymsMatch, 'Missing LP_ORDER or HEALTH_COMMON_ACRONYMS');
+const kokoroMapMatch = jsByFile['13-local-neural-tts.js'].match(/const KOKORO_VOICE_MAP = (\{[\s\S]*?\});/);
+const rigStylesMatch = jsByFile['15-vr-avatar-engine.js'].match(/const VR_RIG_STYLES = (\{[\s\S]*?\n\});/);
+assert(lpOrderMatch && healthAcronymsMatch && kokoroMapMatch && rigStylesMatch, 'Missing extracted constants');
 
 const harnessCode = `
 const CLUSTERS = [
@@ -276,6 +300,8 @@ const SYNC_SALT_STR = 'story-bank-zk-sync-salt-v1';
 const REFRESHED_IPT_IDS = new Set(['S4', 'S5', 'S6']);
 const LP_ORDER = ${lpOrderMatch[1]};
 ${healthAcronymsMatch[0]}
+const KOKORO_VOICE_MAP = ${kokoroMapMatch[1]};
+const VR_RIG_STYLES = ${rigStylesMatch[1]};
 const ttsTimingCache = new Map();
 ${fnsToExtract.map(name => extractFn(allJsCode, name)).join('\n\n')}
 module.exports = { ${fnsToExtract.join(', ')} };
@@ -286,7 +312,7 @@ const ctx = {
   window: { crypto: globalThis.crypto },
   crypto: globalThis.crypto,
   TextEncoder, TextDecoder, btoa, atob, Set, Map, URL,
-  ArrayBuffer, DataView, Uint8Array, Int16Array,
+  ArrayBuffer, DataView, Uint8Array, Int16Array, Float32Array,
   Number, Math, Date, JSON, Object, Array, RegExp, String, Boolean, Error
 };
 vm.runInNewContext(harnessCode, ctx);
@@ -404,7 +430,65 @@ const fsmMatch = jsByFile['08-vr-studio.js'].match(/const VR_TRANSITIONS = (\{[\
 const VR_TRANSITIONS = vm.runInNewContext('(' + fsmMatch[1] + ')');
 assert.equal(Object.keys(VR_TRANSITIONS).length, 8);
 for (const st of Object.keys(VR_TRANSITIONS)) assert(VR_TRANSITIONS[st].includes('lobby'));
-console.log('PASS: All client crypto, smart-merge, health, markdown, TTS & VR FSM tests passed!');
+
+// --- 4 C++/WASM ACCELERATION ENGINE UNIT & DSP TORTURE TESTS ---
+// 1. Local Neural TTS (Kokoro voice mapping & Float32->Int16 PCM conversion)
+for (const v of ['Charon', 'Puck', 'Orus', 'Fenrir', 'Kore', 'Aoede']) {
+  assert.match(fns.mapVoiceIdToKokoro(v), /^[ab][mf]_[a-z]+$/, `Valid Kokoro voice mapping for ${v}`);
+}
+const pcmOut = fns.float32ToInt16Bytes(new Float32Array([-1.5, -1.0, 0, 1.0, 1.8]));
+const pcmDv = new DataView(pcmOut.buffer);
+assert.equal(pcmDv.getInt16(0, true), -32768, 'Clamps -1.5 to -32768');
+assert.equal(pcmDv.getInt16(4, true), 0, 'Maps 0 to 0');
+assert.equal(pcmDv.getInt16(8, true), 32767, 'Clamps +1.8 to +32767');
+
+// 2. 60fps Articulated Avatar Rig & Multi-Band Spectral Viseme Solver
+for (const pid of ['bar_raiser', 'hiring_manager', 'tech_peer', 'exec_vp']) {
+  const svg = fns.renderArticulatedAvatarSvg(pid);
+  for (const part of ['head', 'brow-l', 'brow-r', 'lid-l', 'lid-r', 'pupil-l', 'pupil-r', 'mouth-cavity', 'mouth-teeth', 'mouth-upper', 'mouth-lower', 'note-cue']) {
+    assert(svg.includes(`data-rig="${part}"`), `Avatar ${pid} missing articulated rig part ${part}`);
+  }
+}
+const silentSpec = new Uint8Array(256);
+assert.equal(fns.computeVisemeFromSpectrum(silentSpec, 48000, 512).open, 0, 'Silence closes mouth');
+const vowelSpec = new Uint8Array(256);
+for (let i = 2; i <= 5; i++) vowelSpec[i] = 220; // ~187-468Hz vowel band
+const vowelVis = fns.computeVisemeFromSpectrum(vowelSpec, 48000, 512);
+assert(vowelVis.open > 0.65, 'Low vowel band opens mouth strongly');
+const sibSpec = new Uint8Array(256);
+for (let i = 30; i <= 60; i++) sibSpec[i] = 210; // ~2.8-5.6kHz sibilant band
+const sibVis = fns.computeVisemeFromSpectrum(sibSpec, 48000, 512);
+assert(sibVis.sibilant > 0.5, 'High sibilant band activates teeth/fricative viseme');
+
+// 3. On-Device Autocorrelation F0 Pitch Estimator & Variety Classifier
+const makeSine = (hz, sr = 48000, len = 2048) => {
+  const buf = new Float32Array(len);
+  for (let i = 0; i < len; i++) buf[i] = 0.4 * Math.sin(2 * Math.PI * hz * i / sr);
+  return buf;
+};
+assert.equal(fns.estimateFundamentalPitchHz(new Float32Array(2048), 48000), 0, 'Silence returns 0 Hz');
+const f150 = fns.estimateFundamentalPitchHz(makeSine(150, 48000), 48000);
+assert(Math.abs(f150 - 150) <= 8, `150Hz sine detected accurately (got ${f150})`);
+const f240 = fns.estimateFundamentalPitchHz(makeSine(240, 48000), 48000);
+assert(Math.abs(f240 - 240) <= 10, `240Hz sine detected accurately (got ${f240})`);
+assert.equal(fns.computePitchVarietyMetrics([150, 151, 149, 150, 152, 148, 150, 151]).label, 'Monotone');
+assert.equal(fns.computePitchVarietyMetrics([115, 145, 190, 130, 210, 125, 175, 200]).label, 'Expressive');
+
+// 4. MediaPipe Blendshape Eye-Contact & Warmth Scorer
+const directEye = fns.scoreEyeContactFromBlendshapes([
+  { categoryName: 'eyeLookDownLeft', score: 0.05 },
+  { categoryName: 'eyeLookUpLeft', score: 0.04 },
+  { categoryName: 'mouthSmileLeft', score: 0.45 },
+  { categoryName: 'mouthSmileRight', score: 0.45 }
+]);
+assert(directEye.eyeContactPct >= 90 && directEye.warmthPct >= 70, 'Direct lens gaze & smile score high');
+const lookingAway = fns.scoreEyeContactFromBlendshapes([
+  { categoryName: 'eyeLookDownLeft', score: 0.85 },
+  { categoryName: 'eyeLookOutLeft', score: 0.60 }
+]);
+assert(lookingAway.eyeContactPct < 40, 'Looking down/away drops eye contact score');
+
+console.log('PASS: All client crypto, smart-merge, health, markdown, TTS, VR FSM & 4 C++/WASM engine DSP tests passed!');
 
 console.log('\n=== 4. Direct Worker ES Module Unit Tests ===');
 assert.equal(Object.keys(workerConfig.VR_PERSONAS).length, 4);

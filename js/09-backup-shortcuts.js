@@ -167,6 +167,8 @@ function sanitizeImportedBackup(rawData) {
   if (data.langMode === 'en' || data.langMode === 'bilingual') out.langMode = data.langMode;
   if (typeof data.ttsRate === 'number' && TTS_RATES.includes(data.ttsRate)) out.ttsRate = data.ttsRate;
   if (typeof data.ttsVoice === 'string' && TTS_VOICES.some(v => v.id === data.ttsVoice)) out.ttsVoice = data.ttsVoice;
+  if (data.ttsEngine === 'local' || data.ttsEngine === 'cloud') out.ttsEngine = data.ttsEngine;
+  if (typeof data.rnnoiseOn === 'boolean') out.rnnoiseOn = data.rnnoiseOn;
   return out;
 }
 

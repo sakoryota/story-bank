@@ -84,6 +84,10 @@ function blobToBase64(blob) {
 
 function cleanupRecorderStream() {
   if (speechCoach.timerId) { clearInterval(speechCoach.timerId); speechCoach.timerId = null; }
+  if (speechCoach.micHandle) {
+    try { speechCoach.micHandle.cleanup(); } catch (e) {}
+    speechCoach.micHandle = null;
+  }
   if (speechCoach.stream) {
     speechCoach.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
     speechCoach.stream = null;
@@ -185,13 +189,21 @@ async function startSpeechRecording(mode, story, targetLp, question = '') {
   syncRecordingBarsAndPanels();
 
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    let micHandle = null;
+    let stream;
+    if (typeof acquireStudioMicStream === 'function') {
+      micHandle = await acquireStudioMicStream({ enableRnnoise: state.rnnoiseOn !== false });
+      stream = micHandle.stream;
+    } else {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
     const appLocked = document.getElementById('app-shell').classList.contains('hidden');
     const drawerMismatch = mode === 'drawer' && state.drawerStoryId !== storyId;
     const drillMismatch = mode === 'drill' && (state.view !== 'practice' || state.practiceMode !== 'drill');
     const tmayMismatch = mode === 'tmay' && (state.view !== 'practice' || state.practiceMode !== 'tmay');
     if (mySession !== speechCoach.sessionId || appLocked || drawerMismatch || drillMismatch || tmayMismatch) {
-      stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+      if (micHandle) micHandle.cleanup();
+      else stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
       speechCoach.starting = false;
       syncRecordingBarsAndPanels();
       return;
@@ -218,6 +230,7 @@ async function startSpeechRecording(mode, story, targetLp, question = '') {
       };
     }
 
+    speechCoach.micHandle = micHandle;
     speechCoach.stream = stream;
     speechCoach.recorder = recorder;
     speechCoach.chunks = [];

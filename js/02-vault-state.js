@@ -144,6 +144,8 @@ function savePersisted(opts = {}) {
       langMode: state.langMode,
       ttsRate: state.ttsRate,
       ttsVoice: state.ttsVoice,
+      ttsEngine: state.ttsEngine || 'local',
+      rnnoiseOn: state.rnnoiseOn !== false,
       ttsShadowMode: state.ttsShadowMode,
       drillMicOn: state.drillMicOn,
       stories: state.stories,
@@ -287,6 +289,8 @@ const state = {
   scriptEditLines: false,
   ttsRate: 0.95,
   ttsVoice: 'Charon',
+  ttsEngine: 'local', // 'local' (Kokoro-82M C++/WASM $0) | 'cloud' (Gemini HD)
+  rnnoiseOn: true,    // Studio C/WASM RNNoise AudioWorklet denoiser
   ttsShadowMode: false, // false=Play All, true=1-Sentence Shadow
   editStashedAngles: null,
   // Drill

@@ -358,7 +358,9 @@ function buildLocalSyncBundle() {
     theme: state.theme,
     langMode: state.langMode,
     ttsRate: state.ttsRate,
-    ttsVoice: state.ttsVoice
+    ttsVoice: state.ttsVoice,
+    ttsEngine: state.ttsEngine || 'local',
+    rnnoiseOn: state.rnnoiseOn !== false
   };
 }
 
@@ -467,6 +469,8 @@ function applySyncBundleToLocal(bundle, newRev, { broadcast = true, keepDirty = 
   }
   if (data.ttsRate) state.ttsRate = data.ttsRate;
   if (data.ttsVoice) state.ttsVoice = data.ttsVoice;
+  if (data.ttsEngine) state.ttsEngine = data.ttsEngine;
+  if (typeof data.rnnoiseOn === 'boolean') state.rnnoiseOn = data.rnnoiseOn;
 
   if (Array.isArray(bundle && bundle.aiChatSessions)) {
     aiChatSessions = sanitizeSyncedAiChats(bundle.aiChatSessions);

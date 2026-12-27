@@ -1,4 +1,4 @@
-const CACHE_NAME = 'story-bank-pwa-v25';
+const CACHE_NAME = 'story-bank-pwa-v26';
 const ASSETS = [
   './',
   './index.html',
@@ -18,10 +18,16 @@ const ASSETS = [
   './js/09-backup-shortcuts.js',
   './js/10-cloud-sync.js',
   './js/11-health-checkup.js',
-  './js/12-boot.js'
+  './js/12-boot.js',
+  './js/13-local-neural-tts.js',
+  './js/14-wasm-mic-dsp.js',
+  './js/15-vr-avatar-engine.js',
+  './js/16-wasm-delivery-coach.js',
+  './js/workers/kokoro-tts.worker.js'
 ];
 const ALLOWED_EXTERNAL_HOSTS = new Set([
   'cdn.tailwindcss.com',
+  'cdn.jsdelivr.net',
   'fonts.googleapis.com',
   'fonts.gstatic.com'
 ]);
@@ -41,7 +47,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== CACHE_NAME && !k.startsWith('story-bank-tts-'))
+          .filter((k) => k !== CACHE_NAME && !k.startsWith('story-bank-tts-') && k !== 'transformers-cache' && k !== 'kokoro-voices')
           .map((k) => caches.delete(k))
       )
     ).then(() => self.clients.claim())

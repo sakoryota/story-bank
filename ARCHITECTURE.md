@@ -27,6 +27,10 @@
 | `js/09-backup-shortcuts.js` | JSON Export/Import, prototype-safe backup sanitization (`stripProtoKeys`, `sanitizeImportedBackup`), local reset, and global keyboard shortcuts. |
 | `js/10-cloud-sync.js` | Zero-Knowledge E2E Cloud Sync (`PBKDF2(210k) -> HKDF-SHA256 -> AES-256-GCM + rev-bound AAD`, iterative CAS `409` loop inside Web Lock, deterministic Smart Merge + tombstones, Conflict Modal, BroadcastChannel, `wipeSyncSessionOnLock`). |
 | `js/11-health-checkup.js` | Story Bank Health Checkup (`#view-health`: 0ms local analyzer for Situation intro overlap / `"I"` ownership / bare `%` / ALLCAPS jargon / 16-LP heatmap, `/health-audit`, and 1-click Voice Upgrade handoff). |
+| `js/13-local-neural-tts.js` | Zero-Cost On-Device Neural TTS controller (`Kokoro-82M` Q8 C++/ONNX/WASM via `js/workers/kokoro-tts.worker.js`, default `$0` voice engine with 0ms Cache API replay). |
+| `js/14-wasm-mic-dsp.js` | Studio-quality microphone pipeline using `RNNoise` (109KB compiled C/WASM SIMD in `AudioWorklet` via same-origin Blob URL) + HighPass 85Hz + DynamicsCompressor + graceful native fallback. |
+| `js/15-vr-avatar-engine.js` | 60fps Audio-Driven Interviewer Lip-Sync & Micro-Expression Rig (multi-band FFT viseme solver, natural blinking, saccades, mood postures, live candidate-turn reactions). |
+| `js/16-wasm-delivery-coach.js` | 100% On-Device Non-Verbal & Vocal Coach (`MediaPipe FaceLandmarker` C++/WASM Eye-Contact % & facial warmth + Web Audio autocorrelation F0 pitch variety / monotone detector). |
 | `js/12-boot.js` | `bootAppWithPayload`, vault sync banner, hard `Lock Vault` wipe, `visibilitychange`/`pagehide`, `reencrypt-export-btn`, `unlock-form`, `initVault`. |
 
 ### Cloudflare Worker (`cloudflare/`)

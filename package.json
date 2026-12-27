@@ -1,6 +1,6 @@
 {
   "name": "story-bank",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "private": true,
   "type": "module",
   "description": "Zero-Knowledge Encrypted Behavioral Interview Story Bank PWA",

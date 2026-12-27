@@ -68,6 +68,9 @@ function getVrPersona(id) {
 }
 
 function renderPersonaPortraitSvg(personaId) {
+  if (typeof renderArticulatedAvatarSvg === 'function') {
+    return renderArticulatedAvatarSvg(personaId);
+  }
   const p = getVrPersona(personaId);
   const isLongHair = personaId === 'hiring_manager' || personaId === 'exec_vp';
   const hasGlasses = personaId === 'bar_raiser' || personaId === 'tech_peer';
@@ -334,6 +337,9 @@ async function startVrSelfCamera() {
   if (vrCamera.active && vrCamera.stream) {
     vrPrefs.pipHidden = false;
     syncVrCameraVideos();
+    if (typeof deliveryCoach !== 'undefined' && typeof deliveryCoach.startVisualTracking === 'function') {
+      deliveryCoach.startVisualTracking();
+    }
     return true;
   }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -370,6 +376,9 @@ async function startVrSelfCamera() {
       };
     }
     syncVrCameraVideos();
+    if (typeof deliveryCoach !== 'undefined' && typeof deliveryCoach.startVisualTracking === 'function') {
+      deliveryCoach.startVisualTracking();
+    }
     return true;
   } catch (err) {
     stopVrSelfCamera();
@@ -392,6 +401,9 @@ function stopVrSelfCamera() {
     }
   });
   syncVrCameraVideos();
+  if (typeof deliveryCoach !== 'undefined' && typeof deliveryCoach.stopVisualTracking === 'function') {
+    deliveryCoach.stopVisualTracking({ disposeModel: false });
+  }
 }
 
 // ---- LOBBY MIC CHECK (8-BAR WEB AUDIO METER, ZERO FEEDBACK) ----
@@ -559,10 +571,15 @@ function stopVrPresenceLoop() {
   if (aura) aura.style.setProperty('--tts-lvl', '0');
 }
 
-function startVrPresenceLoop(micStream = null, myRun = 0) {
+function startVrPresenceLoop(micStream = null, myRun = 0, externalAnalyser = null) {
   stopVrPresenceLoop();
   let micData = null;
-  if (micStream) {
+  let micSampleRate = 48000;
+  if (externalAnalyser) {
+    vrPresenceAnim.micAnalyser = externalAnalyser;
+    micSampleRate = (externalAnalyser.context && externalAnalyser.context.sampleRate) || 48000;
+    micData = new Uint8Array(externalAnalyser.fftSize);
+  } else if (micStream) {
     const ctx = getOrCreateTtsAudioCtx();
     if (ctx && ctx.state !== 'closed') {
       try {
@@ -574,6 +591,7 @@ function startVrPresenceLoop(micStream = null, myRun = 0) {
         src.connect(an); // NEVER connect to ctx.destination!
         vrPresenceAnim.micSource = src;
         vrPresenceAnim.micAnalyser = an;
+        micSampleRate = ctx.sampleRate || 48000;
         micData = new Uint8Array(an.fftSize);
       } catch (e) {}
     }
@@ -593,17 +611,26 @@ function startVrPresenceLoop(micStream = null, myRun = 0) {
       stopVrPresenceLoop();
       return;
     }
+
+    // 60fps Audio-Driven Articulated Lip-Sync & Micro-Expression Engine
+    const ttsCtxRef = typeof ttsAudioCtx !== 'undefined' ? ttsAudioCtx : null;
+    const ttsAnRef = typeof ttsOutputAnalyser !== 'undefined' ? ttsOutputAnalyser : null;
+    let auraLevel = 0;
+    if (typeof vrAvatarEngine !== 'undefined' && typeof vrAvatarEngine.tickFrame === 'function') {
+      auraLevel = vrAvatarEngine.tickFrame(now, {
+        vrState: mockSession.vrState,
+        mood: mockSession.interviewerMood,
+        ttsAnalyser: ttsAnRef,
+        sampleRate: (ttsCtxRef && ttsCtxRef.sampleRate) || 48000
+      });
+    } else if (mockSession.vrState === 'interviewer_speaking') {
+      auraLevel = 0.35 + 0.32 * Math.sin(now / 145) + 0.22 * Math.sin(now / 83);
+    } else if (mockSession.vrState === 'interviewer_noting') {
+      auraLevel = 0.16 + 0.12 * Math.sin(now / 380);
+    }
     const aura = document.getElementById('vr-interviewer-aura');
     if (aura) {
-      if (mockSession.vrState === 'interviewer_speaking') {
-        const synth = 0.35 + 0.32 * Math.sin(now / 145) + 0.22 * Math.sin(now / 83);
-        aura.style.setProperty('--tts-lvl', Math.max(0.1, Math.min(1, synth)).toFixed(2));
-      } else if (mockSession.vrState === 'interviewer_noting') {
-        const pulse = 0.16 + 0.12 * Math.sin(now / 380);
-        aura.style.setProperty('--tts-lvl', pulse.toFixed(2));
-      } else {
-        aura.style.setProperty('--tts-lvl', '0');
-      }
+      aura.style.setProperty('--tts-lvl', Math.max(0, Math.min(1, auraLevel)).toFixed(2));
     }
 
     if (mockSession.vrState === 'recording' && vrPresenceAnim.micAnalyser && micData && mockSession.runId === myRun) {
@@ -616,6 +643,21 @@ function startVrPresenceLoop(micStream = null, myRun = 0) {
       const rms = Math.sqrt(sum / micData.length);
       const btn = document.getElementById('mock-done-speaking-btn');
       if (btn) btn.style.setProperty('--mic-lvl', Math.min(1, rms * 5.2).toFixed(2));
+
+      // Real-Time Local Vocal Pitch DSP + Live Interviewer Micro-Reactions
+      if (typeof deliveryCoach !== 'undefined' && typeof deliveryCoach.sampleAcousticFrame === 'function') {
+        deliveryCoach.sampleAcousticFrame(vrPresenceAnim.micAnalyser, micSampleRate, now, rms);
+        if (typeof vrAvatarEngine !== 'undefined' && typeof vrAvatarEngine.applyLiveCandidateSignal === 'function') {
+          const elapsedSec = Math.floor((Date.now() - mockSession.recStartedAt) / 1000);
+          const silSec = vrPresenceAnim.silenceStartMs ? ((now - vrPresenceAnim.silenceStartMs) / 1000) : 0;
+          vrAvatarEngine.applyLiveCandidateSignal({
+            eyeContactPct: deliveryCoach.liveEyePct,
+            elapsedSec,
+            isMonotone: deliveryCoach.livePitchLabel === 'Monotone',
+            silentSec: silSec
+          });
+        }
+      }
 
       // Optional Hands-Free 4.5s Silence Auto-Finish (OFF by default!)
       if (vrPrefs.handsFreeOn && now > vrPresenceAnim.handsFreePausedUntil) {
@@ -709,17 +751,22 @@ function speakInterviewerLine(text, onDone, overrideVoiceId = null) {
       if (onDone) onDone();
     };
   })();
-  const watchdogMs = Math.max(12000, Math.min(90000, clean.length * 145));
+  const isLocalFirstLoad = typeof isLocalNeuralTtsPreferred === 'function' && isLocalNeuralTtsPreferred() &&
+    typeof localNeuralTts !== 'undefined' && localNeuralTts.status !== 'ready';
+  const watchdogMs = isLocalFirstLoad
+    ? Math.max(75000, clean.length * 160)
+    : Math.max(12000, Math.min(90000, clean.length * 145));
   watchdogId = setTimeout(() => {
     if (scriptTts.runId === runId) doneOnce();
   }, watchdogMs);
 
-  if (state.ttsVoice === 'device' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+  const canRunOfflineLocal = typeof isLocalNeuralTtsPreferred === 'function' && isLocalNeuralTtsPreferred() && typeof localNeuralTts !== 'undefined' && localNeuralTts.status === 'ready';
+  if (state.ttsVoice === 'device' || (typeof navigator !== 'undefined' && navigator.onLine === false && !canRunOfflineLocal)) {
     speakWithDeviceFallback(clean, doneOnce, doneOnce);
     return;
   }
   const voiceId = overrideVoiceId || getVrPersona(mockSession.persona).voice || getTtsVoiceMeta(state.ttsVoice).id;
-  const cacheKey = voiceId + '::' + hashTtsKey(clean);
+  const cacheKey = (typeof getEffectiveTtsCacheVoice === 'function' ? getEffectiveTtsCacheVoice(voiceId) : voiceId) + '::' + hashTtsKey(clean);
   if (ttsBufferCache.has(cacheKey)) {
     const cached = ttsBufferCache.get(cacheKey);
     playWavBytesReliably(cached.buffer, cached.mimeType, runId, null, doneOnce, () => {
@@ -735,6 +782,15 @@ function speakInterviewerLine(text, onDone, overrideVoiceId = null) {
     voiceId,
     runId,
     signal: ctrl.signal,
+    onFirstAudio: () => {
+      if (scriptTts.runId !== runId) return;
+      if (watchdogId) clearTimeout(watchdogId);
+      watchdogId = setTimeout(() => {
+        if (scriptTts.runId === runId) doneOnce();
+      }, Math.max(12000, Math.min(90000, clean.length * 145)));
+      const stTxt = document.getElementById('vr-state-text');
+      if (stTxt && mockSession.vrState === 'interviewer_speaking') stTxt.textContent = 'Speaking…';
+    },
     onComplete: doneOnce,
     onError: () => {
       if (scriptTts.runId !== runId) { doneOnce(); return; }
@@ -754,6 +810,10 @@ function cancelMockRecording(silent = false) {
     mockSession.recorder = null;
     rec.onstop = null;
     if (rec.state !== 'inactive') { try { rec.stop(); } catch (e) {} }
+  }
+  if (mockSession.micHandle) {
+    try { mockSession.micHandle.cleanup(); } catch (e) {}
+    mockSession.micHandle = null;
   }
   if (mockSession.stream) {
     mockSession.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
@@ -807,6 +867,9 @@ function closeVrTheater({ abortSession = false, keepCamera = false } = {}) {
   stopVrPresenceLoop();
   stopVrRoomAmbience();
   if (!keepCamera) stopVrSelfCamera();
+  if (typeof deliveryCoach !== 'undefined' && typeof deliveryCoach.renderLiveHud === 'function') {
+    deliveryCoach.renderLiveHud();
+  }
   const overlay = document.getElementById('vr-theater-overlay');
   if (overlay) {
     overlay.classList.add('hidden');
@@ -1301,6 +1364,36 @@ function renderMockInterviewUi() {
             </div>
           </div>
 
+          ${(() => {
+            const localTel = (typeof deliveryCoach !== 'undefined' && typeof deliveryCoach.getSummary === 'function') ? deliveryCoach.getSummary() : null;
+            if (!localTel || (localTel.eyeContactPct === null && !localTel.pitchVarietyLabel)) return '';
+            return `
+            <div class="surface-subtle rounded-2xl border p-3.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-bold uppercase tracking-wider ink-muted">On-Device C++/WASM Non-Verbal &amp; Vocal Telemetry</span>
+                <span class="pillar-olive-chip rounded-full border px-2 py-0.5 text-[10px] font-semibold">100% Local · $0</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                <div>
+                  <div class="text-[10px] ink-muted">Lens Eye Contact</div>
+                  <div class="tabular font-bold ink-primary">${localTel.eyeContactPct !== null ? (localTel.eyeContactPct + '%') : 'Cam Off'}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] ink-muted">Vocal Variety</div>
+                  <div class="tabular font-bold ink-primary">${localTel.pitchVarietyLabel ? escapeHtml(localTel.pitchVarietyLabel + ' (' + localTel.pitchSemitoneStd + ' st)') : '—'}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] ink-muted">Facial Warmth</div>
+                  <div class="tabular font-bold ink-primary">${localTel.warmthPct !== null ? (localTel.warmthPct + '%') : '—'}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] ink-muted">Mic Noise Filter</div>
+                  <div class="font-bold ink-primary">${localTel.dspMode === 'rnnoise-wasm' ? 'RNNoise WASM' : 'Studio DSP'}</div>
+                </div>
+              </div>
+            </div>`;
+          })()}
+
           <!-- Committee Memo -->
           <div class="space-y-2">
             <div class="text-[11px] font-bold uppercase tracking-wider ink-muted">Hiring Committee Memo</div>
@@ -1403,6 +1496,10 @@ function startMockInterview(opts = {}) {
   mockSession.peekCount = 0;
   mockSession.history = [{ role: 'interviewer', text: opening.q, probeFocus: opening.stageLabel }];
   mockSession.deliveryNotes = [];
+  if (typeof deliveryCoach !== 'undefined' && typeof deliveryCoach.resetSessionTelemetry === 'function') {
+    deliveryCoach.resetSessionTelemetry();
+  }
+  if (typeof warmRnnoiseWasm === 'function') warmRnnoiseWasm();
   mockSession.debrief = null;
   mockSession.lastPbDelta = null;
   mockSession.lastWasNewPb = false;
@@ -1452,12 +1549,20 @@ async function startMockRecording() {
   mockSession.starting = true;
   renderMockInterviewUi();
   try {
-    // Strictly audio-only capture (video stays 100% local in vrCamera!)
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // Strictly audio-only capture routed through RNNoise C/WASM studio DSP (video stays 100% local in vrCamera!)
+    let micHandle = null;
+    let stream;
+    if (typeof acquireStudioMicStream === 'function') {
+      micHandle = await acquireStudioMicStream({ enableRnnoise: state.rnnoiseOn !== false });
+      stream = micHandle.stream;
+    } else {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
     const appLocked = document.getElementById('app-shell').classList.contains('hidden');
     const vrClosed = document.getElementById('vr-theater-overlay').classList.contains('hidden');
     if (mockSession.runId !== myRun || !mockSession.starting || !mockSession.active || mockSession.completed || appLocked || vrClosed || document.hidden) {
-      stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+      if (micHandle) micHandle.cleanup();
+      else stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
       mockSession.starting = false;
       renderMockInterviewUi();
       return;
@@ -1471,7 +1576,8 @@ async function startMockRecording() {
     } catch (e) {
       rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
     }
-    const track = stream.getAudioTracks()[0];
+    const rawTracks = micHandle ? micHandle.rawStream.getAudioTracks() : stream.getAudioTracks();
+    const track = rawTracks[0];
     if (track) {
       track.onended = () => {
         if (mockSession.vrState === 'recording' && mockSession.runId === myRun) finishMockRecording();
@@ -1479,20 +1585,26 @@ async function startMockRecording() {
     }
     mockSession.starting = false;
     if (!setVrPhase('recording')) {
-      stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+      if (micHandle) micHandle.cleanup();
+      else stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
       renderMockInterviewUi();
       return;
     }
+    mockSession.micHandle = micHandle;
     mockSession.stream = stream;
     mockSession.recorder = rec;
     mockSession.chunks = [];
     mockSession.recStartedAt = Date.now();
+    if (typeof deliveryCoach !== 'undefined') {
+      deliveryCoach.dspMode = micHandle ? micHandle.dspMode : 'native';
+      deliveryCoach.renderLiveHud();
+    }
     duckVrRoomAmbience(true);
     const tf = document.getElementById('mock-text-form');
     if (tf) tf.classList.add('hidden');
     rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) mockSession.chunks.push(ev.data); };
     rec.start();
-    startVrPresenceLoop(stream, myRun);
+    startVrPresenceLoop(stream, myRun, micHandle ? micHandle.analyser : null);
     mockSession.recTimerId = setInterval(() => {
       if (mockSession.vrState !== 'recording' || mockSession.runId !== myRun) return;
       const sec = Math.floor((Date.now() - mockSession.recStartedAt) / 1000);
@@ -1527,6 +1639,10 @@ function finishMockRecording() {
   renderMockInterviewUi();
 
   rec.onstop = async () => {
+    if (mockSession.micHandle) {
+      try { mockSession.micHandle.cleanup(); } catch (e) {}
+      mockSession.micHandle = null;
+    }
     if (mockSession.stream) {
       mockSession.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
       mockSession.stream = null;

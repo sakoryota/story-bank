@@ -901,6 +901,13 @@ function openDataModal() {
   lastFocusedBeforeDataModal = document.activeElement;
   document.getElementById('settings-worker-url').value = getWorkerUrlOrDefault();
   if (typeof renderSyncStatusUi === 'function') renderSyncStatusUi();
+  if (typeof renderLocalTtsStatusUi === 'function') renderLocalTtsStatusUi();
+  const rnLbl = document.getElementById('rnnoise-toggle-label');
+  if (rnLbl) {
+    const on = state.rnnoiseOn !== false;
+    rnLbl.textContent = on ? 'On' : 'Off';
+    rnLbl.style.color = on ? 'var(--ready)' : 'var(--ink-muted)';
+  }
   const m = document.getElementById('data-modal');
   m.classList.remove('hidden');
   m.classList.add('flex');
@@ -939,4 +946,34 @@ document.getElementById('settings-worker-url').addEventListener('change', (e) =>
   try { localStorage.setItem(AI_WORKER_URL_KEY, valid); } catch (err) {}
   e.target.value = valid;
   showToast('AI endpoint saved');
+});
+
+document.getElementById('tts-engine-toggle-btn').addEventListener('click', () => {
+  stopAllAudioOutput();
+  state.ttsEngine = state.ttsEngine === 'cloud' ? 'local' : 'cloud';
+  savePersisted();
+  if (typeof renderLocalTtsStatusUi === 'function') renderLocalTtsStatusUi();
+  showToast(state.ttsEngine === 'local'
+    ? 'Voice Engine: On-Device Kokoro WASM ($0 · Zero Cloud TTS Cost)'
+    : 'Voice Engine: Cloud Gemini HD');
+});
+
+document.getElementById('local-tts-preload-btn').addEventListener('click', () => {
+  if (typeof preloadLocalNeuralTts !== 'function') return;
+  showToast('Caching local Kokoro-82M neural voice (~86MB, one-time)…');
+  preloadLocalNeuralTts()
+    .then(() => showToast('Local Neural Voice ready ($0 · offline capable)'))
+    .catch((err) => showToast('Local voice load failed: ' + ((err && err.message) || 'retry')));
+});
+
+document.getElementById('rnnoise-toggle-btn').addEventListener('click', () => {
+  state.rnnoiseOn = state.rnnoiseOn === false ? true : false;
+  savePersisted();
+  const rnLbl = document.getElementById('rnnoise-toggle-label');
+  if (rnLbl) {
+    rnLbl.textContent = state.rnnoiseOn ? 'On' : 'Off';
+    rnLbl.style.color = state.rnnoiseOn ? 'var(--ready)' : 'var(--ink-muted)';
+  }
+  if (state.rnnoiseOn && typeof warmRnnoiseWasm === 'function') warmRnnoiseWasm();
+  showToast(state.rnnoiseOn ? 'RNNoise C/WASM studio noise suppression: On' : 'RNNoise C/WASM noise suppression: Off');
 });
