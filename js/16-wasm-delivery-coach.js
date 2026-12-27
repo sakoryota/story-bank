@@ -7,42 +7,84 @@ const MEDIAPIPE_CDN_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-visi
 const MEDIAPIPE_CDN_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VISION_VERSION}/wasm`;
 const MEDIAPIPE_FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task';
 
-// Pure Autocorrelation F0 Pitch Estimator (75Hz - 380Hz human speech range, unit-testable!)
+// Pure First-Peak Normalized Autocorrelation F0 Pitch Estimator (75Hz - 380Hz human speech range, unit-testable!)
+// Uses DC-offset removal + first strong local peak (>= 88% of global max) + parabolic interpolation
+// to prevent subharmonic octave-halving/thirding errors across the entire human vocal range.
 function estimateFundamentalPitchHz(samples, sampleRate = 48000) {
   if (!samples || samples.length < 512) return 0;
+  const n = samples.length;
+  let mean = 0;
+  for (let i = 0; i < n; i++) mean += samples[i];
+  mean /= n;
+
   let sumSq = 0;
-  for (let i = 0; i < samples.length; i++) sumSq += samples[i] * samples[i];
-  const rms = Math.sqrt(sumSq / samples.length);
+  const centered = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const v = samples[i] - mean;
+    centered[i] = v;
+    sumSq += v * v;
+  }
+  const rms = Math.sqrt(sumSq / n);
   if (rms < 0.014) return 0; // Silence / noise gate
 
   const minLag = Math.max(16, Math.floor(sampleRate / 380));
-  const maxLag = Math.min(Math.floor(samples.length / 2), Math.ceil(sampleRate / 75));
-  if (maxLag <= minLag) return 0;
+  const maxLag = Math.min(Math.floor(n / 2), Math.ceil(sampleRate / 75));
+  if (maxLag <= minLag + 2) return 0;
 
-  let bestLag = -1;
-  let bestCorr = 0;
-  const winLen = Math.min(samples.length - maxLag, 1024);
+  const winLen = Math.min(n - maxLag, 1024);
+  const len = maxLag - minLag + 1;
+  const corrs = new Float32Array(len);
+  let globalMax = 0;
+  let globalMaxIdx = -1;
 
-  for (let lag = minLag; lag <= maxLag; lag += 2) {
+  for (let idx = 0; idx < len; idx++) {
+    const lag = minLag + idx;
     let num = 0;
     let denA = 0;
     let denB = 0;
     for (let i = 0; i < winLen; i += 2) {
-      const a = samples[i];
-      const b = samples[i + lag];
+      const a = centered[i];
+      const b = centered[i + lag];
       num += a * b;
       denA += a * a;
       denB += b * b;
     }
     const denom = Math.sqrt(denA * denB);
     const corr = denom > 1e-6 ? num / denom : 0;
-    if (corr > bestCorr) {
-      bestCorr = corr;
-      bestLag = lag;
+    corrs[idx] = corr;
+    if (corr > globalMax) {
+      globalMax = corr;
+      globalMaxIdx = idx;
     }
   }
-  if (bestCorr < 0.56 || bestLag <= 0) return 0;
-  const hz = sampleRate / bestLag;
+
+  if (globalMax < 0.60 || globalMaxIdx < 0) return 0;
+
+  // Pick the FIRST local peak >= 88% of globalMax (shortest period = true fundamental F0, never 2T/3T subharmonic)
+  const peakThreshold = globalMax * 0.88;
+  let bestIdx = globalMaxIdx;
+  for (let idx = 1; idx < len - 1; idx++) {
+    const c = corrs[idx];
+    if (c >= peakThreshold && c >= corrs[idx - 1] && c >= corrs[idx + 1]) {
+      bestIdx = idx;
+      break;
+    }
+  }
+
+  // Parabolic interpolation around peak for sub-sample precision (<1% error across 80-360Hz)
+  let refinedLag = minLag + bestIdx;
+  if (bestIdx > 0 && bestIdx < len - 1) {
+    const cPrev = corrs[bestIdx - 1];
+    const cCur = corrs[bestIdx];
+    const cNext = corrs[bestIdx + 1];
+    const denom = cPrev - 2 * cCur + cNext;
+    if (Math.abs(denom) > 1e-6) {
+      const delta = 0.5 * (cPrev - cNext) / denom;
+      if (Math.abs(delta) < 1) refinedLag += delta;
+    }
+  }
+
+  const hz = sampleRate / refinedLag;
   return (hz >= 75 && hz <= 380) ? Math.round(hz) : 0;
 }
 

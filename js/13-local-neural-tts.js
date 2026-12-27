@@ -137,6 +137,9 @@ function ensureLocalTtsWorker() {
     const msg = (err && err.message) ? err.message : 'Local voice worker failed';
     localNeuralTts.status = 'error';
     localNeuralTts.lastError = msg;
+    // Terminate & clear dead worker handle so subsequent Play/Preload retries spawn a fresh worker cleanly!
+    try { worker.terminate(); } catch (e) {}
+    if (localNeuralTts.worker === worker) localNeuralTts.worker = null;
     renderLocalTtsStatusUi();
     const waiters = localNeuralTts.initWaiters.splice(0);
     waiters.forEach(w => w.reject(new Error(msg)));
@@ -246,7 +249,11 @@ async function streamLocalNeuralTts(opts) {
     });
   };
 
+  const cleanupSignal = () => {
+    if (signal) signal.removeEventListener('abort', onAbort);
+  };
   const onAbort = () => {
+    cleanupSignal();
     localNeuralTts.jobs.delete(jobId);
     try { worker.postMessage({ type: 'cancel', jobId }); } catch (e) {}
   };
@@ -254,10 +261,6 @@ async function streamLocalNeuralTts(opts) {
     if (signal.aborted) { onAbort(); return; }
     signal.addEventListener('abort', onAbort, { once: true });
   }
-
-  const cleanupSignal = () => {
-    if (signal) signal.removeEventListener('abort', onAbort);
-  };
 
   localNeuralTts.jobs.set(jobId, {
     onChunk: (float32, sampleRate) => {
@@ -314,7 +317,7 @@ async function streamLocalNeuralTts(opts) {
     },
     onDone: () => {
       cleanupSignal();
-      if (scriptTts.runId !== runId) return;
+      if (scriptTts.runId !== runId || (signal && signal.aborted)) return;
       streamDone = true;
       if (totalPcmBytes >= 1600) {
         const merged = new Uint8Array(totalPcmBytes);
@@ -359,6 +362,11 @@ function fetchLocalNeuralTtsBuffer(rawText, voiceId, signal) {
     } catch (err) {
       reject(err);
       return;
+    }
+    if (localNeuralTts.status === 'idle' || localNeuralTts.status === 'error') {
+      localNeuralTts.status = 'loading';
+      localNeuralTts.progressPct = Math.max(2, localNeuralTts.progressPct);
+      renderLocalTtsStatusUi();
     }
     const jobId = localNeuralTts.nextJobId++;
     const parts = [];

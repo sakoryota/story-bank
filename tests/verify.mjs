@@ -178,7 +178,8 @@ assert(!/AQ\.Ab8RN6/.test(allRepoText), 'API key leakage detected');
 assert(!/\bBOLDLY\b/.test(allRepoText), 'Plaintext personal story leakage detected');
 assert(!/iZFQfpnpi9o61Ykp/.test(allRepoText), 'Passphrase leakage detected');
 assert(!/\.hidden\s*\{\s*display:\s*none\s*!important/i.test(cssSrc + html), 'NEVER put !important on .hidden');
-assert(/CACHE_NAME\s*=\s*['"]story-bank-pwa-v26['"]/.test(swSrc), 'sw.js CACHE_NAME should be v26');
+assert(/CACHE_NAME\s*=\s*['"]story-bank-pwa-v27['"]/.test(swSrc), 'sw.js CACHE_NAME should be v27');
+assert(jsByFile['13-local-neural-tts.js'].includes('worker.terminate()') && jsByFile['13-local-neural-tts.js'].includes('localNeuralTts.worker = null'), 'Local TTS worker.onerror MUST terminate & reset dead worker handle for clean retries');
 assert(swSrc.includes('./js/workers/kokoro-tts.worker.js'), 'sw.js ASSETS must cache kokoro-tts.worker.js');
 assert(swSrc.includes('transformers-cache') && swSrc.includes('kokoro-voices'), 'sw.js activate MUST preserve transformers-cache & kokoro-voices across app updates');
 assert(kokoroWorkerSrc.includes('splitter.close()'), 'kokoro-tts.worker.js MUST explicitly close TextSplitterStream so kokoro-js@1.2.1 generator terminates');
@@ -460,17 +461,26 @@ for (let i = 30; i <= 60; i++) sibSpec[i] = 210; // ~2.8-5.6kHz sibilant band
 const sibVis = fns.computeVisemeFromSpectrum(sibSpec, 48000, 512);
 assert(sibVis.sibilant > 0.5, 'High sibilant band activates teeth/fricative viseme');
 
-// 3. On-Device Autocorrelation F0 Pitch Estimator & Variety Classifier
-const makeSine = (hz, sr = 48000, len = 2048) => {
+// 3. On-Device First-Peak Autocorrelation F0 Pitch Estimator & Variety Classifier
+const makeSine = (hz, sr = 48000, len = 2048, dc = 0) => {
   const buf = new Float32Array(len);
-  for (let i = 0; i < len; i++) buf[i] = 0.4 * Math.sin(2 * Math.PI * hz * i / sr);
+  for (let i = 0; i < len; i++) buf[i] = dc + 0.4 * Math.sin(2 * Math.PI * hz * i / sr);
   return buf;
 };
 assert.equal(fns.estimateFundamentalPitchHz(new Float32Array(2048), 48000), 0, 'Silence returns 0 Hz');
-const f150 = fns.estimateFundamentalPitchHz(makeSine(150, 48000), 48000);
-assert(Math.abs(f150 - 150) <= 8, `150Hz sine detected accurately (got ${f150})`);
-const f240 = fns.estimateFundamentalPitchHz(makeSine(240, 48000), 48000);
-assert(Math.abs(f240 - 240) <= 10, `240Hz sine detected accurately (got ${f240})`);
+// Full 14-frequency vocal range sweep (85Hz to 340Hz) + DC offset + noise guard (<2% max error, zero subharmonic halving!)
+for (const hz of [85, 100, 115, 130, 145, 160, 180, 200, 220, 240, 260, 285, 310, 340]) {
+  const est = fns.estimateFundamentalPitchHz(makeSine(hz, 48000, 2048, 0.25), 48000);
+  const errPct = Math.abs(est - hz) / hz * 100;
+  assert(errPct < 2.0, `F0 sweep ${hz}Hz (with DC offset) exceeded 2% error: got ${est}Hz (${errPct.toFixed(2)}%)`);
+}
+const whiteNoise = new Float32Array(2048);
+let seed = 0x12345678;
+for (let i = 0; i < whiteNoise.length; i++) {
+  seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+  whiteNoise[i] = 0.08 * ((seed >>> 0) / 0x80000000 - 1);
+}
+assert.equal(fns.estimateFundamentalPitchHz(whiteNoise, 48000), 0, 'White noise rejected as 0 Hz');
 assert.equal(fns.computePitchVarietyMetrics([150, 151, 149, 150, 152, 148, 150, 151]).label, 'Monotone');
 assert.equal(fns.computePitchVarietyMetrics([115, 145, 190, 130, 210, 125, 175, 200]).label, 'Expressive');
 
