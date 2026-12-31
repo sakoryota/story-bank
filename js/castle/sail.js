@@ -1,0 +1,39 @@
+// The lord's own boat: moored at the end of the main street, sculled about the bay by its crew, and put ashore wherever there is somewhere to stand.
+import { clamp, lerp } from './engine.js';
+import { FACE } from './folk.js';
+const RAD = Math.PI / 180, MOOR = [2, 854.4, Math.PI / 2], wrap = a => a - Math.PI * 2 * Math.round(a / Math.PI / 2);
+/** where people stand in each boat: [x, deck, z, yaw] for the passenger, then the crew */
+const DECK = { tenma: { me: [0, .25, 1.35], crew: [[-.22, .25, -2.3]], back: 10, up: 2.6, v: 6.2 }, goza: { me: [0, .30, 3.55], crew: [[-.55, .30, -4.6], [.55, .30, -5.0]], back: 15, up: 4.1, v: 7.4 } };
+export class Sail {
+  constructor(w) { this.w = w; this.ship = null; this.v = 0; this.turn = 0; this.crew = []; }
+  /** the boat goes with the harbour: a skiff at first, a lacquered pleasure boat once there is a proper port */
+  keep(harbor) {
+    const w = this.w, m = harbor ? 'goza' : 'tenma'; if (this.ship?.m === m) return; const P = w.L.pal, o = this.ship; this.ship = { m, key: 'mine', role: 'mine', seed: 10.37, t: 0, v: 0, y: 0, x: o ? o.x : MOOR[0], z: o ? o.z : MOOR[1], rot: o ? o.rot : MOOR[2], col: P.deepred | P.white << 6 }; const F = w.fleet; F.ships = F.ships.filter(s => s.role !== 'mine').concat(this.ship); F.mine = this.ship; F.inst.set(F.ships);
+    this.crew = DECK[m].crew.map((p, i) => ({ m: 'p_sendo', at: p, x: 0, y: 0, z: 0, yaw: 0, st: 0, go: 0, v: 0, s: 1.02, col: P[i ? 'navy' : 'indigo'] | P.white << 6, seed: i ? .48 : FACE.sendo, ...(i ? {} : { trade: 'sendo', role: 'host', hid: 'sendo' }) }));
+  }
+  /** a place in the boat, out in the world: the hull rolls the way its shader rolls it */
+  deck([x, y, z]) { const s = this.ship, t = this.w.E.U.uTime.value * .62 + s.seed * 7.3, a = Math.sin(t) * .024, b = Math.sin(t * .73 + 1) * .015, ca = Math.cos(a), sa = Math.sin(a), X = ca * x - sa * y, Y = sa * x + ca * y, cb = Math.cos(b), sb = Math.sin(b), Y2 = cb * Y - sb * z, Z = sb * Y + cb * z, c = Math.cos(s.rot), n = Math.sin(s.rot); return [s.x + c * X + n * Z, s.y + Y2 + Math.sin(t * .9 + 2) * .13, s.z - n * X + c * Z]; }
+  /** crew where they belong, whether or not anybody is aboard */
+  man() { for (const c of this.crew) { [c.x, c.y, c.z] = this.deck(c.at); c.yaw = this.ship.rot; c.v = clamp(Math.abs(this.v) / 5, 0, 1); } }
+  /** set the boat down on open water near x, z with her bow toward the town; false when there is no room */
+  put(x, z) { const q = this.ship; for (let r = 0; r < 96; r += 6) for (let k = 0, n = Math.max(1, Math.round(r / 3)); k < n; k++) { const a = k / n * 6.2832, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, rot = Math.atan2(20 - X, 300 - Z); if (this.free_(X, Z, rot)) { Object.assign(q, { x: X, z: Z, rot }); this.sh = null; return true; } } return false; }
+  near(x, z) { return this.ship ? Math.hypot(x - this.ship.x, z - this.ship.z) : 1e9; }
+  board(s) { const d = DECK[this.ship.m]; s.dismount(); s.boat = this; this.v = this.turn = 0; this.sh = null; if (Math.hypot(this.ship.x - MOOR[0], this.ship.z - MOOR[1]) < 3) this.off = 3.4; this.free = 0; this.goal = null; s.goal = null; this.range = d.back; s.gy = s.yaw + wrap((this.ship.rot / RAD + 180 - s.yaw) * RAD) / RAD; s.gp = -10; s.me.go = 0; this.w.blend(1.5); this.w.poke(3); }
+  /** the nearest place to stand ashore, looked for only when the boat has moved or half a second has gone by */
+  shoreFrom(s) { const q = this.ship, F = s.feet; if (Math.abs(this.v) > 3.4) return null; if (this.sh && Math.hypot(this.sh.x - q.x, this.sh.z - q.z) < 1.2) return this.sh.p; let p = null; F.at = [1e9, 0]; for (const k of [0, .45, -.45]) { const a = this.deck([0, 0, k * 13]), t = F.spot(a[0], a[2], 13, true); if (t && t[2] < 5.2 && t[2] > .25 && (!p || Math.hypot(t[0] - q.x, t[1] - q.z) < Math.hypot(p[0] - q.x, p[1] - q.z))) p = t; } this.sh = { x: q.x, z: q.z, p }; return p; }
+  leave(s, force) { const q = this.ship; this.sh = null; this.v = 0; const p = this.shoreFrom(s); this.sh = null; if (!p && !force) return false; s.boat = null; this.v = 0; q.v = 0; if (p) { [s.x, s.z, s.y] = p; s.h = s.y; } else { q.x = MOOR[0]; q.z = MOOR[1]; q.rot = MOOR[2]; } if (force) { q.x = MOOR[0]; q.z = MOOR[1]; q.rot = MOOR[2]; } s.v = [0, 0]; s.gp = -8; this.w.blend(1.3); this.w.poke(2); return true; }
+  /** room for the hull here? */
+  free_(x, z, rot) { const F = this.w.walk.feet, M = this.w.L.man.models[this.ship.m], L = M.max[2] * .96, B = M.max[0] * .5, c = Math.cos(rot), n = Math.sin(rot); F.gather(x, z); for (const [u, v] of [[0, L], [0, -L], [B, L * .5], [-B, L * .5], [B, -L * .5], [-B, -L * .5]]) { const X = x + c * u + n * v, Z = z - n * u + c * v; if (this.w.town.works.floor(X, Z) > -.55 || F.solid(X, 1, Z) || Math.abs(X) > 1900 || Z > 1840) return false; }
+    for (const s of this.w.fleet.ships) { if (s === this.ship || s.hide || s.role === 'flock') continue; const m = this.w.L.man.models[s.m], dx = x - s.x, dz = z - s.z, C = Math.cos(s.rot), N = Math.sin(s.rot); if (Math.abs(C * dx - N * dz) < m.max[0] + 2.2 && Math.abs(N * dx + C * dz) < m.max[2] + L * .8) return false; } return true; }
+  place(dt, s) {
+    const w = this.w, q = this.ship, d = DECK[q.m], K = w.keys, has = (a, b) => K.has(a) || K.has(b); let f = (has('w', 'arrowup') ? 1 : 0) - (has('s', 'arrowdown') ? .5 : 0), r = (has('a', 'arrowleft') || w.spin < 0 ? 1 : 0) - (has('d', 'arrowright') || w.spin > 0 ? 1 : 0); if (f || r) this.goal = null;
+    const G = this.goal; if (G) { const dx = G.x - q.x, dz = G.z - q.z, L = Math.hypot(dx, dz), a = wrap(Math.atan2(dx, dz) - q.rot); if (L < 9) this.goal = null; else { f = Math.abs(a) > 1.6 ? .35 : clamp(L / 40, .4, 1); r = clamp(a * 2.2, -1, 1); } }
+    const top = d.v * (K.has('shift') ? 1.75 : 1); if (this.off > 0) { const k = Math.min(this.off, dt * 1.5); this.off -= k; q.z += k; w.poke(.4); } this.v += (f * top - this.v) * (1 - Math.exp(-dt * (f ? .75 : .42))); this.turn += (r * clamp(.22 + Math.abs(this.v) / 7, 0, .85) * (this.v < -.2 ? -1 : 1) - this.turn) * (1 - Math.exp(-dt * 2.2));
+    const rot = q.rot + this.turn * dt * .62, x = q.x + Math.sin(rot) * this.v * dt, z = q.z + Math.cos(rot) * this.v * dt; if (this.free_(x, z, rot)) { q.x = x; q.z = z; q.rot = rot; this.hit = 0; } else { const back = q.rot + (this.turn > 0 ? -.4 : .4) * dt; if (Math.abs(this.v) < .6 && this.free_(q.x, q.z, back)) q.rot = back; if (!this.hit) w.emit('bump', Math.abs(this.v)); this.hit = 1; this.v *= -.22; this.turn *= -.4; this.goal = null; }
+    q.v = clamp(Math.abs(this.v) / 9, 0, 1.1); if (Math.abs(this.v) > .05) w.poke(.4); w.poke(.1);
+    // the view swings back behind the stern when nobody has been looking around
+    if (s.looked) { this.free = 2.4; s.looked = 0; } else if (Math.abs(this.v) > .4) this.free = Math.max(0, (this.free || 0) - dt); if (!this.free) s.gy += wrap((q.rot / RAD + 180 - s.gy) * RAD) / RAD * (1 - Math.exp(-dt * 1.25)); const e = 1 - Math.exp(-dt * 9); s.yaw += (s.gy - s.yaw) * e; s.gp = clamp(s.gp, -52, 14); s.pitch += (s.gp - s.pitch) * e;
+    const me = s.me, p = this.deck(d.me); this.man(); [s.x, s.y, s.z] = p; s.h = p[1]; Object.assign(me, { x: p[0], y: p[1], z: p[2], yaw: q.rot, go: 0, hide: false }); const a = s.yaw * RAD, b = s.pitch * RAD, D = [-Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b)], R = this.range, cam = w.E.cam, y = Math.max(1.3, d.up - D[1] * R); cam.position.set(q.x - D[0] * R, y, q.z - D[2] * R); const fl = w.town.works.floor(cam.position.x, cam.position.z) + 1.6, up = w.town.roof(cam.position.x, cam.position.z); this.lift = lerp(this.lift || 0, Math.max(0, Math.max(fl, up + 1) - y), 1 - Math.exp(-dt * 4)); cam.position.y += this.lift; w.T.set(q.x + D[0] * 5, d.up * .72 + D[1] * 5, q.z + D[2] * 5); cam.lookAt(w.T); if (cam.fov !== 48) cam.fov = 48;
+    Object.assign(w.c, { x: q.x, z: q.z, y: 0, y0: 0, yaw: s.yaw, pitch: 8, dist: R, lift: 3 }); Object.assign(w.g, w.c);
+  }
+}

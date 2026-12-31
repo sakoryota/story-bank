@@ -270,6 +270,7 @@ function recordVrHistoryEntry(debrief) {
     nextAction: String(debrief.nextAction || '').slice(0, 220)
   });
   saveVrHistory();
+  if (typeof awardCastlePractice === 'function') awardCastlePractice('vr_mock', { score, storyTitle: mockSession.targetLp || 'Live Mock', best: prevBest === null ? undefined : prevBest });
 }
 
 function getPersonaBestScore(personaId) {

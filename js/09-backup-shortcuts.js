@@ -6,7 +6,7 @@ document.getElementById('export-json-btn').addEventListener('click', () => {
     schemaVersion: 8, theme: state.theme, langMode: state.langMode, ttsRate: state.ttsRate, ttsVoice: state.ttsVoice,
     stories: state.stories, tmay: state.tmay, mastery: state.mastery,
     usedInLoop: state.usedInLoop, srs: state.srs, globalMemo: state.globalMemo,
-    healthAudit: state.healthAudit || null, deletedStoryIds: state.deletedStoryIds || {}
+    healthAudit: state.healthAudit || null, castleTown: state.castleTown || null, deletedStoryIds: state.deletedStoryIds || {}
   }, null, 2);
   const blob = new Blob([payload], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -155,6 +155,9 @@ function sanitizeImportedBackup(rawData) {
   if (data.healthAudit && typeof data.healthAudit === 'object' && !Array.isArray(data.healthAudit)) {
     out.healthAudit = data.healthAudit;
   }
+  if (data.castleTown && typeof data.castleTown === 'object' && !Array.isArray(data.castleTown)) {
+    out.castleTown = typeof sanitizeCastleTownState === 'function' ? sanitizeCastleTownState(data.castleTown) : data.castleTown;
+  }
   if (data.deletedStoryIds && typeof data.deletedStoryIds === 'object' && !Array.isArray(data.deletedStoryIds)) {
     out.deletedStoryIds = {};
     for (const [k, v] of Object.entries(data.deletedStoryIds)) {
@@ -188,6 +191,9 @@ document.getElementById('import-json-input').addEventListener('change', (e) => {
       if (data.usedInLoop) state.usedInLoop = data.usedInLoop;
       if (data.srs) state.srs = data.srs;
       if (typeof data.globalMemo === 'string') state.globalMemo = data.globalMemo;
+      if (data.castleTown && typeof sanitizeCastleTownState === 'function') {
+        state.castleTown = sanitizeCastleTownState(data.castleTown);
+      }
       if (data.theme) { state.theme = data.theme; applyTheme(); }
       if (data.langMode) state.langMode = data.langMode;
       if (data.ttsRate) state.ttsRate = data.ttsRate;

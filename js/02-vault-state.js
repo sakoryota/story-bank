@@ -155,6 +155,7 @@ function savePersisted(opts = {}) {
       srs: state.srs,
       globalMemo: state.globalMemo,
       healthAudit: state.healthAudit || null,
+      castleTown: state.castleTown || null,
       deletedStoryIds: state.deletedStoryIds || {}
     }));
     if (!legacyKeysCleaned) {
@@ -258,6 +259,7 @@ const state = {
   mastery: {},
   usedInLoop: {}, // { [id]: 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | true }
   srs: {},
+  castleTown: null,
   globalMemo: '',
   healthAudit: null,
   healthFilter: 'all',

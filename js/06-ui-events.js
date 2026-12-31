@@ -439,6 +439,7 @@ function rateCurrentDrill(level) {
   if (!st) return;
   state.mastery[st.id] = level;
   updateSrsSchedule(st.id, level);
+  if (typeof awardCastlePractice === 'function') awardCastlePractice('drill', { storyId: st.id, storyTitle: st.title, level });
   savePersisted(); renderProgress();
   showToast(level === 0 ? 'Scheduled for immediate retry' : level === 1 ? 'Solid — review in 1 day' : 'Locked In — next review in ' + (state.srs[st.id].intervalDays || 3) + 'd');
   advancePrompt(level === 0);
@@ -729,6 +730,8 @@ document.querySelectorAll('.drawer-mastery-btn').forEach(btn => btn.addEventList
   const lv = Number(btn.dataset.setMastery);
   state.mastery[state.drawerStoryId] = lv;
   updateSrsSchedule(state.drawerStoryId, lv);
+  const st = getStoryById(state.drawerStoryId);
+  if (typeof awardCastlePractice === 'function') awardCastlePractice('mastery_update', { storyId: state.drawerStoryId, storyTitle: st ? st.title : '', level: lv });
   savePersisted(); renderProgress(); renderDrawer();
   if (state.view === 'memorize') renderMemorize();
 }));

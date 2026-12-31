@@ -51,6 +51,13 @@ function bootAppWithPayload(payload, passphrase = null) {
   applyTheme();
   loadAiChatSessions();
   loadVrHistory();
+  if (typeof sanitizeCastleTownState === 'function' && typeof createDefaultCastleTownState === 'function') {
+    state.castleTown = (saved && saved.castleTown)
+      ? sanitizeCastleTownState(saved.castleTown)
+      : createDefaultCastleTownState(state.stories, state.mastery, vrHistory);
+    if (!state.castleTown) state.castleTown = createDefaultCastleTownState(state.stories, state.mastery, vrHistory);
+    if (typeof updateCastleHeaderBadge === 'function') updateCastleHeaderBadge();
+  }
   if (!appBooted) {
     initLpSelects();
     appBooted = true;
@@ -187,6 +194,9 @@ document.addEventListener('visibilitychange', () => {
     suspendTtsAudioContext();
     stopPacer();
     stopProbeSprint();
+    if (typeof castleRest === 'function') castleRest();
+  } else if (state.view === 'castle' && typeof castleWake === 'function') {
+    castleWake();
   }
 });
 window.addEventListener('pagehide', () => {

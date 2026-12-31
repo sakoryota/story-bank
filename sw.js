@@ -1,4 +1,6 @@
-const CACHE_NAME = 'story-bank-pwa-v27';
+const CACHE_NAME = 'story-bank-pwa-v28';
+// The castle town's models, textures and sound are large and change rarely: fetched when that view opens, then served from here.
+const CASTLE_CACHE = 'story-bank-castle-2';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +9,7 @@ const ASSETS = [
   './icon-512.png',
   './apple-touch-icon.png',
   './styles/app.css',
+  './styles/castle.css',
   './js/01-constants.js',
   './js/02-vault-state.js',
   './js/03-audio-tts.js',
@@ -23,6 +26,17 @@ const ASSETS = [
   './js/14-wasm-mic-dsp.js',
   './js/15-vr-avatar-engine.js',
   './js/16-wasm-delivery-coach.js',
+  './js/17-castle-town.js',
+  './js/18-castle-chart.js',
+  './js/19-castle-talk.js',
+  './js/20-castle-ui.js',
+  './js/21-castle-sound.js',
+  './js/22-castle-english.js',
+  './js/23-castle-folk.js',
+  './js/24-castle-ground.js',
+  './js/25-castle-play.js',
+  './js/26-castle-map.js',
+  './js/27-castle-feel.js',
   './js/workers/kokoro-tts.worker.js'
 ];
 const ALLOWED_EXTERNAL_HOSTS = new Set([
@@ -47,7 +61,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== CACHE_NAME && !k.startsWith('story-bank-tts-') && k !== 'transformers-cache' && k !== 'kokoro-voices')
+          .filter((k) => k !== CACHE_NAME && k !== CASTLE_CACHE && !k.startsWith('story-bank-tts-') && k !== 'transformers-cache' && k !== 'kokoro-voices')
           .map((k) => caches.delete(k))
       )
     ).then(() => self.clients.claim())
@@ -68,6 +82,11 @@ self.addEventListener('fetch', (event) => {
   const isSameOrigin = reqUrl.origin === self.location.origin;
   const isAllowedExternal = ALLOWED_EXTERNAL_HOSTS.has(reqUrl.hostname);
   if (!isSameOrigin && !isAllowedExternal) return;
+
+  if (isSameOrigin && reqUrl.pathname.includes('/assets/castle/')) {
+    event.respondWith(castleAsset(event.request));
+    return;
+  }
 
   const networkReq = (isSameOrigin && event.request.mode === 'navigate')
     ? new Request(event.request, { cache: 'no-cache' })
@@ -93,3 +112,12 @@ self.addEventListener('fetch', (event) => {
       })
   );
 });
+
+async function castleAsset(request) {
+  const cache = await caches.open(CASTLE_CACHE);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const res = await fetch(request);
+  if (res && res.status === 200) cache.put(request, res.clone()).catch(() => {});
+  return res;
+}

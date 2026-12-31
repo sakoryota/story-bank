@@ -7,6 +7,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '..');
@@ -178,7 +179,7 @@ assert(!/AQ\.Ab8RN6/.test(allRepoText), 'API key leakage detected');
 assert(!/\bBOLDLY\b/.test(allRepoText), 'Plaintext personal story leakage detected');
 assert(!/iZFQfpnpi9o61Ykp/.test(allRepoText), 'Passphrase leakage detected');
 assert(!/\.hidden\s*\{\s*display:\s*none\s*!important/i.test(cssSrc + html), 'NEVER put !important on .hidden');
-assert(/CACHE_NAME\s*=\s*['"]story-bank-pwa-v27['"]/.test(swSrc), 'sw.js CACHE_NAME should be v27');
+assert(/CACHE_NAME\s*=\s*['"]story-bank-pwa-v28['"]/.test(swSrc), 'sw.js CACHE_NAME should be v28');
 assert(jsByFile['13-local-neural-tts.js'].includes('worker.terminate()') && jsByFile['13-local-neural-tts.js'].includes('localNeuralTts.worker = null'), 'Local TTS worker.onerror MUST terminate & reset dead worker handle for clean retries');
 assert(swSrc.includes('./js/workers/kokoro-tts.worker.js'), 'sw.js ASSETS must cache kokoro-tts.worker.js');
 assert(swSrc.includes('transformers-cache') && swSrc.includes('kokoro-voices'), 'sw.js activate MUST preserve transformers-cache & kokoro-voices across app updates');
@@ -191,7 +192,7 @@ assert(/audio:\s*false/.test(allJsCode), 'Video getUserMedia must explicitly pas
 assert(/handsFreeOn:\s*false/.test(allJsCode), 'Hands-free auto-finish must default OFF');
 assert(/vrHistory\.slice\(0,\s*15\)/.test(allJsCode), 'VR history must cap at 15 entries');
 assert(/event\.request\.cache\s*===\s*['"]no-store['"]/.test(swSrc), 'sw.js should bypass no-store requests');
-assert(/id="mobile-bottom-nav"[\s\S]{0,400}grid-cols-4/.test(html), 'Mobile bottom nav must use grid-cols-4 for 4 tabs');
+assert(/id="mobile-bottom-nav"[\s\S]{0,400}grid-cols-5/.test(html), 'Mobile bottom nav must use grid-cols-5 for 5 tabs');
 assert(/data-view="health"/.test(html) && /id="view-health"/.test(html), '4th Health view & nav tab missing');
 
 // P0 Lock Vault & Sync Invariants
@@ -532,5 +533,12 @@ assert.equal(normHealth.overallGrade, 'A-');
 assert.equal(normHealth.storyCards[0].imageryScore, 100);
 assert.equal(normHealth.storyCards[0].iOwnershipScore, 0);
 console.log('PASS: All modular Worker unit tests passed!');
+
+console.log('\n=== 5. Castle Town ===');
+{
+  // Its rules, words, music and files, and a visit on foot. With --long every way and the whole map are walked as well
+  const { default: castle } = await import('./castle.mjs'), bad = await castle(), play = part => new Promise(done => spawn(process.execPath, [path.join(REPO, 'tests/castle-play.mjs'), part], { stdio: 'inherit' }).on('close', code => done(code && bad.push(part))));
+  await Promise.all((process.argv.includes('--long') ? ['quick', 'paths', 'map1', 'map2', 'map3'] : ['quick']).map(play)); assert.deepEqual(bad, [], 'The castle town failed');
+}
 
 console.log('\nALL STORY BANK REGRESSION & SECURITY TESTS PASSED 100%!');

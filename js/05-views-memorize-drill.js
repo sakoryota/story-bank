@@ -1091,18 +1091,22 @@ function switchView(view) {
   if (typeof stopVrRoomAmbience === 'function') stopVrRoomAmbience();
   stopPacer();
   stopProbeSprint();
+  if (view !== 'castle' && typeof pauseCastleTownView === 'function') pauseCastleTownView();
   state.view = view;
   document.getElementById('view-memorize').classList.toggle('hidden', view !== 'memorize');
   document.getElementById('view-practice').classList.toggle('hidden', view !== 'practice');
   document.getElementById('view-matrix').classList.toggle('hidden', view !== 'matrix');
   const vh = document.getElementById('view-health');
   if (vh) vh.classList.toggle('hidden', view !== 'health');
+  const vc = document.getElementById('view-castle');
+  if (vc) vc.classList.toggle('hidden', view !== 'castle');
+  try { if (typeof renderCastlePull === 'function') renderCastlePull(); } catch (e) { console.warn('castle town:', e); } // the game must never hold up practice
 
   document.querySelectorAll('.view-tab').forEach(btn => {
     const active = btn.dataset.view === view;
     btn.className = active
-      ? 'view-tab tab-pill-active rounded-lg px-3.5 py-1.5 transition'
-      : 'view-tab tab-pill-idle rounded-lg px-3.5 py-1.5 transition';
+      ? 'view-tab tab-pill-active whitespace-nowrap rounded-lg px-2.5 py-1.5 transition'
+      : 'view-tab tab-pill-idle whitespace-nowrap rounded-lg px-2.5 py-1.5 transition';
     if (active) btn.setAttribute('aria-current', 'page');
     else btn.removeAttribute('aria-current');
   });
@@ -1117,6 +1121,7 @@ function switchView(view) {
   if (view === 'memorize') renderMemorize();
   else if (view === 'practice') renderPracticeSubmode();
   else if (view === 'health') { if (typeof renderHealthView === 'function') renderHealthView(); }
+  else if (view === 'castle') { if (typeof openCastleTownView === 'function') openCastleTownView(); }
   else renderMatrix();
 }
 

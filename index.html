@@ -29,6 +29,7 @@
     })();
   </script>
   <link rel="stylesheet" href="./styles/app.css" />
+  <link rel="stylesheet" href="./styles/castle.css" />
 </head>
 <body class="min-h-screen antialiased">
 
@@ -138,16 +139,17 @@
             </svg>
             <span class="truncate text-[15px] font-semibold leading-none tracking-[-0.022em] ink-primary">Story Bank</span>
           </div>
-          <span id="mastery-pill" class="tabular hidden text-xs font-medium ink-muted sm:inline">0 / 14</span>
+          <span id="mastery-pill" class="tabular hidden whitespace-nowrap text-xs font-medium ink-muted sm:inline">0 / 14</span>
           <span id="loop-burned-pill" class="hidden rounded-full px-2 py-0.5 text-xs font-semibold" style="background-color: var(--amber-soft); color: var(--amber);"></span>
         </div>
 
         <!-- Desktop Center Nav (macOS Segmented Control) -->
         <nav class="surface-subtle hidden items-center gap-0.5 rounded-xl p-1 text-xs font-semibold md:flex" aria-label="Main views">
-          <button id="tab-memorize" data-view="memorize" class="view-tab tab-pill-active rounded-lg px-3.5 py-1.5 transition" aria-current="page">Memorize</button>
-          <button id="tab-practice" data-view="practice" class="view-tab tab-pill-idle rounded-lg px-3.5 py-1.5 transition">Practice</button>
-          <button id="tab-matrix" data-view="matrix" class="view-tab tab-pill-idle rounded-lg px-3.5 py-1.5 transition">16 LP Map</button>
-          <button id="tab-health" data-view="health" class="view-tab tab-pill-idle rounded-lg px-3.5 py-1.5 transition">Health</button>
+          <button id="tab-memorize" data-view="memorize" class="view-tab tab-pill-active whitespace-nowrap rounded-lg px-2.5 py-1.5 transition" aria-current="page">Memorize</button>
+          <button id="tab-practice" data-view="practice" class="view-tab tab-pill-idle whitespace-nowrap rounded-lg px-2.5 py-1.5 transition">Practice</button>
+          <button id="tab-matrix" data-view="matrix" class="view-tab tab-pill-idle whitespace-nowrap rounded-lg px-2.5 py-1.5 transition">16 LP Map</button>
+          <button id="tab-health" data-view="health" class="view-tab tab-pill-idle whitespace-nowrap rounded-lg px-2.5 py-1.5 transition">Health</button>
+          <button id="tab-castle" data-view="castle" class="view-tab tab-pill-idle whitespace-nowrap rounded-lg px-2.5 py-1.5 transition" title="城下町 — every story you practise builds the town">城下町</button>
         </nav>
 
         <!-- Right Calm Actions: Cloud Sync + AI Coach + Quick Jump (Cmd+K) + Overflow Menu -->
@@ -164,7 +166,7 @@
 
           <button id="cmdk-open-btn" type="button" class="btn-ghost flex h-10 items-center gap-2 rounded-xl px-3 text-xs font-medium transition" aria-label="Quick search stories and Leadership Principles">
             <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <span class="hidden sm:inline ink-muted">Jump LP / Story</span>
+            <span class="hidden lg:inline ink-muted">Jump LP / Story</span>
             <kbd class="kbd-hint surface-subtle hidden rounded px-1.5 py-0.5 text-[10px] font-semibold ink-muted sm:inline">⌘K</kbd>
           </button>
 
@@ -221,6 +223,7 @@
 
       <!-- ==================== VIEW 1: MEMORIZE (PREP + LOOP POCKET MODE) ==================== -->
       <section id="view-memorize" class="space-y-6">
+        <p class="ct-pull ink-secondary" data-castle-pull="memorize" hidden></p>
 
         <!-- TOP MODE BAR: Prep vs. Loop Pocket Mode + SRS Due Count -->
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -332,6 +335,8 @@
             <span id="session-counter" class="tabular font-semibold ink-muted">1 / 6</span>
           </div>
         </div>
+
+        <p class="ct-pull ink-secondary mx-auto max-w-2xl" data-castle-pull="practice" hidden></p>
 
         <!-- SUB-VIEW 2A: BLIND QUESTION DRILL -->
         <div id="panel-drill" class="mx-auto max-w-2xl space-y-4">
@@ -773,9 +778,12 @@
 
     </main>
 
+    <!-- 城下町: built by js/20-castle-ui.js on first visit -->
+    <section id="view-castle" class="hidden" aria-label="城下町"></section>
+
     <!-- MOBILE BOTTOM THUMB DOCK (<768px) -->
     <nav id="mobile-bottom-nav" class="vibrancy-bar fixed inset-x-0 bottom-0 z-30 border-t md:hidden" style="padding-bottom: env(safe-area-inset-bottom);" aria-label="Mobile navigation">
-      <div class="mx-auto grid h-14 max-w-md grid-cols-4 px-1">
+      <div class="mx-auto grid h-14 max-w-md grid-cols-5 px-1">
         <button data-view="memorize" class="mobile-view-tab flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold leading-tight ink-primary">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
           <span>Memorize</span>
@@ -791,6 +799,10 @@
         <button data-view="health" class="mobile-view-tab flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold leading-tight ink-muted">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
           <span>Health</span>
+        </button>
+        <button data-view="castle" class="mobile-view-tab flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold leading-tight ink-muted">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20.5h16M6 20.5l1-5h10l1 5M4.5 15.5h15l-2.2-3H6.7zM8 12.5l.6-3h6.8l.6 3M6.8 9.500h10.400L12 4.500z"/></svg>
+          <span>城下町</span>
         </button>
       </div>
     </nav>
@@ -1437,6 +1449,17 @@
   <script defer src="./js/14-wasm-mic-dsp.js"></script>
   <script defer src="./js/15-vr-avatar-engine.js"></script>
   <script defer src="./js/16-wasm-delivery-coach.js"></script>
+  <script defer src="./js/17-castle-town.js"></script>
+  <script defer src="./js/18-castle-chart.js"></script>
+  <script defer src="./js/19-castle-talk.js"></script>
+  <script defer src="./js/20-castle-ui.js"></script>
+  <script defer src="./js/21-castle-sound.js"></script>
+  <script defer src="./js/22-castle-english.js"></script>
+  <script defer src="./js/23-castle-folk.js"></script>
+  <script defer src="./js/24-castle-ground.js"></script>
+  <script defer src="./js/25-castle-play.js"></script>
+  <script defer src="./js/26-castle-map.js"></script>
+  <script defer src="./js/27-castle-feel.js"></script>
   <script defer src="./js/12-boot.js"></script>
 </body>
 </html>

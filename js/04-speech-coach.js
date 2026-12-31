@@ -504,7 +504,11 @@ async function runSpeechEvaluation(blob, mimeType, durationSec, mode, storyId, t
       audioUrl
     };
     delete speechCoach.retryByKey[key];
-    showToast('Scored: ' + Math.round(parsed.totalScore) + ' / 100');
+    const scoreRounded = Math.round(parsed.totalScore);
+    if (typeof awardCastlePractice === 'function') {
+      awardCastlePractice('speech_coach', { storyId: story ? story.id : '', storyTitle: story ? story.title : 'TMAY', score: scoreRounded, best: story && story.practiceHistory && story.practiceHistory.length > 1 ? Math.max(...story.practiceHistory.slice(0, -1).map(h => h.totalScore)) : undefined });
+    }
+    showToast('Scored: ' + scoreRounded + ' / 100');
   } catch (err) {
     if (!speechCoach.evaluatingByKey[key] || speechCoach.evaluatingByKey[key].reqId !== reqId) return;
     const isAbort = err && err.name === 'AbortError';

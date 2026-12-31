@@ -309,6 +309,10 @@ function mergeSyncBundles(local, remote, lastSyncedAt = 0) {
   if (ha && hb) healthAudit = (Number(hb.auditedAt) || 0) > (Number(ha.auditedAt) || 0) ? deepClone(hb) : deepClone(ha);
   else healthAudit = deepClone(ha || hb || null);
 
+  const castleTown = typeof mergeCastleTownStates === 'function'
+    ? mergeCastleTownStates(loc.castleTown, rem.castleTown)
+    : deepClone(rem.castleTown || loc.castleTown || null);
+
   const tmay = remTs > locTs
     ? (rem.tmay || loc.tmay || deepClone(DEFAULT_TMAY))
     : (loc.tmay || rem.tmay || deepClone(DEFAULT_TMAY));
@@ -329,6 +333,7 @@ function mergeSyncBundles(local, remote, lastSyncedAt = 0) {
       srs,
       globalMemo,
       healthAudit,
+      castleTown,
       aiChatSessions,
       vrHistory,
       theme: remTs > locTs ? (rem.theme || loc.theme) : (loc.theme || rem.theme),
@@ -353,6 +358,7 @@ function buildLocalSyncBundle() {
     srs: deepClone(state.srs || {}),
     globalMemo: state.globalMemo || '',
     healthAudit: state.healthAudit ? deepClone(state.healthAudit) : null,
+    castleTown: state.castleTown ? deepClone(state.castleTown) : null,
     aiChatSessions: deepClone((aiChatSessions || []).slice(0, 30)),
     vrHistory: deepClone((vrHistory || []).slice(0, 15)),
     theme: state.theme,
@@ -457,6 +463,9 @@ function applySyncBundleToLocal(bundle, newRev, { broadcast = true, keepDirty = 
   if (data.srs) state.srs = data.srs;
   if (typeof data.globalMemo === 'string') state.globalMemo = data.globalMemo;
   if (data.healthAudit) state.healthAudit = sanitizeHealthAuditData(data.healthAudit);
+  if (data.castleTown && typeof sanitizeCastleTownState === 'function') {
+    state.castleTown = sanitizeCastleTownState(data.castleTown);
+  }
   if (data.deletedStoryIds) state.deletedStoryIds = data.deletedStoryIds;
   if (Number.isFinite(Number(bundle && bundle.localUpdatedAt))) {
     state.localUpdatedAt = Number(bundle.localUpdatedAt);
