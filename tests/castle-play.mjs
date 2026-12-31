@@ -116,6 +116,13 @@ function strolls(p) {
   p.press('w shift', 2); const run = near(b, s); assert(run > 13, `Running for two seconds takes one ${run.toFixed(1)} m`); p.wait(.8); const c = { x: s.x, z: s.z }; p.wait(.5); assert(near(c, s) < .02, 'The feet go on after the keys are let go'); p.press('arrowleft', .5); assert(Math.abs(s.gy - 46) < 6, `Half a second of ← turns one ${Math.round(s.gy)}°`); p.press('s', 1); assert(near(c, s) > 1.5 && near(c, s) < 5, 'S steps back'); assert(!w.room, 'Still in the street'); return `One walks ${walked.toFixed(1)} m and runs ${run.toFixed(1)} m in two seconds, turns, steps back and stops`;
 }
 
+/** One picture is laid over the last, so it has to know where whoever is led stood in it (People.stir in js/castle/life.js). When that was guessed from pace and heading, the face of whoever walked came out smeared */
+function traced(p) {
+  const { w } = p, m = p.me.me, most = [0, 0, 0]; p.down('ote'); let n = 0; p.wait(.2);
+  for (const [keys, pictures] of [['w', 50], ['w shift', 70], ['w shift arrowleft', 40], ['s', 40]]) { for (const k of keys.split(' ')) w.keys.add(k); for (let i = 0; i < pictures; i++, n++) { const o = { ...m }; w.run(1 / 60); const d = m.did, turn = m.yaw - o.yaw, real = [m.x - o.x, m.y - o.y, m.z - o.z, m.st - o.st, turn - Math.PI * 2 * Math.round(turn / Math.PI / 2)]; real.forEach((v, k) => assert(Math.abs(v - d[k]) < 1e-9, `${keys}, picture ${i}: ${['x', 'y', 'z', 'the stride', 'the turn'][k]} went ${v.toFixed(4)} on and the picture is told ${d[k].toFixed(4)}`)); [1, 3, 4].forEach((k, j) => { most[j] = Math.max(most[j], Math.abs(real[k])); }); } w.keys.clear(); }
+  assert(most[0] > .001 && most[1] > .2 && most[2] > .02, 'No slope, run or turn was on the way: ' + most.map(v => v.toFixed(3))); p.stand(20, 520, 0); w.run(1 / 60); assert(m.did.every(v => !v), 'Put down somewhere else, one seems to have flown there'); return `Over ${n} pictures the last step is told as it was, up to ${(most[0] * 1000).toFixed(0)} mm of slope in one`;
+}
+
 /** what stands behind the houses is left out of the picture (js/castle/skyline.js). Whatever is left out has to be out of sight by the true shape of the houses as well: on its way from the eye to the top of the thing the look runs into a wall or a roof */
 function behind(p) {
   const { w } = p, S = w.skyline, M = w.L.man.models, bad = [], C = 24, near_ = new Map(); let hid = 0, all = 0, looks = 0; p.down('ote'); const F = w.walk.feet;
@@ -210,7 +217,7 @@ const PARTS = {
       const told = X.castleArrive(); assert(V.skip && w.hour > 6 && w.hour < 8, `The story opens at ${round(w.hour)} o'clock`); p.wait(2); key('f'); assert(V.skip && !w.walk, 'A key for the town is heard during the story'); key('Escape'); await soon(); assert(!V.skip && ct.introDone, 'The story cannot be hurried on'); assert(w.hour < 12, 'The day has jumped'); p.wait(6); assert.equal(w.hour, X.castleHour(ct), 'After the story it is some other hour than the clock says'); await told; return 'The story opens in the morning, a press ends it, and the day runs on to the hour it is';
     });
     await T.check('The town after 24 practices', () => { p.town(24); return stands(p); });
-    await T.check('Down in the street', () => strolls(p));
+    await T.check('Down in the street', () => strolls(p)); await T.check('The last step', () => traced(p));
     await T.check('Behind the houses', () => behind(p));
     await T.check('Before our eyes', () => bodies(p));
     await T.check('In and out of houses', async () => { const L = p.items.filter(i => i.g === 1 && Math.abs(i.x - 20) < 90 && i.z > 380 && i.z < 700), open = L.find(i => OPENS.has(i.m)), shut = L.find(i => DOORS[i.m] && !OPENS.has(i.m)), told = []; for (const it of [open, shut]) { assert(it, 'No house by the main street'); const why = await p.enter(it); assert.equal(why, '', `The way into ${it.m} at ${round(it.x)}, ${round(it.z)}`); const { room } = p.w, name = p.X.castleRoomName(room); assert(room.folk.length, `Nobody is at home in ${it.m}`); assert.equal(await p.leave(), '', `The way out of ${it.m} at ${round(it.x)}, ${round(it.z)}`); told.push(name.trim()); } return `One walks into an open house (${told[0]}), goes in at a shut door with E (${told[1]}), and out again`; });

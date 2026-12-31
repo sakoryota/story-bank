@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { REPO, JA, SCRIPTS, CODE, read, namesIn, nobody, loadCastle, tally } from './castle-load.mjs';
+import { REPO, JA, SCRIPTS, CODE, read, namesIn, nobody, loadCastle, paperPage, tally } from './castle-load.mjs';
 
 const plain = o => JSON.parse(JSON.stringify(o)), dir = p => fs.readdirSync(path.join(REPO, p)), has = p => fs.existsSync(path.join(REPO, p));
 
@@ -205,6 +205,15 @@ async function waiting() {
   assert(frozen[0] > 250 && frozen[0] < 520, `A picture that stands still held the words for ${frozen[0].toFixed(0)} ms instead of 300`); assert(stands[0] < 330, `A town at rest held the words for ${stands[0].toFixed(0)} ms instead of 200`); return 'The words of a scene wait for a slow picture, and not for ever';
 }
 
+/** the town fills the window and holds the page still. However one goes from it, the page can be scrolled again */
+function leaving() {
+  const page = paperPage(), { X, ctx } = loadCastle({ document: page.document }), V = X.castleView, body = page.document.body = page.el('body'), part = (f, n) => new RegExp(`^function ${n}\\([\\s\\S]*?^\\}`, 'm').exec(read('js/' + f))[0], src = part('02-vault-state.js', 'syncBodyScrollLock') + '\n' + part('05-views-memorize-drill.js', 'switchView');
+  for (const n of new Set([...src.matchAll(/\b((?:stop|render)[A-Z]\w*)\(/g)].map(m => m[1]))) if (!X[n]) ctx[n] = () => {}; ctx.SB = { hooks: { modalIds: [...read('js/20-castle-ui.js').matchAll(/modalId: '([\w-]+)'/g)].map(m => m[1]) } }; assert.deepEqual([...ctx.SB.hooks.modalIds], ['view-castle'], 'The town no longer holds the page still');
+  vm.runInContext(src, ctx); for (const id of ['cmdk-modal', 'ai-chat-modal', 'data-modal', 'vr-theater-overlay', 'sync-conflict-modal']) page.el(id).classList.add('hidden'); const held = () => body.classList.contains('overflow-hidden');
+  for (const to of ['memorize', 'practice', 'matrix', 'health']) for (const on of [true, false]) { ctx.state.view = 'castle'; page.el('view-castle').classList.remove('hidden'); V.on = on; V.world = null; ctx.syncBodyScrollLock(); assert(held(), 'With the town open the page behind it moves'); ctx.switchView(to); assert(!held(), `From the town to ${to}${on ? '' : ', after another tab was in front'}: the page can no longer be scrolled`); assert(page.el('view-castle').classList.contains('hidden'), `The town still lies over ${to}`); }
+  return 'Every page can be scrolled again once the town is left';
+}
+
 /** the page's scripts share one set of names: a second function of the same name silently takes the place of the first */
 function sharedNames() {
   const at = new Map(); for (const f of dir('js').filter(q => q.endsWith('.js')).sort()) for (const n of namesIn(read('js/' + f))) { assert(!at.has(n), `${n} is declared in js/${at.get(n)} and again in js/${f}`); at.set(n, f); }
@@ -213,6 +222,6 @@ function sharedNames() {
 
 export default async function castle() {
   const T = tally(), town = loadCastle(), lines = new Set(), said = t => { if (t) lines.add(String(t)); };
-  await T.check('Shared names', sharedNames); await T.check('Words that wait', waiting); await T.check('Castle town rules and sync', () => rules(town, said)); await T.check('Festival music', () => turns(said)); await T.check('Phrase book', () => words(town, lines)); await T.check('Spoken lines', () => books(town)); await T.check('Words on the screens', () => screens(town)); await T.check('Look of the screens', styles); await T.check('Music', () => music(town)); await T.check('Great works', () => works(town)); await T.check('Files', files); return T.bad;
+  await T.check('Shared names', sharedNames); await T.check('Words that wait', waiting); await T.check('Leaving the town', leaving); await T.check('Castle town rules and sync', () => rules(town, said)); await T.check('Festival music', () => turns(said)); await T.check('Phrase book', () => words(town, lines)); await T.check('Spoken lines', () => books(town)); await T.check('Words on the screens', () => screens(town)); await T.check('Look of the screens', styles); await T.check('Music', () => music(town)); await T.check('Great works', () => works(town)); await T.check('Files', files); return T.bad;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = (await castle()).length ? 1 : 0;

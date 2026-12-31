@@ -1100,6 +1100,7 @@ function switchView(view) {
   if (vh) vh.classList.toggle('hidden', view !== 'health');
   const vc = document.getElementById('view-castle');
   if (vc) vc.classList.toggle('hidden', view !== 'castle');
+  syncBodyScrollLock();   // the castle town holds the page still while it is open, and only here is it known to be closed
   try { if (typeof renderCastlePull === 'function') renderCastlePull(); } catch (e) { console.warn('castle town:', e); } // the game must never hold up practice
 
   document.querySelectorAll('.view-tab').forEach(btn => {

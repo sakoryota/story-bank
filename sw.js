@@ -1,4 +1,4 @@
-const CACHE_NAME = 'story-bank-pwa-v28';
+const CACHE_NAME = 'story-bank-pwa-v29';
 // The castle town's models, textures and sound are large and change rarely: fetched when that view opens, then served from here.
 const CASTLE_CACHE = 'story-bank-castle-2';
 const ASSETS = [
@@ -88,7 +88,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const networkReq = (isSameOrigin && event.request.mode === 'navigate')
+  // The page and its scripts are asked for anew each time (a 304 when nothing changed), so that right after a release old and new files never run side by side.
+  const networkReq = (isSameOrigin && (event.request.mode === 'navigate' || /\.(?:js|css)$/.test(reqUrl.pathname)))
     ? new Request(event.request, { cache: 'no-cache' })
     : event.request;
 

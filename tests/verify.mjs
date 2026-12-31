@@ -179,7 +179,7 @@ assert(!/AQ\.Ab8RN6/.test(allRepoText), 'API key leakage detected');
 assert(!/\bBOLDLY\b/.test(allRepoText), 'Plaintext personal story leakage detected');
 assert(!/iZFQfpnpi9o61Ykp/.test(allRepoText), 'Passphrase leakage detected');
 assert(!/\.hidden\s*\{\s*display:\s*none\s*!important/i.test(cssSrc + html), 'NEVER put !important on .hidden');
-assert(/CACHE_NAME\s*=\s*['"]story-bank-pwa-v28['"]/.test(swSrc), 'sw.js CACHE_NAME should be v28');
+assert(/CACHE_NAME\s*=\s*['"]story-bank-pwa-v29['"]/.test(swSrc), 'sw.js CACHE_NAME should be v29');
 assert(jsByFile['13-local-neural-tts.js'].includes('worker.terminate()') && jsByFile['13-local-neural-tts.js'].includes('localNeuralTts.worker = null'), 'Local TTS worker.onerror MUST terminate & reset dead worker handle for clean retries');
 assert(swSrc.includes('./js/workers/kokoro-tts.worker.js'), 'sw.js ASSETS must cache kokoro-tts.worker.js');
 assert(swSrc.includes('transformers-cache') && swSrc.includes('kokoro-voices'), 'sw.js activate MUST preserve transformers-cache & kokoro-voices across app updates');

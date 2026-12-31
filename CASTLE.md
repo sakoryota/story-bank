@@ -107,6 +107,8 @@ A transparent pass must leave alpha alone: `blendSrcAlpha: ZeroFactor, blendDstA
 
 **Rooms.** `Rooms.relight` writes one row per open room into a table: what ceiling and floor throw back, the windows as glowing rectangles, the lamps. `roomLight` and `roomMirror` in `glsl.js` read it. In a lit room the eye takes `LAMPLIT` (`engine.js`) for white, or everybody turns orange. The blurred mirror of cloth looks like nothing worth computing, but the folds of a dark coat vanish without it.
 
+**What moves.** One picture is laid over the last, so whatever moves by itself says how far it went. Those who walk a lane work that out from the time. Those who are led (`acts`: the lord, his horse, a dog, the players of a show) are told it by `People.stir`, from where they really stood; do not go back to guessing it from pace and heading, which leaves out slopes, runs and turns and smears the face. Whatever the shader makes depend on the walker (`feet`, `eye`, `talk`) has a twin for the last picture. Nobody looks at himself: the lord is the one everybody looks at, and his own head has to be left out.
+
 **Edges.** They are smoothed over time (TAA). Pixels with little history, such as the legs of a runner, are smoothed by FXAA in the last pass, and only those. That pass steps by the size of a pixel as drawn (`uG`), not as shown (`uE`), or the steps stay.
 
 **Textures.** The ground shader uses 16 pictures, which is the limit. The distance from the river's edge, −16 to 16 m, therefore lives in the alpha of `uBio`.
