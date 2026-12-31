@@ -58,6 +58,11 @@ export function wrapPcmAsWav(pcmBytes, sampleRate = 24000, channels = 1, bitsPer
   return wav;
 }
 
+/** the models to ask, the one the page would like first. A page may only name one of ours */
+export function ttsModelsFor(wanted) {
+  return GEMINI_TTS_MODELS.includes(wanted) ? [wanted, ...GEMINI_TTS_MODELS.filter(m => m !== wanted)] : GEMINI_TTS_MODELS;
+}
+
 function buildTtsRequestBody(text, voiceName) {
   return {
     contents: [{ role: 'user', parts: [{ text }] }],
@@ -85,7 +90,7 @@ export async function handleTtsStream(payload, env, corsHeaders) {
   let lastErrStatus = 502;
   const overallDeadline = Date.now() + TTS_TIMEOUT_MS;
 
-  for (const modelName of GEMINI_TTS_MODELS) {
+  for (const modelName of ttsModelsFor(payload?.model)) {
     const remainingMs = overallDeadline - Date.now();
     if (remainingMs < 2000) {
       lastErrMsg = 'Gemini TTS stream timed out.';
@@ -267,7 +272,7 @@ export async function handleTts(payload, env, corsHeaders) {
   let lastErrStatus = 502;
   const overallDeadline = Date.now() + TTS_TIMEOUT_MS;
 
-  for (const modelName of GEMINI_TTS_MODELS) {
+  for (const modelName of ttsModelsFor(payload?.model)) {
     const remainingMs = overallDeadline - Date.now();
     if (remainingMs < 2000) {
       lastErrMsg = 'Gemini TTS timed out. Please retry.';

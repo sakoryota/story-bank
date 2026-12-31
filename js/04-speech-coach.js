@@ -19,7 +19,7 @@ const speechCoach = {
   timerId: null,
   evaluatingByKey: {},
   lastResultByKey: {},
-  retryByKey: {}, // retains { blob, mimeType, durationSec, mode, storyId, targetLp, question, audioUrl } on failure!
+  retryByKey: {}, // the take that could not be scored, by panel. One the AI was only too busy for waits in speechTakes (js/28) instead
   errorByKey: {}
 };
 
@@ -297,7 +297,6 @@ function cancelSpeechRecording(silent = false) {
   if (mode === 'drill' && state.view === 'practice' && state.practiceMode === 'drill' && state.drillPhase === 'speak') {
     stopPacer();
     state.drillPhase = 'prompt';
-    state.drillPeekSpine = false;
     state.pacerElapsed = 0;
     renderDrill();
   }
@@ -326,6 +325,7 @@ function stopAndEvaluateRecording() {
   const storyId = speechCoach.storyId;
   const targetLp = speechCoach.targetLp;
   const question = speechCoach.question;
+  const promptId = mode === 'drill' ? state.currentPromptId : null;
   const durationSec = Math.max(1, Math.round((Date.now() - speechCoach.startMs) / 1000));
   const fallbackMime = speechCoach.mimeType;
 
@@ -344,7 +344,6 @@ function stopAndEvaluateRecording() {
     if (mode === 'drill') {
       stopPacer();
       state.drillPhase = 'reveal';
-      state.drillPeekSpine = false;
       renderDrill();
     } else if (mode === 'drawer') {
       state.drawerWorkspace = 'coach';
@@ -357,17 +356,25 @@ function stopAndEvaluateRecording() {
       syncRecordingBarsAndPanels();
       return;
     }
+    const take = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), ts: Date.now(), key, mode, storyId, promptId, targetLp, question, durationSec, mimeType: detectedMime, blob, audioUrl: URL.createObjectURL(blob) };
+    const heard = await hearRecording(blob);
+    Object.assign(take, { voice: heard ? heard.voice : durationSec, sound: heard ? heard.sound : durationSec, paid: false });
+    if (Math.max(take.voice, take.sound) < VOICE.counts) {
+      clearSpeechRetry(key);
+      speechCoach.retryByKey[key] = { ...take, silent: true };
+      speechCoach.errorByKey[key] = aiSays(`This recording has less than ${VOICE.counts} seconds of speech in it, so it was neither counted nor scored. Listen to it below, check the microphone, and speak once more.`, `声が${VOICE.counts}秒ぶんも入っていない。稽古には数えず、採点にも出していない。下で聞き直せるので、マイクを確かめて、もう一度。`);
+      syncRecordingBarsAndPanels();
+      return;
+    }
+    payForTake(take);
     if (blob.size > 3300000) {
       clearSpeechRetry(key);
-      const oversizedUrl = URL.createObjectURL(blob);
-      speechCoach.retryByKey[key] = { blob, mimeType: detectedMime, durationSec, mode, storyId, targetLp, question, audioUrl: oversizedUrl, oversized: true };
+      speechCoach.retryByKey[key] = { ...take, oversized: true };
       speechCoach.errorByKey[key] = 'Recording exceeded 3.3 MB (~2.5 min limit). You can still replay your take below, then record a tighter answer.';
       syncRecordingBarsAndPanels();
       return;
     }
-
-    const audioUrl = URL.createObjectURL(blob);
-    await runSpeechEvaluation(blob, detectedMime, durationSec, mode, storyId, targetLp, question, audioUrl);
+    await scoreTake(take);
   };
 
   try {
@@ -406,118 +413,122 @@ function buildEvalStoryPayload(mode, storyId, targetLp) {
   };
 }
 
-async function runSpeechEvaluation(blob, mimeType, durationSec, mode, storyId, targetLp, question, audioUrl) {
-  const key = mode + ':' + storyId;
-  const storyPayload = buildEvalStoryPayload(mode, storyId, targetLp);
-  if (!storyPayload) {
-    try { URL.revokeObjectURL(audioUrl); } catch (e) {}
-    return;
+/** An answer is worth gold as soon as it has been spoken, whether or not the AI is there to score it. It is paid by the seconds of voice in it, once, and silence is worth nothing. Gives the gold */
+function payForTake(take, quiet = false) {
+  if (take.paid || !(take.voice >= VOICE.counts)) return 0;
+  take.paid = true;
+  if (take.promptId) noteDrillAnswer(take.promptId, 'voice');
+  if (typeof awardCastlePractice !== 'function') return 0;
+  const story = take.mode === 'tmay' ? null : getStoryById(take.storyId);
+  return awardCastlePractice('spoken', { storyId: story ? story.id : '', storyTitle: story ? story.title : 'TMAY', secs: take.voice, quiet }).totalGain;
+}
+
+/** A whisper has no pitch to know a voice by, but what the AI wrote down of it has words */
+function payForWhisper(take, parsed) {
+  const words = String(parsed.transcript || '').split(/\s+/).filter(Boolean).length;
+  if (take.paid !== false || take.sound < VOICE.counts || words < 8) return 0;
+  take.voice = Math.min(take.sound, words / 2.2);
+  return payForTake(take, true);
+}
+
+/** Send one take to be scored. Gives the evaluation, or null when its story is gone. Throws an error whose busy says whether asking later may help */
+async function askForScore(take, { signal, tries = 2 } = {}) {
+  const story = buildEvalStoryPayload(take.mode, take.storyId, take.targetLp);
+  if (!story) return null;
+  const fail = (message, busy) => Object.assign(new Error(message), { busy });
+  const audioBase64 = await blobToBase64(take.blob);
+  if (audioBase64.length > 4400000) throw fail('Audio exceeds size limit (~2.5 min max).', false);
+  let response;
+  try {
+    response = await askAi('/evaluate-speech', { audioBase64, mimeType: take.mimeType, durationSec: take.durationSec, targetLp: take.targetLp, question: take.question, langMode: state.langMode, story }, { signal, tries });
+  } catch (err) {
+    if (err && err.name === 'AbortError') throw err;
+    throw fail((err && err.message) || 'Check connection', true);
+  }
+  const rawText = await response.text();
+  let result = null;
+  try { result = rawText ? JSON.parse(rawText) : null; } catch (e) {}
+  if (!response.ok) {
+    const error = result && result.error;
+    throw fail((error && error.message) || 'HTTP ' + response.status, isAiBusy(response.status, error));
+  }
+  let parsed = null;
+  try { parsed = JSON.parse(result.text); } catch (e) {}
+  if (!parsed || typeof parsed.totalScore !== 'number' || !parsed.scores) throw fail('Unexpected evaluation format.', true);
+  return parsed;
+}
+
+/** write a score into the history of its story, show it, and let it add to the gold. ts is when the answer was spoken, so a late score lands where it belongs */
+function keepScore(take, parsed) {
+  const { key, mode, durationSec, targetLp, audioUrl } = take;
+  const story = mode === 'tmay' ? null : getStoryById(take.storyId);
+  const totalScore = Math.max(0, Math.min(100, Math.round(parsed.totalScore)));
+  let prevScore = null, best;
+  if (story) {
+    const history = Array.isArray(story.practiceHistory) ? story.practiceHistory : [];
+    const earlier = history.filter(h => !(h.ts > take.ts));
+    prevScore = earlier.length ? earlier[earlier.length - 1].totalScore : null;
+    best = history.length ? Math.max(...history.map(h => h.totalScore)) : undefined;
+    const topFix = Array.isArray(parsed.pronunciationFixes) && parsed.pronunciationFixes[0]
+      ? parsed.pronunciationFixes[0].phrase + ': ' + (parsed.pronunciationFixes[0].tip || parsed.pronunciationFixes[0].issue)
+      : '';
+    earlier.push({
+      ts: take.ts,
+      lp: targetLp,
+      durationSec,
+      totalScore,
+      verdict: parsed.verdict || '',
+      scores: parsed.scores,
+      nextAction: String(parsed.nextAction || '').slice(0, 240),
+      topFix: topFix.slice(0, 180)
+    });
+    story.practiceHistory = earlier.concat(history.filter(h => h.ts > take.ts)).slice(-15);
+    savePersisted();
   }
 
+  const shown = speechCoach.lastResultByKey[key];
+  if (shown && shown.ts > take.ts) {
+    try { URL.revokeObjectURL(audioUrl); } catch (e) {}
+  } else {
+    if (shown && shown.audioUrl && shown.audioUrl !== audioUrl) { try { URL.revokeObjectURL(shown.audioUrl); } catch (e) {} }
+    speechCoach.lastResultByKey[key] = { ts: take.ts, evalData: parsed, durationSec, targetLp, prevScore, audioUrl };
+  }
+  const before = payForWhisper(take, parsed);
+  if (typeof awardCastlePractice === 'function') {
+    awardCastlePractice('scored', { storyId: story ? story.id : '', storyTitle: story ? story.title : 'TMAY', score: totalScore, best, late: Boolean(take.dueAt), before });
+  }
+  const strip = document.getElementById('castle-return'); // the town's strip says it already
+  if (!strip || !strip.classList.contains('is-on')) showToast('Scored: ' + totalScore + ' / 100' + (take.dueAt ? ' · ' + (story ? story.title : 'TMAY') : ''));
+}
+
+/** the AI will not score this one however often it is asked: say why, and leave the recording where it can be heard and sent again */
+function refuseTake(take, err) {
+  clearSpeechRetry(take.key);
+  speechCoach.retryByKey[take.key] = take;
+  speechCoach.errorByKey[take.key] = 'Scoring failed: ' + err.message + ' (Your audio is still here — tap Retry.)';
+}
+
+/** the take that has just been spoken, scored while its speaker watches */
+async function scoreTake(take) {
+  const { key } = take;
   if (speechCoach.evaluatingByKey[key] && speechCoach.evaluatingByKey[key].controller) {
     try { speechCoach.evaluatingByKey[key].controller.abort(); } catch (e) {}
   }
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => { try { controller.abort(); } catch (e) {} }, 45000);
-  const reqId = Date.now() + '-' + Math.random();
-  speechCoach.evaluatingByKey[key] = { reqId, controller };
+  const mine = { controller: new AbortController() }, current = () => speechCoach.evaluatingByKey[key] === mine;
+  speechCoach.evaluatingByKey[key] = mine;
   speechCoach.errorByKey[key] = '';
-  // Retain blob & audioUrl for 1-click retry if evaluation fails
-  const prevRetry = speechCoach.retryByKey[key];
-  if (prevRetry && prevRetry.audioUrl && prevRetry.audioUrl !== audioUrl) {
-    const usedInResult = speechCoach.lastResultByKey[key] && speechCoach.lastResultByKey[key].audioUrl === prevRetry.audioUrl;
-    if (!usedInResult) { try { URL.revokeObjectURL(prevRetry.audioUrl); } catch (e) {} }
-  }
-  speechCoach.retryByKey[key] = { blob, mimeType, durationSec, mode, storyId, targetLp, question, audioUrl };
+  if (speechCoach.retryByKey[key] !== take) clearSpeechRetry(key);
+  delete speechCoach.retryByKey[key];
   syncRecordingBarsAndPanels();
-
   try {
-    const audioBase64 = await blobToBase64(blob);
-    if (audioBase64.length > 4400000) {
-      throw new Error('Audio exceeds size limit (~2.5 min max).');
-    }
-    const workerUrl = getWorkerUrlOrDefault();
-    const response = await fetch(workerUrl + '/evaluate-speech', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        audioBase64,
-        mimeType,
-        durationSec,
-        targetLp,
-        question,
-        langMode: state.langMode,
-        story: storyPayload
-      })
-    });
-    if (!speechCoach.evaluatingByKey[key] || speechCoach.evaluatingByKey[key].reqId !== reqId) return;
-
-    const rawText = await response.text();
-    let result = null;
-    try { result = rawText ? JSON.parse(rawText) : null; } catch (e) {}
-    if (!response.ok) {
-      const detail = result && result.error && result.error.message ? result.error.message : 'HTTP ' + response.status;
-      throw new Error(detail);
-    }
-    if (!result || typeof result.text !== 'string') {
-      throw new Error('Empty evaluation payload from AI Worker.');
-    }
-    const parsed = JSON.parse(result.text);
-    if (typeof parsed.totalScore !== 'number' || !parsed.scores) {
-      throw new Error('Unexpected evaluation format.');
-    }
-
-    const story = mode === 'tmay' ? null : getStoryById(storyId);
-    let prevScore = null;
-    if (story) {
-      const prevHistory = Array.isArray(story.practiceHistory) ? story.practiceHistory : [];
-      prevScore = prevHistory.length ? prevHistory[prevHistory.length - 1].totalScore : null;
-      const topFix = Array.isArray(parsed.pronunciationFixes) && parsed.pronunciationFixes[0]
-        ? parsed.pronunciationFixes[0].phrase + ': ' + (parsed.pronunciationFixes[0].tip || parsed.pronunciationFixes[0].issue)
-        : '';
-      const record = {
-        ts: Date.now(),
-        lp: targetLp,
-        durationSec,
-        totalScore: Math.max(0, Math.min(100, Math.round(parsed.totalScore))),
-        verdict: parsed.verdict || '',
-        scores: parsed.scores,
-        nextAction: String(parsed.nextAction || '').slice(0, 240),
-        topFix: topFix.slice(0, 180)
-      };
-      if (!Array.isArray(story.practiceHistory)) story.practiceHistory = [];
-      story.practiceHistory.push(record);
-      if (story.practiceHistory.length > 15) story.practiceHistory = story.practiceHistory.slice(-15);
-      savePersisted();
-    }
-
-    const prevEntry = speechCoach.lastResultByKey[key];
-    if (prevEntry && prevEntry.audioUrl && prevEntry.audioUrl !== audioUrl) {
-      try { URL.revokeObjectURL(prevEntry.audioUrl); } catch (e) {}
-    }
-    speechCoach.lastResultByKey[key] = {
-      evalData: parsed,
-      durationSec,
-      targetLp,
-      prevScore,
-      audioUrl
-    };
-    delete speechCoach.retryByKey[key];
-    const scoreRounded = Math.round(parsed.totalScore);
-    if (typeof awardCastlePractice === 'function') {
-      awardCastlePractice('speech_coach', { storyId: story ? story.id : '', storyTitle: story ? story.title : 'TMAY', score: scoreRounded, best: story && story.practiceHistory && story.practiceHistory.length > 1 ? Math.max(...story.practiceHistory.slice(0, -1).map(h => h.totalScore)) : undefined });
-    }
-    showToast('Scored: ' + scoreRounded + ' / 100');
+    const parsed = await askForScore(take, { signal: mine.controller.signal });
+    if (current() && parsed) keepScore(take, parsed);
   } catch (err) {
-    if (!speechCoach.evaluatingByKey[key] || speechCoach.evaluatingByKey[key].reqId !== reqId) return;
-    const isAbort = err && err.name === 'AbortError';
-    speechCoach.errorByKey[key] = isAbort
-      ? 'Scoring timed out. Your audio is preserved — tap Retry below.'
-      : 'Scoring failed: ' + (err && err.message ? err.message : 'Check connection') + ' (Your audio is saved — tap Retry.)';
+    if (!current() || err.name === 'AbortError') return;
+    if (err.busy) lineUpTake(take, err.message);
+    else refuseTake(take, err);
   } finally {
-    clearTimeout(timeoutId);
-    if (speechCoach.evaluatingByKey[key] && speechCoach.evaluatingByKey[key].reqId === reqId) {
+    if (current()) {
       delete speechCoach.evaluatingByKey[key];
       syncRecordingBarsAndPanels();
     }
@@ -525,9 +536,15 @@ async function runSpeechEvaluation(blob, mimeType, durationSec, mode, storyId, t
 }
 
 function retryFailedEvaluation(key) {
-  const retry = speechCoach.retryByKey[key];
-  if (!retry) return;
-  runSpeechEvaluation(retry.blob, retry.mimeType, retry.durationSec, retry.mode, retry.storyId, retry.targetLp, retry.question, retry.audioUrl);
+  const take = speechCoach.retryByKey[key];
+  if (take) scoreTake(take);
+}
+
+/** what one spoken answer brings to the castle town, said where it is about to be earned */
+function goldHintHtml() {
+  if (typeof castleSpokenGold !== 'function') return '';
+  const [now, more] = castleSpokenGold(ensureCastleTownState());
+  return `<p class="tabular mt-0.5 text-xs font-semibold" style="color: var(--amber);">${aiSays(`Gold for the time you speak: +${now} for ${CASTLE_SPOKEN.full} seconds, up to +${more} more for the score`, `声の長さで金が入る。${CASTLE_SPOKEN.full}秒で +${now}、採点でさらに最大 +${more}`)}</p>`;
 }
 
 function renderSpeechCoachInto(containerId, story, mode, targetLp) {
@@ -569,6 +586,7 @@ function renderSpeechCoachInto(containerId, story, mode, targetLp) {
           ${bestScore !== null ? `<span class="pillar-${meta.color}-chip tabular rounded-full border px-2 py-0.5 text-[11px] font-semibold">Best ${bestScore} · ${history.length} takes</span>` : ''}
         </div>
         <p class="mt-0.5 text-xs ink-secondary">Direct audio scoring for <strong>${escapeHtml(targetLp || 'Behavioral Answer')}</strong> (pronunciation, STAR, pacing, "I" ownership).</p>
+        ${goldHintHtml()}
       </div>
       <div class="flex items-center gap-1.5">
         ${isRecHere ? `
@@ -590,7 +608,7 @@ function renderSpeechCoachInto(containerId, story, mode, targetLp) {
           ${retryEntry ? `
             <div class="flex flex-wrap items-center gap-2 pt-1">
               ${retryEntry.audioUrl ? `<audio controls src="${retryEntry.audioUrl}" class="w-full sm:w-56"></audio>` : ''}
-              ${retryEntry.oversized ? '' : `<button type="button" data-coach-retry="${escapeHtml(key)}" class="btn-primary h-9 rounded-lg px-3.5 text-xs font-semibold">Retry Scoring</button>`}
+              ${retryEntry.oversized || retryEntry.silent ? '' : `<button type="button" data-coach-retry="${escapeHtml(key)}" class="btn-primary h-9 rounded-lg px-3.5 text-xs font-semibold">Retry Scoring</button>`}
             </div>
           ` : ''}
         </div>
@@ -712,7 +730,7 @@ function renderSpeechCoachInto(containerId, story, mode, targetLp) {
     </div>
   ` : '';
 
-  el.innerHTML = headerHtml + statusHtml + resultHtml + historyHtml;
+  el.innerHTML = headerHtml + statusHtml + waitingTakesHtml(key) + resultHtml + historyHtml;
 }
 
 function renderDrawerSpeechCoach() {

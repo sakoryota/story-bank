@@ -18,8 +18,8 @@
 | `sw.js` | Offline PWA service worker (`CACHE_NAME`). **Every local CSS/JS asset in `index.html` MUST be in `ASSETS`** (enforced by `npm test`). |
 | `js/01-constants.js` | `STORAGE_KEY`, 16 `LP_ORDER` / `LP_GUIDE`, `CLUSTERS`, `splitScriptSentences`, `computeStoryScriptLpTags`, `parseStarScriptBlob`. |
 | `js/02-vault-state.js` | AES-256-GCM vault decrypt/encrypt, `SB` lifecycle hook registry, global `state`, `loadPersisted`/`savePersisted`, SM-2 SRS, `mergeStoriesWithDefaults`, `syncBodyScrollLock`, `applyTheme`. |
-| `js/03-audio-tts.js` | Model English Audio Engine (Gemini PCM streaming `/tts-stream`, WAV slicer, word-level click offset `resolveClickedWordOffset`, timing snapper, device TTS fallback, script renderer). |
-| `js/04-speech-coach.js` | Resilient AI Speaking Coach (`MediaRecorder`, `/evaluate-speech`, retry & persisted score history). |
+| `js/03-audio-tts.js` | Model English: a story read aloud as one text, from any word (`resolveClickedWordOffset`), with the sentence being read marked, and the script renderer. The voice is Gemini's (`/tts-stream`). A text is made once and then kept in Cache Storage, so hearing it again costs nothing and works offline. The computer's own voice (`speakWithDeviceFallback`) is only for an interviewer's question that would otherwise be silence. |
+| `js/04-speech-coach.js` | Resilient AI Speaking Coach (`MediaRecorder`, `/evaluate-speech`, persisted score history). A recording is a *take*: paid for in the castle town when it ends (`payForTake`), then scored (`scoreTake`, `keepScore`). |
 | `js/05-views-memorize-drill.js` | View renderers for Memorize (Prep/Loop), 16 LP Map, Blind Drill & Pacer, TMAY, Story Drawer, Cmd+K Palette, and `switchView()`. |
 | `js/06-ui-events.js` | Core DOM event wiring for overflow menu, filters, drill controls, story drawer editor, and backup/settings modal. |
 | `js/07-ai-coach.js` | Gemini-style AI Coach modal (left multi-thread history sidebar, safe markdown, inline draft preview card, Health Upgrade zero-hallucination banner/handoff, SSE streaming, real-time streaming Voice Input). |
@@ -27,13 +27,20 @@
 | `js/09-backup-shortcuts.js` | JSON Export/Import, prototype-safe backup sanitization (`stripProtoKeys`, `sanitizeImportedBackup`), local reset, and global keyboard shortcuts. |
 | `js/10-cloud-sync.js` | Zero-Knowledge E2E Cloud Sync (`PBKDF2(210k) -> HKDF-SHA256 -> AES-256-GCM + rev-bound AAD`, iterative CAS `409` loop inside Web Lock, deterministic Smart Merge + tombstones, Conflict Modal, BroadcastChannel, `wipeSyncSessionOnLock`). |
 | `js/11-health-checkup.js` | Story Bank Health Checkup (`#view-health`: 0ms local analyzer for Situation intro overlap / `"I"` ownership / bare `%` / ALLCAPS jargon / 16-LP heatmap, `/health-audit`, and 1-click Voice Upgrade handoff). |
-| `js/13-local-neural-tts.js` | Zero-Cost On-Device Neural TTS controller (`Kokoro-82M` Q8 C++/ONNX/WASM via `js/workers/kokoro-tts.worker.js`, default `$0` voice engine with 0ms Cache API replay). |
+| `js/13-local-neural-tts.js` | The offline voice (`Kokoro-82M`, 86 MB, in `js/workers/kokoro-tts.worker.js`). It speaks only for somebody who chose it (`state.ttsEngine === 'offline'`). Older versions stored `'local'` for everybody without asking; `ttsEngineOf()` reads that as the natural voice. |
 | `js/14-wasm-mic-dsp.js` | Studio-quality microphone pipeline using `RNNoise` (109KB compiled C/WASM SIMD in `AudioWorklet` via same-origin Blob URL) + HighPass 85Hz + DynamicsCompressor + graceful native fallback. |
 | `js/15-vr-avatar-engine.js` | 60fps Audio-Driven Interviewer Lip-Sync & Micro-Expression Rig (multi-band FFT viseme solver, natural blinking, saccades, mood postures, live candidate-turn reactions). |
 | `js/16-wasm-delivery-coach.js` | 100% On-Device Non-Verbal & Vocal Coach (`MediaPipe FaceLandmarker` C++/WASM Eye-Contact % & facial warmth + Web Audio autocorrelation F0 pitch variety / monotone detector). |
-| `js/17-castle-town.js` | Castle Town (`#view-castle`) **rules and state**, no DOM and no 3D: buildings, plots, great works, ships, ports, clans, visitors, pay for practice (`awardCastlePractice`), save checks (`sanitizeCastleTownState`) and two-device merge (`mergeCastleTownStates`). Gold comes from practice only; nothing moves while the user is away. Two buildings side by side can make a famous place (`CASTLE_MEISHO`, neighbours in `CASTLE_BESIDE`); a guest asks for the story the interview needs most (`castleWeakSpots`); `castlePull` is the one line shown on the study and practice screens. |
-| `js/18-…` to `js/27-…`, `js/castle/`, `styles/castle.css` | The rest of Castle Town: screens, sound, English, the people and what they say, walking about, the map, and the 3D town itself (ES modules over `vendor/three.module.min.js`, fetched only when that tab opens). **Read `CASTLE.md` first**: it says which file holds what and which rules are easy to break. |
+| `js/17-castle-town.js` | Castle Town (`#view-castle`) **rules and state**, no DOM and no 3D: buildings, plots, great works, ships, ports, clans, visitors, pay for practice (`awardCastlePractice`), save checks (`sanitizeCastleTownState`) and two-device merge (`mergeCastleTownStates`). Gold comes from practice only; nothing moves while the user is away. Six powers (`CASTLE_POWERS`) grow with the town, each changes one stream of gold, and they open the great works and the far ports. Two buildings side by side can make a famous place (`CASTLE_MEISHO`, neighbours in `CASTLE_BESIDE`); a guest asks for the story the interview needs most (`castleWeakSpots`); `castlePull` is the one line shown on the study and practice screens. |
+| `js/18-…` to `js/27-…`, `js/31-…`, `js/34-…`, `js/castle/`, `styles/castle.css` | The rest of Castle Town: screens, sound, English, the people and what they say, walking about, the map, and the 3D town itself (ES modules over `vendor/three.module.min.js`, fetched only when that tab opens). **Read `CASTLE.md` first**: it says which file holds what and which rules are easy to break. |
 | `assets/castle/`, `tools/castle/` | Generated town data and the programs that make it. Cached on first visit under `CASTLE_CACHE` in `sw.js`; **raise that number when a published file here changes**. |
+| `js/28-ai-patience.js` | What to do while the AI is busy. `askAi(path, body, …)` waits and asks again; use it for every Worker route that answers with text. `speechTakes` holds the takes that still wait for a score, sealed in IndexedDB with `syncSession.encKey`. |
+| `js/29-voice.js` | How much of a recording is speech (`hearRecording`, `measureVoice`): seconds in which something louder than the room has the pitch of a voice. Silence, fans and knocks are no speech, are not paid for and are not sent to be scored. |
+| `js/30-voice-player.js` | Playing a voice well: `sayable()` turns written English into what one says, `speechStretcher()` changes the speed and leaves the pitch, `voicePlayer()` plays while the rest is still arriving, `fetchVoice()` asks the Worker. The site and the castle town both use it. |
+| `js/32-prompter.js` | Help in the middle of a blind drill. It counts the seconds of voice, so it knows which line of the script comes next, and shows that line after four seconds of silence, on `H`, or all the time as beats or full script (`state.drillAid`). While somebody answers, `#view-practice.is-answering` hides everything the answer does not need. The live mock interview's `Peek` uses the same lines. |
+| `js/33-text-work.js` | Gold for work on a text: how many words an edit changed, how far the check-up rose, and the line in the editor that says what the changes will bring. The sums are in `js/17` (`castleTextGold`). Every save of a story's text goes through `commitDrawerEditForm()`. |
+| `js/35-demo.js` | The app without a passphrase (`?demo=1`), for somebody who only wants to look: made-up stories, a store in memory, no AI and no sync. `window.SB_DEMO` is set by the first script of `index.html`. |
+| `castle/index.html` | The page to send to somebody who has never seen the town (`/castle/`): a film, five towns on one dial, what was decided and how it was made, and the way into `?demo=1`. One file with its pictures beside it, in English and Japanese. |
 | `js/12-boot.js` | `bootAppWithPayload`, vault sync banner, hard `Lock Vault` wipe, `visibilitychange`/`pagehide`, `reencrypt-export-btn`, `unlock-form`, `initVault`. |
 
 ### Cloudflare Worker (`cloudflare/`)
@@ -41,18 +48,18 @@
 | --- | --- |
 | `cloudflare/wrangler.toml` | Worker bindings (`SYNC_KV`, `AI_LIMITER`, `TTS_LIMITER`, `SYNC_LIMITER`, `ALLOWED_ORIGIN`). |
 | `cloudflare/worker.js` | Thin entrypoint: CORS check, route dispatch, payload size & rate-limit enforcement. |
-| `cloudflare/src/config.js` | Models, size/timeout limits, allowed TTS voices, audio MIME map, `VR_PERSONAS`, enums. |
+| `cloudflare/src/config.js` | Models in the order they are asked (`GEMINI_MODELS`: when one is overloaded the next one answers), size/timeout limits, allowed TTS voices, audio MIME map, `VR_PERSONAS`, enums. |
 | `cloudflare/src/http.js` | `jsonResponse`, `messageResponse`, bounded request reader, timeout signal helper, base64/audio validators. |
 | `cloudflare/src/schemas.js` | Gemini JSON response schemas + defensive normalizers (`normalizeEvaluation`, `normalizeMockTurn`, `normalizeMockDebrief`, `normalizeHealthAudit`). |
 | `cloudflare/src/routes/sync.js` | Zero-Knowledge E2E Sync (`GET`/`PUT`/`DELETE /sync`, CAS `409`, constant-time `SHA-256(X-Sync-Auth)`, `Cache-Control: no-store`). |
 | `cloudflare/src/routes/tts.js` | Neural TTS (`/tts-stream` raw PCM SSE pipe & `/tts` WAV fallback). |
-| `cloudflare/src/routes/ai.js` | AI endpoints (`/chat` incl. SSE, `/transcribe`, `/evaluate-speech`, `/mock-interview`, `/health-audit`). |
+| `cloudflare/src/routes/ai.js` | AI endpoints (`/chat` incl. SSE, `/transcribe`, `/evaluate-speech`, `/mock-interview`, `/health-audit`). An error carries `retryable`: whether the page may ask again by itself. |
 
 ---
 
 ## 3. Adding a New Feature Cleanly (Avoid Tight Coupling)
 1. Create a new numbered module (e.g. `js/13-my-feature.js`), add `<script defer src="./js/13-my-feature.js"></script>` to `index.html`, and add `'./js/13-my-feature.js'` to `ASSETS` in `sw.js` (and bump `CACHE_NAME`).
-2. Register lifecycle hooks via `SB.registerFeature({ onLockPre, onLockDomClear, onLangChange, onDataSynced, modalId })` in `js/02-vault-state.js` instead of editing `12-boot.js`, `06-ui-events.js`, or `10-cloud-sync.js`.
+2. Register lifecycle hooks via `SB.registerFeature({ onUnlock, onLockPre, onLockDomClear, onLangChange, onDataSynced, modalId })` in `js/02-vault-state.js` instead of editing `12-boot.js`, `06-ui-events.js`, or `10-cloud-sync.js`.
 3. For a new backend route, add a handler under `cloudflare/src/routes/` and wire 1 line in `cloudflare/worker.js`.
 
 ---
@@ -67,6 +74,7 @@
    - `savePersisted()` (`js/02-vault-state.js`) MUST refuse writes when `#app-shell` is hidden or `state.stories.length === 0`.
    - `pullAndSyncCloud()` (`js/10-cloud-sync.js`) MUST retry CAS `409` iteratively inside a single `navigator.locks` acquisition (never recursive), pass `cache: 'no-store'`, and pass `keepDirty: true` on pre-PUT merges.
    - Worker `/sync` MUST set `Cache-Control: no-store` on every response and never store or log plaintext/passphrases.
+6. **A recording never touches the disk in the clear.** `keepTake()` (`js/28-ai-patience.js`) writes nothing without the passphrase's key, and locking the vault drops every take from memory.
 
 ---
 

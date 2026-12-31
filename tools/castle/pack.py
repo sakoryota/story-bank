@@ -12,8 +12,8 @@ def registry():
     for x in MODS: M = importlib.import_module(x).MODELS; twice = [k for k in M if k in R and R[k] is not M[k]]; assert not twice, f'{x}: a model of that name is already there: {twice}'; R.update(M)
     return R
 def weld(P, N, U, M, T):
-    """drop unused and duplicate vertices"""
-    key = np.concatenate([np.round(P * 500).astype(np.int64), np.round(N * 60).astype(np.int64), np.round(U * 512).astype(np.int64), M.astype(np.int64)], 1)
+    """drop unused and duplicate vertices. The last column of U is a number on a face (shade), and no two of those are the same"""
+    key = np.concatenate([np.round(P * 500).astype(np.int64), np.round(N * 60).astype(np.int64), np.round(U * np.where(np.isin(M[:, :1].astype(int), FACES) & (np.arange(U.shape[1]) > 1), 32767, 512)).astype(np.int64), M.astype(np.int64)], 1)
     used = np.unique(T); k = np.ascontiguousarray(key[used]).view([('', np.int64)] * key.shape[1]).ravel(); _, first, inv = np.unique(k, return_index=True, return_inverse=True)
     mp = np.zeros(len(P), int); mp[used] = inv.ravel(); s = used[first]; return P[s], N[s], U[s], M[s], mp[T]
 def strand(P, N, U, T):
@@ -34,9 +34,9 @@ def read(m, l, buf):
     """the way back, for whoever wants to look at a packed model: positions, normals, uv, layer colour shade flag, triangles"""
     from robe import lib; A = [np.zeros((l['v'], n), t) for t, n in MESH]; T = np.zeros((l['i'] // 3, 3), np.int32); b = np.frombuffer(buf, np.uint8, len(T) + sum(l['c'][:1]) + 3 * l['c'][1] + 20 * l['v'], m['at'] + l['o']); lib('mesh').get(len(T), ptr(T), l['v'], *map(ptr, A), ptr(b), *l['c']); return A[0], A[1], A[2].view(np.float16), A[3], T
 def shade(m, dylib, rays, far, ground, person, fur=None):
-    """the parts of a model with their AO: the body under its most usual hair, then every way to wear it on that body. The last column of U says where hair runs out (hair.py)"""
+    """the parts of a model with their AO: the body under its most usual hair, then every way to wear it on that body. The last column of U says where hair runs out (hair.py), and on a face which point of it a corner is (figures.py, head)"""
     lit = lambda M: np.concatenate([M[:, :2], np.where(np.isin(M[:, 1:2], HAIRS), 255 - .60 * (255. - M[:, 2:3]), M[:, 2:3]).astype(M.dtype), M[:, 3:]], 1)      # light finds its way between hairs
-    f = lambda t, occl=None: (lambda b: (b[0], b[1], np.concatenate([b[2], t.arrays()[3][:, 2:3] / 255.], 1), lit(b[3]), b[4]) if person and len(b[0]) else b)(bake_ao([t], dylib, rays, far, ground, occl)[0])
+    f = lambda t, occl=None: (lambda b: (b[0], b[1], np.concatenate([b[2], (lambda M: M[:, 2:3] / np.where(np.isin(M[:, :1], FACES), 32767., 255.))(t.arrays()[3])], 1), lit(b[3]), b[4]) if person and len(b[0]) else b)(bake_ao([t], dylib, rays, far, ground, occl)[0])
     if fur:                                                                                              # a coat (beasts.py) does not darken the skin it lies on, and its roots, which are in the skin, take the light of its tips
         P, _, _, M, T = m.arrays(); hair = furs(M); b = f(m, (P, T[~hair[T[:, 0]]]))
         if hair.any(): A = b[3][hair, 2].reshape(-1, 8); b[3][hair, 2] = np.repeat(A[:, 4:].max(1), 8)
@@ -44,12 +44,13 @@ def shade(m, dylib, rays, far, ground, person, fur=None):
     if not m.styles: return [f(m)]
     P, _, _, _, T = m.arrays(); on = lambda t, up=False: (lambda a: (np.concatenate([P, a[0]]), np.concatenate([T, a[4][~(up & (a[3][a[4][:, 0], 3] == 125))] + len(P)])))(t.arrays()); return [f(m, on(m.styles[0], True))] + [f(t, on(t)) for t in m.styles]
 HAIRS = PI['hair'], PI['accent4']                                                                        # hair, and the mane and tail of a horse
+LOOSE = 126, 127, 252                                                                                     # single hairs, and lashes
 furs = lambda M: (M[:, 0] == LAYER['cloth']) & (M[:, 1] == PI['accent3'])                                 # locks of fur (beasts.py)
 def runs(U, M, T, fur=None):
     """0 solid, 1 solid that thins out into hairs, 2 nothing but single hairs. js/castle/life.js draws 0 and 1 first, then 1 and 2 softly over them"""
     if fur: return furs(M)[T[:, 0]].astype(int)
     if U.shape[1] < 3: return np.zeros(len(T), int)
-    return np.where(np.isin(M[T[:, 0], 3], (126, 127)), 2, (np.isin(M[:, 1], HAIRS) & (U[:, 2] < .995))[T].any(1))
+    return np.where(np.isin(M[T[:, 0], 3], LOOSE), 2, (np.isin(M[:, 1], HAIRS) & (U[:, 2] < .995))[T].any(1))
 def pierced(M, T):
     """1 where a surface has holes (letters, leaves) or lets go of the lens that comes too near (hangings): js/castle/models.js draws those by themselves, so that the rest costs one look per pixel"""
     l, f = M[T[:, 0], 0].astype(int), M[T, 3].astype(int); return (np.isin(l, (LAYER['moji'], LAYER['nobori'], LAYER['ha'])) | (l == LAYER['cloth']) & ((f > 0) & (f < 101)).any(1)).astype(int)
@@ -83,7 +84,7 @@ def husked(P, N, U, M, T, limb, cell):
     o = np.cumsum([0] + [len(x[0]) for x in out]); return tuple(np.concatenate(q) for q in zip(*[(x[0], x[1], x[2], x[3], x[4] + o[i]) for i, x in enumerate(out)]))
 def buried(P, N, M, T, margin=.03):
     """which triangles are skin that lies well under the clothes. Folded down to a few thousand triangles, the clothes would let it through here and there"""
-    skin = np.isin(M[:, 1], [PI['skin'], PI['skinf']]) & (M[:, 3] == 0); s = np.unique(T[skin[T].all(1)]); c = np.unique(T[(~skin & np.isin(M[:, 0], [TILE_AT['cloth'], TILE_AT['paint']]) & ~np.isin(M[:, 1], HAIRS) & (M[:, 3] < 3))[T].all(1)]); out = np.zeros(len(P), bool)
+    skin = np.isin(M[:, 1], [PI['skin'], PI['skinf']]) & np.isin(M[:, 3], (0, 229)); s = np.unique(T[skin[T].all(1)]); c = np.unique(T[(~skin & np.isin(M[:, 0], [TILE_AT['cloth'], TILE_AT['paint']]) & ~np.isin(M[:, 1], HAIRS) & (M[:, 3] < 3))[T].all(1)]); out = np.zeros(len(P), bool)
     if not len(s) or not len(c): return out[T[:, 0]]
     A, n, C = P[s].astype(np.float32), unit(N[s]).astype(np.float32), P[c].astype(np.float32); C = C[(C > A.min(0) - .03).all(1) & (C < A.max(0) + .03).all(1)]; under = np.zeros(len(s), bool)
     for i in range(0, len(s), 200): d = C[None] - A[i:i + 200, None]; r = np.sqrt((d ** 2).sum(-1)); under[i:i + 200] = ((r < .03) & ((d * n[i:i + 200, None]).sum(-1) > .4 * r)).any(1)
@@ -92,9 +93,9 @@ def buried(P, N, M, T, margin=.03):
 def thinned(ps, target, slim, cell=0., mop=.05, face=1., collar=1., wisp=1.):
     """somebody seen from farther away: the near mesh under its most usual hair, folded down to so many triangles (thin.c). What nobody can see goes first, and cords and straps slimmer than so many metres round. cell: wrap what is left in one skin first, that coarse; wisp: hair must be so many times wider than that, and no tresses hang before the ears: a pixel wide, they would come and go in dots (what grows there is shorter than a tress, and stays)"""
     from robe import lib; c = ctypes; fp = lambda a: np.ascontiguousarray(a, np.float32).ctypes.data_as(c.POINTER(c.c_float)); ip = lambda a: a.ctypes.data_as(c.POINTER(c.c_int))
-    P, N, U, M, T = (np.concatenate(q) for q in zip(*[(p[0], p[1], p[2], p[3], np.asarray(p[4]).reshape(-1, 3) + (len(ps[0][0]) if i else 0)) for i, p in enumerate(ps[:2])])); f = M[:, 3].astype(int); T = T[~np.isin(f[T[:, 0]], (126, 127)) & ~(M[:, 2][T] < 5).all(1)]; T = T[~buried(P, N, M, T)]
+    P, N, U, M, T = (np.concatenate(q) for q in zip(*[(p[0], p[1], p[2], p[3], np.asarray(p[4]).reshape(-1, 3) + (len(ps[0][0]) if i else 0)) for i, p in enumerate(ps[:2])])); f = M[:, 3].astype(int); inner = (cell > 0) & np.isin(M[:, 0].astype(int), FACES) & (f < 252) & (U[:, 0] > MOUTH[0]) & (U[:, 1] < MOUTH[1]); T = T[~np.isin(f[T[:, 0]], (*LOOSE, 253)) & ~inner[T].all(1) & ~(M[:, 2][T] < 5).all(1)]; M[:, 3] = np.where(cell > 0, np.where(f > 229, 113, np.where(f == 229, 0, f)), f); T = T[~buried(P, N, M, T)]
     def sorts():
-        f = M[:, 3].astype(int); sway = np.where((f >= 140) & (f < 230), ((f - 140) % 30) / 29., 0.); limb = np.where((f >= 140) & (f < 230), 140 + (f - 140) // 30, np.where(f == 1, 0, f)); hair = np.isin(M[:, 1], HAIRS); _, first, pid = np.unique(np.round(P * 4000).astype(np.int64), axis=0, return_index=True, return_inverse=True); return sway, limb, hair, pid.ravel(), np.ascontiguousarray(P[first], np.float32)
+        f = M[:, 3].astype(int); sway = np.where((f >= 140) & (f < 230), ((f - 140) % 30) / 29., 0.); limb = np.where((f >= 140) & (f < 230), 140 + (f - 140) // 30, np.where((f == 1) | (f == 229), 0, np.where((f > 229) & (f < 252), 113, f))); hair = np.isin(M[:, 1], HAIRS); _, first, pid = np.unique(np.round(P * 4000).astype(np.int64), axis=0, return_index=True, return_inverse=True); return sway, limb, hair, pid.ravel(), np.ascontiguousarray(P[first], np.float32)
     def slimmed():
         Q = pid[T]; lab = pieces(X, Q); lab = np.where(hair[T[:, 0]] & (cell > 0), len(X) + limb[T[:, 0]], lab); area = np.linalg.norm(np.cross(X[Q[:, 1]] - X[Q[:, 0]], X[Q[:, 2]] - X[Q[:, 0]]), axis=1) / 2; m = lab.max() + 1; A = np.bincount(lab, area, m); lo, hi = np.full((m, 3), 9.), np.full((m, 3), -9.); [(np.minimum.at(lo, lab, X[Q[:, k]]), np.maximum.at(hi, lab, X[Q[:, k]])) for k in range(3)]; D = np.linalg.norm(hi - lo, axis=1); h = np.bincount(lab, hair[T[:, 0]], m) > 0; s = slim * np.where(h, wisp, 1.) * np.where(np.bincount(lab, M[T[:, 0], 0] == TILE_AT['bamboo'], m) > 0, 1.4, 1.);   # the ribs of an umbrella go before its paper does
         b = np.argmax(np.where(h & (A > .3 * np.where(h, A, 0).max()), hi[:, 1], -9)); C = (lo + hi) / 2;      # b: the hair on the crown, and not the long tail that hangs from it
@@ -114,7 +115,7 @@ def bolder(ps, more):
     P, N, U, M, T = more.arrays(); M = M.copy(); M[:, 2] = 215; U = np.concatenate([U[:, :2], np.ones((len(U), ps[0][2].shape[1] - 2))], 1); a = ps[0]; return [(*(np.concatenate([x, y]) for x, y in zip(a[:4], (P, N, U, M))), np.concatenate([np.asarray(a[4]).reshape(-1, 3), np.asarray(T).reshape(-1, 3) + len(a[0])])), *ps[1:]]
 FAR = ((2300, .006, .011), (640, .016, .020), (170, .070, .042))                                          # somebody a street, a quarter and half the town away (js/castle/life.js): how many triangles, and how slim a thing is still drawn
 FAR_ = ((5200, .006, .012), (1500, .014, .024), (520, .030, .050))                                         # the same with a horse
-FACES = [TILE_AT[k] for k in TILE if k.startswith('face_')]
+FACES = [TILE_AT[k] for k in TILE if k.startswith('face_')]; MOUTH = 459 / 512, 104 / 512                         # beyond this the picture of a face shows the inside of the mouth (heads.py)
 WHOLE = 3, 4, 100, 118                                                                                      # what is drawn with lines and circles stays as it is: cords, crests, swords, gold fittings
 def above(A, n, P, T, lo, hi):
     """how far over each point of A, going along its normal n, the outermost of the triangles T lies: from lo to hi metres, -9 where there is none"""
@@ -127,7 +128,7 @@ def above(A, n, P, T, lo, hi):
     return out
 def settled(near, far, gap=.002, most=.012):
     """folded down to a few thousand triangles, hair dips here and there under the skin it lay on, and the skin shows in spots. That skin is pressed in until it lies under the hair again, however it is worn. Its normals stay: where another style leaves it bare, nobody sees the difference"""
-    P, N, U, M, T = far[0]; hairy = lambda p: (lambda T: T[np.isin(p[3][T[:, 0], 1], HAIRS) & ~np.isin(p[3][T[:, 0], 3], (126, 127))])(np.asarray(p[4]).reshape(-1, 3)); s = np.unique(np.asarray(T).reshape(-1, 3)[((np.isin(M[:, 0].astype(int), FACES) | np.isin(M[:, 1], [PI['skin'], PI['skinf']])) & np.isin(M[:, 3], (0, 113)))[T].all(1)]); push = np.zeros(len(s))
+    P, N, U, M, T = far[0]; hairy = lambda p: (lambda T: T[np.isin(p[3][T[:, 0], 1], HAIRS) & ~np.isin(p[3][T[:, 0], 3], (126, 127))])(np.asarray(p[4]).reshape(-1, 3)); s = np.unique(np.asarray(T).reshape(-1, 3)[((np.isin(M[:, 0].astype(int), FACES) | np.isin(M[:, 1], [PI['skin'], PI['skinf']])) & (np.isin(M[:, 3], (0, 113)) | (M[:, 3] > 228) & (M[:, 3] < 252)))[T].all(1)]); push = np.zeros(len(s))
     if not len(s): return far
     n = unit(N[s]); worn = lambda ps, k: [(p[0], t) for p, t in ((p, hairy(p)) for p in (ps[0], *ps[k:k + 1])) if len(t)]
     for k in range(1, max(2, len(near))):
@@ -138,9 +139,14 @@ def lighter(ps, body=7400, mop=2400):
     def fold(p, n):
         P, N, U, M, T = p; T = np.asarray(T).reshape(-1, 3); n += 1200 * int((M[:, 3] == 2).any()); w = np.isin(M[T[:, 0], 3], WHOLE) | (U[T[:, 0], 0] > 7.5) | (M[T[:, 0], 1] == PI['gold']) & (M[T[:, 0], 3] == 113) | (M[T[:, 0], 1] == PI['white']) & (M[T[:, 0], 3] == 109); q = thinned([(P, N, U, M, T[~w])], max(n - int(w.sum()), n * 3 // 4), .0025, mop=.6, face=7., collar=9., wisp=3.)[0]; i, t = np.unique(T[w], return_inverse=True); return *(np.concatenate([a, b[i]]) for a, b in zip(q[:4], (P, N, U, M))), np.concatenate([q[4], t.reshape(-1, 3) + len(q[0])])
     return settled(ps, [fold(p, body + (mop if len(ps) < 2 else 0) if not i else mop) for i, p in enumerate(ps)])
+def headed(m):
+    """where a figure has its head: height and depth of the middle, its size next to the plain head (faces.py), and how far it is bowed, in radians"""
+    import faces as Fa; P, _, _, M, _ = m.arrays(); on = np.isin(M[:, 0], FACES)
+    if not on.any(): return None
+    K = np.linalg.lstsq(np.c_[Fa.DATA['P' + Fa.WHO[list(TILE)[M[on][0, 0]][5:]]['kind']][M[on, 2]], np.ones(on.sum())], P[on], rcond=None)[0]; s = np.cbrt(np.linalg.det(K[:3])); return [round(float(v), 4) for v in (K[3, 1], K[3, 2], s, np.arctan2(K[1, 2], K[2, 2]))]
 def horse_marks(p, foal):
     """the last column of U for a horse: on what goes with a leg how far it goes along, 1 elsewhere (hair and ears keep their own)"""
-    import steed; P, _, U, M, _ = p; leg = (M[:, 3] > 104) & (M[:, 3] < 109); U[:, 2] = np.where(leg, steed.carried(P, foal), np.where(np.isin(M[:, 3], (114, 115)) | np.isin(M[:, 1], HAIRS), U[:, 2], 1.))
+    import steed; P, _, U, M, _ = p; leg = (M[:, 3] > 104) & (M[:, 3] < 109); U[:, 2] = np.where(leg, steed.carried(P, foal), np.where(np.isin(M[:, 3], (114, 115)) | np.isin(M[:, 1], HAIRS) | np.isin(M[:, 0], FACES), U[:, 2], 1.))
 def one(a):
     name, dylib = a; e = registry()[name]; thin = e.get('person') and 'near' in e and not e.get('fur') and e.get('horse') in (None, 1, 2); ms = [e['fn']()] if ROOMS else ([] if thin else [e['fn'](q) for q in range(3)]) + ([e['near']()] if 'near' in e else []); sc = e.get('aosc', 1.)
     baked = [shade(m, dylib, r, 7. * sc, e.get('ground', True), e.get('person'), e.get('fur')) for m, r in zip(ms, (64,) if thin else (56, 56, 72, 64))]; out = []; blob = b''
@@ -161,6 +167,7 @@ def one(a):
     P0 = baked[0][0][0] if len(baked[0][0][0]) else baked[1][0][0]
     meta = {k: v for k, v in e.items() if k not in ('fn', 'near')}
     if e.get('person') and 'near' in e and len({TILE_AT['face_f'], TILE_AT['face_c']} & set(baked[-1][0][3][:, 0].astype(int))): meta['fem'] = 1
+    if e.get('person') and 'near' in e: h = headed(ms[-1]); meta.update({'head': h} if h else {})
     if any((M[:, 0] == TILE_AT['ha']).any() for ps in baked for _, _, _, M, _ in ps if len(M)): meta['leaf'] = 1         # cut-out leaves: their shadow is cut out too
     if getattr(ms[-1], 'shaved', False): meta['shave'] = (0, 2)                                    # everybody of this model shaves the crown (figures.py, person)
     meta.update(ext=float(ext), lod=out, min=[round(float(x), 2) for x in P0.min(0)], max=[round(float(x), 2) for x in P0.max(0)], r=round(float(np.linalg.norm(P0[:, [0, 2]], axis=1).max()), 2)); return name, meta, blob

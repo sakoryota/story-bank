@@ -167,6 +167,13 @@ h3 { letter-spacing: -0.014em; }
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
+/* The header is one line at every width. What it has no room for is left out whole, never cut or folded. #loop-burned-pill is there only while a loop is running. */
+#mastery-pill, #loop-burned-pill { flex: none; white-space: nowrap; }
+@media (max-width: 409.98px) { .vibrancy-bar:has(#loop-burned-pill:not(.hidden)) .header-name { display: none; } }
+@media (min-width: 768px) and (max-width: 979.98px) { .header-name { display: none; } }
+@media (min-width: 768px) and (max-width: 889.98px) { .vibrancy-bar:has(#loop-burned-pill:not(.hidden)) #mastery-pill { display: none; } }
+@media (min-width: 768px) and (max-width: 819.98px) { .vibrancy-bar #mastery-pill, .vibrancy-bar .kbd-hint { display: none; } }
+@media (min-width: 1024px) { .vibrancy-bar:has(#loop-burned-pill:not(.hidden)) #cmdk-open-btn .ink-muted:not(kbd) { display: none; } }
 
 /* Lock Screen Studio Backdrop & Frosted Card */
 .lock-stage {
@@ -206,6 +213,7 @@ h3 { letter-spacing: -0.014em; }
 
 .input-calm { background-color: var(--bg-surface); border: 1px solid var(--border); color: var(--ink-primary); }
 .input-calm:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+#drill-controls-right { min-width: 0; max-width: 100%; } #drill-lp-filter { min-width: 0; max-width: 100%; }   /* a long principle in the list must not push the page wider than a phone */
 
 .tab-pill-active { background-color: var(--pill-active-bg); color: var(--ink-primary); box-shadow: var(--pill-shadow); }
 .tab-pill-idle { color: var(--ink-secondary); }
@@ -420,6 +428,36 @@ button:hover .lp-info-btn, button[aria-expanded="true"] .lp-info-btn {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.35; transform: scale(0.85); }
 }
+/* the prompter: the next line for somebody who is stuck, or the script beside the answer */
+#view-practice.is-answering:has(#panel-drill:not(.hidden)) > :is(#practice-modes, .ct-pull) { display: none; }
+.is-answering :is(#drill-tts-btn, #drill-skip-btn, #drill-aid-note, #drill-story-pick-wrap > :first-child) { display: none; }
+.is-answering :is(#drill-aid, #drill-story-pick-wrap) { margin-top: 12px; }
+.is-answering #panel-drill { margin-top: -14px; }
+@media (max-height: 760px) { .is-answering #panel-drill > article { padding-block: 18px; } .is-answering #panel-drill > article > :first-child { display: none; } .is-answering #drill-question { margin-top: 0; } }
+.vr-peek-page { max-height: min(38vh, 340px); margin-top: 10px; overflow-y: auto; overscroll-behavior: contain; font-size: 14px; line-height: 1.6; color: rgb(255 255 255 / .92); }
+.vr-peek-page ol { margin: 6px 0 14px; }
+.vr-peek-page ol ~ p { margin-top: 6px; color: rgb(255 255 255 / .78); }
+#drill-recording-bar { bottom: 12px; box-shadow: var(--card-shadow); }
+@media (max-width: 767px) { #drill-recording-bar { bottom: calc(72px + env(safe-area-inset-bottom)); } }
+.prompter { position: relative; display: flex; flex-direction: column; min-height: 158px; padding: 10px 14px 14px; }
+.prompter.hidden { display: none; }
+.prompter-wait { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 13px; text-align: center; text-wrap: balance; word-break: auto-phrase; color: var(--ink-secondary); }
+.prompter header { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 600; color: var(--ink-secondary); }
+.prompter header > :first-child { display: flex; gap: 5px; min-width: 0; padding: 6px 0; text-align: left; }
+.prompter header > button:first-child:hover { color: var(--ink-primary); }
+.prompter header span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prompter header > div { display: flex; flex: none; gap: 6px; }
+.prompter-line { margin-top: 6px; }
+.prompter-line.is-new { animation: prompter-in 0.32s cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+.prompter-line p { font-size: 14px; line-height: 1.55; color: var(--ink-muted); }
+.prompter-line .is-now { margin: 5px 0 7px; font-size: 20px; font-weight: 600; line-height: 1.45; color: var(--ink-primary); }
+.prompter-page { position: relative; margin-top: 6px; overflow-y: auto; overscroll-behavior: contain; }
+.prompter-page h4 { margin: 12px 0 3px 15px; font-size: 11px; font-weight: 600; color: var(--ink-muted); }
+.prompter-page h4:first-child { margin-top: 2px; }
+.prompter-page p { padding: 3px 6px 3px 12px; border-left: 3px solid transparent; font-size: 16px; line-height: 1.55; color: var(--ink-secondary); cursor: pointer; transition: color 0.25s ease-out, border-color 0.25s ease-out; }
+.prompter-page .is-past { color: var(--ink-muted); }
+.prompter-page .is-now { border-left-color: var(--p-indigo-bar); font-weight: 600; color: var(--ink-primary); }
+@keyframes prompter-in { from { opacity: 0; transform: translateY(6px); } }
 .rec-dot {
   display: inline-block;
   width: 8px;

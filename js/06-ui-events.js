@@ -277,8 +277,8 @@ function handleDrillPrimaryAction() {
     }
   } else if (state.drillPhase === 'speak') {
     stopPacer();
+    if (state.pacerElapsed >= CASTLE_SPOKEN.step) noteDrillAnswer(state.currentPromptId, 'timer');
     state.drillPhase = 'reveal';
-    state.drillPeekSpine = false;
     renderDrill();
   }
 }
@@ -289,20 +289,11 @@ document.getElementById('drill-mic-toggle-btn').addEventListener('click', () => 
   savePersisted();
   renderDrill();
 });
-document.getElementById('drill-story-pick-toggle').addEventListener('click', () => {
-  const list = document.getElementById('drill-story-pick-list');
-  list.classList.toggle('hidden');
-  list.classList.toggle('flex');
-});
+document.getElementById('drill-story-pick-toggle').addEventListener('click', () => toggleDrillStories());
 document.getElementById('drill-story-pick-list').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-pick-drill-story]');
   if (!btn) return;
-  state.drillPickedStoryId = state.drillPickedStoryId === btn.dataset.pickDrillStory ? null : btn.dataset.pickDrillStory;
-  renderDrill();
-});
-document.getElementById('drill-peek-spine-btn').addEventListener('click', () => {
-  state.drillPeekSpine = !state.drillPeekSpine;
-  renderDrill();
+  pickDrillStory(state.drillPickedStoryId === btn.dataset.pickDrillStory ? null : btn.dataset.pickDrillStory);
 });
 document.getElementById('drill-rec-stop-btn').addEventListener('click', stopAndEvaluateRecording);
 document.getElementById('drill-rec-cancel-btn').addEventListener('click', () => cancelSpeechRecording());
@@ -387,7 +378,7 @@ document.getElementById('drill-reveal-panel').addEventListener('click', (e) => {
     state.ttsRate = TTS_RATES[(TTS_RATES.indexOf(state.ttsRate) + 1) % TTS_RATES.length];
     savePersisted();
     if (scriptTts.active && story && scriptTts.containerId === 'reveal-script-body') {
-      if (state.ttsVoice !== 'device' && (scriptTts.loading || scriptTts.webAudioSource || (scriptTts.streamNodes && scriptTts.streamNodes.length > 0) || (ttsAudio && !ttsAudio.paused))) {
+      if (scriptTts.loading || scriptTts.streamNodes.length || (ttsAudio && !ttsAudio.paused)) {
         applyLivePlaybackRate();
       } else {
         const curOff = scriptTts.currentKey === scriptTts.startSentKey ? scriptTts.startCharOffset : 0;
@@ -439,7 +430,8 @@ function rateCurrentDrill(level) {
   if (!st) return;
   state.mastery[st.id] = level;
   updateSrsSchedule(st.id, level);
-  if (typeof awardCastlePractice === 'function') awardCastlePractice('drill', { storyId: st.id, storyTitle: st.title, level });
+  const how = drillAnswerHow();
+  if (how && typeof awardCastlePractice === 'function') awardCastlePractice('drill', { storyId: st.id, storyTitle: st.title, level, spoken: how === 'voice' });
   savePersisted(); renderProgress();
   showToast(level === 0 ? 'Scheduled for immediate retry' : level === 1 ? 'Solid — review in 1 day' : 'Locked In — next review in ' + (state.srs[st.id].intervalDays || 3) + 'd');
   advancePrompt(level === 0);
@@ -629,7 +621,7 @@ document.getElementById('ws-panel-script').addEventListener('click', (e) => {
     state.ttsRate = TTS_RATES[(TTS_RATES.indexOf(state.ttsRate) + 1) % TTS_RATES.length];
     savePersisted();
     if (scriptTts.active && scriptTts.containerId === 'ws-panel-script') {
-      if (state.ttsVoice !== 'device' && (scriptTts.loading || scriptTts.webAudioSource || (scriptTts.streamNodes && scriptTts.streamNodes.length > 0) || (ttsAudio && !ttsAudio.paused))) {
+      if (scriptTts.loading || scriptTts.streamNodes.length || (ttsAudio && !ttsAudio.paused)) {
         applyLivePlaybackRate();
       } else {
         const curOff = scriptTts.currentKey === scriptTts.startSentKey ? scriptTts.startCharOffset : 0;
@@ -801,37 +793,32 @@ document.getElementById('quick-paste-apply-btn').addEventListener('click', () =>
   });
 });
 
+/** what the edit form holds now, as fields of the story */
+function readDrawerEditForm(story) {
+  const val = id => document.getElementById(id).value.trim();
+  const fields = {
+    title: val('edit-title') || story.title,
+    cluster: document.getElementById('edit-cluster').value || story.cluster,
+    metric: val('edit-metric') || story.metric,
+    hook: val('edit-hook') || story.hook,
+    context: val('edit-context'),
+    beats: [0, 1, 2].map(i => val('edit-beat-' + i)).filter(Boolean),
+    close: val('edit-close'),
+    probes: { iLine: val('edit-probe-i'), tradeoff: val('edit-probe-tradeoff'), data: val('edit-probe-data'), diff: val('edit-probe-diff') },
+    script: { open: val('edit-script-open'), st: val('edit-script-st'), action: val('edit-script-action'), result: val('edit-script-result') }
+  };
+  if (Array.isArray(state.editStashedAngles) && state.editStashedAngles.length) fields.lps = deepClone(state.editStashedAngles);
+  return fields;
+}
+
 function commitDrawerEditForm({ switchToMemorize = false } = {}) {
   const story = getStoryById(state.drawerStoryId);
   if (!story) return false;
   stashCurrentAngleEditFields();
-  story.title = document.getElementById('edit-title').value.trim() || story.title;
-  story.cluster = document.getElementById('edit-cluster').value || story.cluster;
-  story.metric = document.getElementById('edit-metric').value.trim() || story.metric;
-  story.hook = document.getElementById('edit-hook').value.trim() || story.hook;
-  story.context = document.getElementById('edit-context').value.trim();
-  story.beats = [
-    document.getElementById('edit-beat-0').value.trim(),
-    document.getElementById('edit-beat-1').value.trim(),
-    document.getElementById('edit-beat-2').value.trim()
-  ].filter(Boolean);
-  story.close = document.getElementById('edit-close').value.trim();
-  if (Array.isArray(state.editStashedAngles) && state.editStashedAngles.length) {
-    story.lps = deepClone(state.editStashedAngles);
-  }
-  story.probes = {
-    iLine: document.getElementById('edit-probe-i').value.trim(),
-    tradeoff: document.getElementById('edit-probe-tradeoff').value.trim(),
-    data: document.getElementById('edit-probe-data').value.trim(),
-    diff: document.getElementById('edit-probe-diff').value.trim()
-  };
+  const fields = readDrawerEditForm(story);
+  const work = textWork(story, fields);
   const prevScript = story.script || {};
-  const nextScript = {
-    open: document.getElementById('edit-script-open').value.trim(),
-    st: document.getElementById('edit-script-st').value.trim(),
-    action: document.getElementById('edit-script-action').value.trim(),
-    result: document.getElementById('edit-script-result').value.trim()
-  };
+  const nextScript = fields.script;
   if (story.scriptLpMap) {
     ['open', 'st', 'action', 'result'].forEach(secKey => {
       if (prevScript[secKey] !== nextScript[secKey]) {
@@ -839,7 +826,7 @@ function commitDrawerEditForm({ switchToMemorize = false } = {}) {
       }
     });
   }
-  story.script = nextScript;
+  Object.assign(story, fields);
   story.updatedAt = Date.now();
   drawerEditDirty = false;
   savePersisted();
@@ -851,6 +838,7 @@ function commitDrawerEditForm({ switchToMemorize = false } = {}) {
   renderMatrix();
   if (state.view === 'health' && typeof renderHealthView === 'function') renderHealthView();
   showToast('Story & LP angles saved');
+  payForText(work);
   return true;
 }
 
@@ -953,20 +941,18 @@ document.getElementById('settings-worker-url').addEventListener('change', (e) =>
 
 document.getElementById('tts-engine-toggle-btn').addEventListener('click', () => {
   stopAllAudioOutput();
-  state.ttsEngine = state.ttsEngine === 'cloud' ? 'local' : 'cloud';
+  state.ttsEngine = isLocalNeuralTtsPreferred() ? 'cloud' : 'offline';
   savePersisted();
-  if (typeof renderLocalTtsStatusUi === 'function') renderLocalTtsStatusUi();
-  showToast(state.ttsEngine === 'local'
-    ? 'Voice Engine: On-Device Kokoro WASM ($0 · Zero Cloud TTS Cost)'
-    : 'Voice Engine: Cloud Gemini HD');
+  renderLocalTtsStatusUi();
+  showToast(state.ttsEngine === 'offline' ? 'Voice: Offline (plainer, works without a connection)' : 'Voice: Natural (Gemini)');
 });
 
 document.getElementById('local-tts-preload-btn').addEventListener('click', () => {
   if (typeof preloadLocalNeuralTts !== 'function') return;
-  showToast('Caching local Kokoro-82M neural voice (~86MB, one-time)…');
+  showToast('Downloading the offline voice (86 MB, once)…');
   preloadLocalNeuralTts()
-    .then(() => showToast('Local Neural Voice ready ($0 · offline capable)'))
-    .catch((err) => showToast('Local voice load failed: ' + ((err && err.message) || 'retry')));
+    .then(() => showToast('The offline voice is ready'))
+    .catch((err) => showToast('The offline voice did not load: ' + ((err && err.message) || 'try again')));
 });
 
 document.getElementById('rnnoise-toggle-btn').addEventListener('click', () => {

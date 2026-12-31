@@ -1,15 +1,17 @@
 # Castle Town: how it is made and what breaks easily
 
-Read this before you change `js/17-…` to `js/27-…`, `js/castle/`, `tools/castle/`, `assets/castle/` or `styles/castle.css`. `ARCHITECTURE.md` covers the rest of Story Bank.
+Read this before you change `js/17-…` to `js/27-…`, `js/31-…`, `js/34-…`, `js/castle/`, `tools/castle/`, `assets/castle/` or `styles/castle.css`. `ARCHITECTURE.md` covers the rest of Story Bank.
 
 ## What the game is for
 
 Castle Town exists so that its owner practices interview stories. These rules follow from that, and the owner has agreed to each of them.
 
-- Gold comes from practice only. Pastimes, guests and gifts never pay gold. The gaming house is played with wooden tags.
+- Gold comes only from work on the stories: telling them aloud, improving their text, and raising their check-up. Pastimes, guests and gifts never pay gold. The gaming house is played with wooden tags.
+- Work on a text (`edited`, `audited`, `js/33-text-work.js`) pays gold and lets houses go up, but no time passes and no gate is added: only a voice does that. The words of one story bring at most `CASTLE_TEXT.most` a day, and a check-up pays only for points beyond the best ones so far (`ct.health`).
 - Nothing moves while the player is away. Ships, guests and seasons advance by one step per practice.
 - Nothing is taken away. A voyage that goes badly brings a delay or a smaller profit.
 - Every practice changes the town in a way that can be seen.
+- An answer is paid for when it has been spoken, by its seconds of speech (`js/29-voice.js`), whether or not the AI is there to score it. Silence brings nothing: no gold, no gate, no step. Ten seconds of speech count as a practice, thirty bring the whole sum (`CASTLE_SPOKEN`). The score comes later and only adds: `spoken` then `scored`, and for a mock interview `turn` for each answer, `vr_mock` for the whole, `vr_scored` for the verdict. Only `spoken`, `vr_mock` and the drill count as a practice, so a score adds no gate and moves no ship.
 - A new town starts nearly empty: 84 houses, 340 people, 180 gold and two plots. Keep that start.
 - Whatever a screen says and whatever the rules do must read the same constant.
 
@@ -28,6 +30,9 @@ Castle Town exists so that its owner practices interview stories. These rules fo
 | `js/25-castle-play.js` | Even or odd, raising a horse, an evening at the theatre. |
 | `js/26-castle-map.js` | The map, and going to the place that was pressed. |
 | `js/27-castle-feel.js` | How a press is answered: ink, sound, gold that travels to the purse. |
+| `js/31-castle-powers.js` | How the six powers and what a building does are drawn: marks, the table of all buildings, the hexagon. No rules. |
+| `js/34-castle-dogu.js` | The errands and the seven tools: who asks for what, every line of it, the page 頼み, and using a tool. |
+| `js/35-demo.js` | The door for visitors (`?demo=1`): twelve made-up stories, a town that has already grown, and the line in the corner that makes it grow. |
 | `js/castle/main.js` | `World`, the only door from the screens into the 3D town. |
 | `js/castle/engine.js`, `glsl.js` | Renderer, light, shadows, and the shader functions that every surface shares. |
 | `js/castle/ground.js`, `water.js`, `flora.js`, `grass.js`, `rice.js` | Land, water, trees, grass, rice. |
@@ -36,6 +41,7 @@ Castle Town exists so that its owner practices interview stories. These rules fo
 | `js/castle/skyline.js` | What the houses near the walker hide, so that it is not drawn. |
 | `js/castle/life.js`, `folk.js`, `shows.js`, `comers.js` | People and animals, how they move and look, street performers and stalls, customers. |
 | `js/castle/walk.js`, `touch.js`, `insides.js`, `rooms.js`, `sail.js`, `stage.js`, `sheet.js` | Walking, what can be done here, which room is behind which door, going in, the boat, the theatre, the drawing under the map. |
+| `js/castle/dogu.js` | The hawk one flies with and the lantern one carries, models included. |
 
 The numbered files are classic scripts and share one name space. Two `const` of the same name stop the page. Two `function` of the same name are worse: the later file silently replaces the earlier one.
 
@@ -51,9 +57,29 @@ One apply takes about a third of a second in a finished town, and nothing moves 
 
 `plan.js` imports only the three holy places, and they take `h1` back from it. The tests import all four in Node, so nothing there may ask for a browser.
 
+## The six powers
+
+Gold pays for everything. Beside it stand six powers (`CASTLE_POWERS` in js/17). Nobody spends them. Each of them changes one stream of gold and leaves the others alone.
+
+| Power | What a point does |
+| --- | --- |
+| 商い trade | more gold for every practice |
+| 武 arms | more gold for the first practice of a day |
+| 文化 culture | a larger thanks for a story that a guest asked for |
+| 技 craft | takes a share off buildings, works and ships |
+| 南蛮 overseas | a larger profit from every voyage |
+| 名声 fame | more gold for a score |
+
+- `castlePowerParts` is the only place where points are added up, and the page 町の力 prints the same list: buildings, famous places, great works, treasures, scores, shops where one is known, friends.
+- `castlePowerDoes(k, n)` turns points into what they do. The rules and the screens both ask it.
+- Great works and far ports ask for powers. `castleAsks` says how much is there and how much is wanted. `castleAim` picks the nearest one for the line on the main screen.
+- Every price goes through `castleCost`. A plot keeps what was paid for it (`paid`), and clearing the plot gives back that much and no more, so that no discount can be turned into gold.
+- Works and ports that were open before there were powers stay open. `castleKept` notes them once, when a town without `ct.kept` is read.
+- After changing a price or a number, run `node tools/castle/pace.mjs`. It plays 220 stories in three ways and prints when each work gets done and what the others wait for.
+
 ## The great works
 
-`CASTLE_WORKS` in js/17 is the only list of them. Each has steps, and a step holds its name, its price, what must stand before it, a sentence about it and the view from which it is shown. They carry the game after the town itself has been built: in a long run at three stories a day the last one, the golden keep, was paid for at about the 155th story.
+`CASTLE_WORKS` in js/17 is the only list of them. Each has steps, and a step holds its name, its price, what must stand before it, the powers it asks for, a sentence about it and the view from which it is shown. They carry the game after the town itself has been built: in a long run at three stories a day the last one, the golden keep, was paid for between the 155th and the 175th story.
 
 - To add a work: the steps, a 0 for its level in the create function, the level in `castleWorldState`, a view in `VIEWS` and a place to land in `WALKS` (`main.js`), their names in `CASTLE_VIEW_NAMES`, `CASTLE_WALKS` and `CASTLE_THERE` (js/20), a name on the map in `CASTLE_MAP_NAMES` (js/26), and English for all of it in js/22. `node tests/castle.mjs` names the piece that is missing.
 - Another stage of the keep also needs a model `tenshu_n`, a line in `DOORS` and in `TOP`, and a top room `in_yagura_n`. Without the room the walk stops at the last stair.
@@ -61,6 +87,20 @@ One apply takes about a third of a second in a finished town, and nothing moves 
 - A holy place writes its paths to `plan.paths` as points and a width. They are painted, and people walk on them if there are more than 22 points. `course` turns a few points into a line without corners. A yard of white sand goes to `plan.grounds`, and the fields make room for it.
 - `boards` in `nagisa.js` says where there is a floor over the tide. `works.floor` reads it for the walker, and the people of the beach keep to the sand beside it.
 - When a work is done the camera stays until the last roof is up, and only then turns to the fireworks (`castleDoWork`). The very last work brings out the cranes and the rainbow as well.
+
+## The errands and the seven tools
+
+Seven rare tools, three people for each, one story for every person (`CASTLE_DOGU` in js/34). Each errand is the same three steps, so nothing has to be explained: go to somebody, answer the question they ask aloud, take what they hold out. The third person gives the tool itself and names nobody. The first two name the next one.
+
+- An errand is only a reason to practise. It has no time limit, it cannot fail, and it pays no gold of its own.
+- `ct.dogu[k]` counts the people who have given something for the tool `k`. `ct.tanomi[k]` holds the promise: which story, which question, and whether it has been told. Both are kept when the page is closed. When two devices meet, the higher count wins and a promise that has been settled is dropped.
+- The story that was promised settles the errand wherever it is told. Told before the person who asked, any story does. An answer without ten seconds of voice settles nothing.
+- What a tool adds to a power is read from `ct.dogu` in `castlePowerParts`. It is not written into `ct.boons`, where one of two devices would lose it.
+- `CASTLE_BRINGS` says which building brings somebody to town. Everybody else comes as the town grows. `castleErrand` prefers people who are there, and the button on the page builds or goes, whichever leads on.
+- `castleMeet(who)` takes one there: it darkens the picture, lands in front of the best house of that trade, goes in and begins to talk. The look-out has no house. He stands at the top of the keep.
+- What each tool does: sandals make one faster (`w.swift`), the glass goes to the eye (`walk.peer`), the lantern lights what is ahead (`w.lamp`), the dumplings bring a dog that stays at heel (`shows.keep`), the firework goes up at any hour, the ash puts every tree in flower until the next story (`setStage(k, true)`), the hawk flies (`w.hawk`).
+- By day the lantern and the firework borrow a night: `V.minute = Infinity` stops the clock and `castleOwnHour` gives it back. The hour on the screen comes from `castleHourNow`, so that it never says noon over a night sky.
+- The pictures in `assets/castle/dogu/` are drawn from solid models by `tools/castle/dogu.py`. One that is still missing is shown as its own shadow.
 
 ## The picture
 
@@ -86,7 +126,15 @@ One apply takes about a third of a second in a finished town, and nothing moves 
 - The people near the camera have two shaders, with and without `VEIL`. Only a kind of which somebody is fading right now uses the one that may let pixels go.
 - `skyline.js` leaves out houses, trees and people that stand wholly behind the houses of the street. It works from the solid core of each house, never from its outline, and does not count the house one is in, nor a house with an unpapered window at the side or the back. `quick` in `tests/castle-play.mjs` draws a line from the eye to everything that was left out and expects a wall on it.
 
-**How finely it is drawn.** `World.step` watches how long the frames take and changes `budget`, the number of pixels drawn; the last pass brings the picture to the size of the screen. It gives way at once and comes back slowly. Below a budget of 0.8 million the canvas itself shrinks to 1.7 million points (`outCap`), and people take their plainer shapes earlier (`fewer` in `life.js`). `E.resize` then carries over what earlier frames have gathered, so the change does not flash.
+**How finely it is drawn.** Two sizes, set in `World.fit`. The canvas has as many points as the screen (`FINEST`, 5.2 million at most), because a browser that has to stretch a picture blurs it. The scene is drawn with `budget` points, a quarter to all of those, and the frames that follow fill in the rest (`TAA_F`). `World.step` watches how long the frames take and changes `budget`: it gives way at once and comes back slowly. When a machine grows hot the canvas shrinks with it, so that no point of it is ever made of less than a quarter of one that was drawn. Below a budget of 0.8 million people also take their plainer shapes earlier (`fewer` in `life.js`). `E.resize` carries over what earlier frames have gathered, so a change does not flash.
+
+- Pictures on surfaces are read with `pic()`, as finely as the canvas shows them and not as the scene is drawn (`uMip`). Use it for every new picture; `texture()` there gives a soft surface.
+- Several points of the canvas share one point of the scene. What the pass over time compares the past with is therefore weighed from the very point (`G`); a plain mean of the nine neighbours turns leaves into little squares.
+- To measure: draw frames back to back and wait for the last one. Frames a second say little below 60 on a laptop that has warmed up; draw the two settings turn about.
+
+**Close to the eye.** A picture of two to five metres has 512 points, which is one to a centimetre. Within a few steps the ground, the wood and the stone lay their own grain over it once more, four to seven times finer (`k` in `ground.js` and `models.js`). Clothes have the folds of a sheet that Blender hung up and pushed together (`linen.py`), on people in full, on what hangs in the street a little less, on a bolt on a shelf hardly, on a paper lantern not at all. Without them everybody wears plastic.
+
+**Far trees.** They are flat pictures. A point with more leaves on the way to the sun is moved into the shade that the tree throws (`shy` in `flora.js`), which gives the crown its depth.
 
 **Alpha carries motion.** In the main picture alpha is not opacity.
 
@@ -101,7 +149,7 @@ A transparent pass must leave alpha alone: `blendSrcAlpha: ZeroFactor, blendDstA
 
 **Previous frame.** The matrix from this frame to the last is multiplied in JavaScript, in double precision (`uBack`). Never go through world coordinates in the shader; the picture swims. When the view jumps, `fitShadows` sets `E.keep = false` for one frame.
 
-**Shadows.** Four steps share one 4096² picture. With `E.focus` set, the first step closes in on the person who walks or speaks, and buildings then cast from their near shape. `softSun` widens the edge of a shadow with the distance of what throws it. The map knows only what comes first on the way from the sun, so `under` asks the points round about when that is a far leaf.
+**Shadows.** Four steps share one 4096² picture, and each melts into the next over its last tenth. With `E.focus` set, the first step closes in on the person who walks or speaks, and buildings then cast from their near shape. `softSun` widens the edge of a shadow with the distance of what throws it. The map knows only what comes first on the way from the sun, so `under` asks the points round about when that is a far leaf.
 
 **Lamps.** The light of the lanterns is added as squares and drawn as the root of the sum, in `lights()` of `town.js`. Added plainly, a market at night burns white.
 
@@ -145,15 +193,25 @@ Trees come from `trees.py` and their leaf cards from `cards.py`. Far woods are k
 - `People.way` in `life.js` and `WALK` in `folk.js` are the same formula, once for the program and once for the shader. So are `berth` and `swerve`, and `skirt`. Change both or neither.
 - `bends` notes whether the ground under a path rises or falls. Clear `p.bent` when a path changes.
 - `mingle` lets people pass each other, `skirt` leads them round a performer's ring, `roomy` removes whoever stands inside somebody else.
-- Who has a name also has a fixed face: `FACE` in `folk.js`. Changing the share of a hair style changes the faces of named people.
 - Performers keep time with the music. Their beats are written as seconds of `E.time` in `folk.js` and in `CASTLE_BAND` in js/21.
 - `People.veil` makes whoever comes right before the camera fade out whole, so no cut-off sleeve hangs in a corner of the picture. Fading is a matter of time, not of distance. By distance, whoever stands just there is a ghost.
 - Cloth is flat triangles, legs bend. What somebody wears underneath is named in `under` in `models_people.py`, and `folk.js` moves its depth back. Without that line, legs come through the skirts of a runner.
 - Skin, neck and hand of one body are one colour in every light. `skinLit` therefore takes the darkness that is baked into the model at half strength.
-- Faces are settled: the owner refused pointed chins, high sharp noses, thin far brows, fixed smiles and skin without a mark, and before that faces that were all alike. Compare with the street before you change `faces.py`.
 - `wear` in `life.js` picks clothes. `KIN` lists dyes that look alike from across a street, so that robe and sash differ.
 - What a kind of person says (child, swordsman, priest, foreigner) is `key.kind` in js/23, read by `castleSaid`. Without such a line everybody says the common one.
 - Children have four ways to wear their hair, and boys and girls are told apart by `People.girl`.
+
+### Faces
+
+Fifty-six people lend the town their faces. `tools/castle/people.py` describes each of them: age, weight, bones, nose, lids, mouth. `heads.py` shapes them all from one head, that of the MakeHuman project, and writes two files. `heads.npz` holds what they share, the mesh of 4,124 points, and goes into the models. `assets/castle/kao.bin.gz` holds how far every point is moved for each of them, and the graphics card moves the points (`FEATURES` in `folk.js`).
+
+- `whose` in `folk.js` picks two people of the same age and sex and gives somebody all of the one and up to a third of the other. A crowd therefore does not repeat.
+- Who has a name also has a fixed face: `FACE` in `folk.js`, a seed for each. Changing how many people a set has, or the share of a hair style or of a beard, changes who that seed is. Choose the seeds anew.
+- After a change to `people.py` or `heads.py`, pack **every** person again, and `hanami`, `dashi` and `kago` with them. A head moved by the numbers of another mesh falls to pieces.
+- `skins.py` paints ten skins from photographs of skin, and three sheets drawn hair by hair: `mayu` (brows), `hige` (beards) and `hada` (pores and fine lines, which repeat every 9 cm). What must stay sharp goes into the grey rows of the `_n` picture. The colour picture blurs when it is compressed.
+- A face moves in five ways: the lids shut, the mouth opens, it smiles, the brows go up or down (`EXPRESS`, `stirred`). People smile when they notice the lord, each in their own measure (`gGlad`). A smile that never leaves a face looks like a mask.
+- Judge a face from 1.8 m, the distance of a conversation, by day, at dusk and by lamplight. A long lens and a head without its hair both mislead.
+- The owner refused, in this order: faces that were all alike and too ugly, flat ones without shape, and faces like plastic after surgery, with pointed chins, high sharp noses and skin without a mark. What cured the last was real proportions, uneven colour in the skin, dark eyes with one small light, a thick line of upper lashes, loose hairs at the hairline, and teeth.
 
 ## Land
 
@@ -193,23 +251,56 @@ Trees come from `trees.py` and their leaf cards from `cards.py`. Far woods are k
 
 ## Sound
 
-Music and the outdoors are recordings in the public domain, listed in `assets/castle/CREDITS.md`. The answers to a press (`CASTLE_AT_ONCE`) are made by Web Audio on the spot. One button silences all of it.
+- The bar beside 音 sets the loudness of everything; music and town have a bar each in its menu (`CASTLE_FADERS`). All three stand at .7 until they are moved, and there they change nothing (`castleLoud`).
+- People speak English with Gemini's voices (`castleAloud`, `CASTLE_VOICES`), the same person always with the same one. A line is made once and kept on the device. When no voice comes, the line on the screen has to do: never fall back to the computer's own voice, which is why the owner asked for this.
+The recordings are in the public domain, listed in `assets/castle/CREDITS.md`. The answers to a press (`CASTLE_AT_ONCE`) are made by Web Audio on the spot. One button silences all of it.
+
+### Music
+
+The owner wants what the great historical strategy games have: an orchestra with koto, shakuhachi, bamboo flute and drums, and melodies one can hum. Every melody is the town's own, or a folk song old enough to belong to nobody. Never copy a tune from a game or a film.
+
+- `tools/castle/music.py` holds the pieces, written out bar by bar. `sheet.py` explains the notation at its head and complains about a bar that does not add up or a melody note that rubs against its chord. `orchestra.py` plays the parts with recorded notes and puts them in a hall.
+- The theme is `emaki` (sol, do, re, mi, sol). The other pieces take a turn of it and hide it. A new one should too.
+- `CASTLE_SCORES` names the files in `assets/castle/sound/kyoku/`. `CASTLE_PROGRAM` says what each place and hour plays. The day has four lists, one for each `castleGrowLevel`: a village hears the fields, a city hears its market.
+- A piece is played by an `<audio>` element (`castlePerform`), because decoded it would take 50 MB. Everything else is decoded and mixed by hand.
+- Whose turn it is stays on the device (`castle_tunes`). A visit never begins with the piece the last one began with, and the first piece of a day is the theme. A piece cut short by a visit to the practice page goes on from there within twenty minutes.
+- All files stand at -20 LUFS. `CASTLE_BATON` sets them beside the town, at about -22.
+- The orchestra has four short calls (`CALLS`, in the bank `iwai`): a building stands, a great work stands, a best score, a rare thing received. `castleCall` hushes the piece that is playing. Small phrases (`CASTLE_GIVE_WAY`) keep quiet meanwhile.
+
+### Everything else
 
 - Nothing that comes round may hold a word. A stranger's "please step back" in a festival recording was all anyone heard. After changing a loop in `sound.py`, run `tools/castle/hear.swift` over the shipped file, in Japanese and in English. `hushed()` takes voices out of a flute and drums, `crowd()` turns talk into a murmur.
 - The recorded band on the festival floats takes one turn between two pieces, then rests (`CASTLE_HAYASHI`). It never plays over the koto and never round and round. `tests/castle.mjs` plays twenty minutes to make sure.
+
+## The door for visitors
+
+The site opens with a passphrase, so somebody who gets the link sees nothing. `?demo=1` lets them in, with twelve stories that never happened.
+
+- `?demo=1&town=60&lang=en&hour=dusk`: `town` is the number of stories told already (0 to 200), `lang` is `ja`, `en` or `both`, and without it the browser's language counts.
+- **A visitor cannot reach the owner's data.** The first script of `index.html` puts a store in memory in the place of `localStorage`, before anything else runs. `initVault` never looks for the vault, and without a key nothing is synced or kept.
+- **A visitor does not spend the owner's money.** `askAi` refuses before it asks. What was spoken is still paid for in the town, by the rule for a busy AI.
+- The stories are invented and must stay so. Never put a real one here: this file is public.
+
+**The page before the door** is `castle/index.html`, at `/castle/` on the site. It is the address to give away: it says what the town is before 66 MB are asked for, and a link to it shows a picture. It takes its colors, letters and brush from the town. Three things to keep:
+
+- **Its numbers are the game's.** The five towns on the dial (answers, houses, people), the ten seconds, the four seconds and the seventeen pieces are written into the page, and `node tests/castle-play.mjs quick` compares them with the rules. When the economy changes, correct the page and take its pictures again (`tools/castle/film/make.mjs`).
+- **Every line is there twice**, `<span lang="en">` and `<span lang="ja">` side by side. The test names a line that has only one.
+- **It promises nothing that is not so.** It says who wrote the code, that the stories in the demo are made up, and what is not known yet. It does not link to this repository, because the owner's encrypted stories are in it.
 
 ## Trying it and checking it
 
 | To | Run |
 | --- | --- |
-| play with made-up stories, saving nothing | `node tools/castle/preview.mjs`, then `http://localhost:8930/` (`?town=0` for the start, `?hour=night` for a time of day) |
+| play with made-up stories, saving nothing | `node tools/castle/preview.mjs`, then `http://localhost:8930/` (`?town=0` for the start, `?hour=night` for a time of day, `?demo=1` for what a visitor gets) |
 | check rules, words, screens and the town itself | `npm test`, about a minute |
 | check every door, path and place on the map as well | `npm test -- --long`, several minutes |
+| see how long the town keeps growing | `node tools/castle/pace.mjs` |
 | run only one part | `node tests/castle.mjs`, or `node tests/castle-play.mjs quick`, `paths`, `map1` … `map3`. `quick` also makes sure that everybody who stands in plain view is drawn |
 | let somebody walk the town without a screen | `openWorld()` in `tests/castle-world.mjs`. It runs the page's own 3D code with a graphics card that draws nothing |
 | hear it as WAV files | `node tools/castle/listen.mjs` |
 | find words in a recording | `tools/castle/hear.swift`, its first lines say how |
 | photograph the real page | `launch()` in `tools/castle/shot.mjs` |
+| take the film and the pictures of `castle/index.html` again | `node tools/castle/film/make.mjs page`, about ten minutes (macOS, Chrome, `cwebp`). `wide` and `tall` make the film at full size. The scenes and the bars of music they are cut to are in `scenes.mjs` |
 
 **Measuring speed.** A Mac without a fan gets hot within minutes and then draws about half as fast (`notifyutil -g com.apple.system.thermalpressurelevel` says 0 when it is cool). Low Power Mode does the same. Two numbers taken one after the other therefore say nothing about each other. Draw the two versions in turn, a few frames each, several rounds, and compare the medians.
 
@@ -224,7 +315,16 @@ Run these from `tools/castle/`, with a Python that has numpy.
 | rooms and what stands in them | the same with `--rooms` |
 | land | `cc -O3 -shared -o erode.dylib erode.c`, then `python terrain.py <dir> erode.dylib` |
 | trees and leaf cards | `python trees.py <dir>`, `python cards.py <dir>` |
+| pictures of the tools | `blender --background --python dogu.py -- ../../assets/castle/dogu [name …]`, with Blender 5 |
 | pictures for surfaces | `textures_town.py`, `textures_rooms.py`, `textures_ground.py`, `leaves.py`, then `encode_tex.sh` |
+| heads and what makes them differ | `python heads.py <makehuman/data> <unpacked assets> <work dir> data`, then `pack.py` with every person |
+| skins, brows, beards | the same with `face_m … face_k hada hige` in place of `data`, then `encode_tex.sh`. The assets are MakeHuman's own pack, `makehuman_system_assets_cc0.zip`: every file of its `eyebrows` and `eyelashes` in one folder `brows/`, its `skins` as `skin/` |
+| the folds of cloth | `blender --background --python linen.py -- <dir>`, then `encode_tex.sh` |
 | sound | `python sound.py fetch <work dir>`, then `python sound.py build <work dir> <dir>` |
+| music | the same `fetch`, a copy of [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) (1.5 GB), then `python music.py <work dir> <VSCO 2 CE> <dir> [name … or calls]`. Two minutes for a piece |
 
 With names, `pack.py` replaces only those models. `GZ=1` packs faster and larger, for trying things out. When a file in `assets/castle/` changes after the game has been published, raise `CASTLE_CACHE` in `sw.js`, or returning players keep the old one.
+
+## The rider with good news
+
+`js/castle/courier.js` plays the scene for a new personal best. The main street winds (`warp()` in `plan.js`) and fills up as the town grows, so the ride is never a fixed line: `route()` looks for a way through what stands in the street today, and `gather()` lines the townspeople up beside it. After changing the street, run `node tests/castle-play.mjs paths`: it rides through four towns and fails when he touches a wall or a person.

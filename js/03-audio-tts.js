@@ -9,9 +9,7 @@ const scriptTts = {
   containerId: null,
   currentKey: null,
   lastKey: null,
-  currentUtterance: null,
   abortCtrl: null,
-  deferTimer: null,
   singleSentence: false,
   voices: [],
   queue: [],
@@ -25,12 +23,6 @@ const scriptTts = {
   startSentKey: null,
   startCharOffset: 0,
   lastCharOffset: 0,
-  webAudioSource: null,
-  webAudioStartCtxTime: 0,
-  webAudioOffsetAtMark: 0,
-  webAudioRateAtMark: 1,
-  webAudioDuration: 0,
-  webAudioTimer: null,
   streamNodes: []
 };
 
@@ -174,27 +166,9 @@ function revokeCurrentSliceUrl() {
 }
 
 function stopWebAudioPlayback() {
-  if (scriptTts.webAudioTimer) {
-    clearInterval(scriptTts.webAudioTimer);
-    scriptTts.webAudioTimer = null;
-  }
-  if (scriptTts.webAudioSource) {
-    try {
-      scriptTts.webAudioSource.onended = null;
-      scriptTts.webAudioSource.stop(0);
-      scriptTts.webAudioSource.disconnect();
-    } catch (e) {}
-    scriptTts.webAudioSource = null;
-  }
-  if (Array.isArray(scriptTts.streamNodes) && scriptTts.streamNodes.length) {
-    scriptTts.streamNodes.forEach(node => {
-      try {
-        node.onended = null;
-        node.stop(0);
-        node.disconnect();
-      } catch (e) {}
-    });
-    scriptTts.streamNodes = [];
+  for (const node of scriptTts.streamNodes.splice(0)) {
+    node.onended = null;
+    try { node.stop(0); node.disconnect(); } catch (e) {}
   }
 }
 
@@ -294,25 +268,13 @@ async function fetchNeuralTtsBuffer(rawText, voiceId, signal) {
     }
   }
 
-  const workerUrl = getWorkerUrlOrDefault();
-  if (!workerUrl) throw new Error('No Worker URL');
+  if (isOffline()) throw new Error('Offline');
 
   const reqPromise = (async () => {
-    const res = await fetch(workerUrl + '/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: text.slice(0, 4000), voice: baseVoice }),
-      signal
-    });
+    const res = await askAi('/tts', { text: sayable(text).slice(0, 4000), voice: baseVoice, model: TTS_QUICK_MODEL }, { signal, each: 20000 });
     if (!res.ok) {
-      let errMsg = 'TTS HTTP ' + res.status;
-      try {
-        const errJson = await res.json();
-        if (errJson && errJson.error && errJson.error.message) errMsg = errJson.error.message;
-      } catch (e) {}
-      const err = new Error(errMsg);
-      err.status = res.status;
-      throw err;
+      const error = await aiErrorOf(res);
+      throw Object.assign(new Error((error && error.message) || 'TTS HTTP ' + res.status), { status: res.status });
     }
     const mimeType = res.headers.get('Content-Type') || 'audio/wav';
     const buffer = await res.arrayBuffer();
@@ -542,15 +504,6 @@ function applyLivePlaybackRate() {
       if ('webkitPreservesPitch' in ttsAudio) ttsAudio.webkitPreservesPitch = true;
     } catch (e) {}
   }
-  if (scriptTts.webAudioSource && ttsAudioCtx) {
-    try {
-      const now = ttsAudioCtx.currentTime;
-      scriptTts.webAudioOffsetAtMark += (now - scriptTts.webAudioStartCtxTime) * scriptTts.webAudioRateAtMark;
-      scriptTts.webAudioStartCtxTime = now;
-      scriptTts.webAudioRateAtMark = state.ttsRate;
-      scriptTts.webAudioSource.playbackRate.setValueAtTime(state.ttsRate, now);
-    } catch (e) {}
-  }
   if (typeof scriptTts.streamApplyRate === 'function') {
     try { scriptTts.streamApplyRate(state.ttsRate); } catch (e) {}
   }
@@ -595,228 +548,48 @@ async function persistTtsBufferToCache(rawText, voiceId, wavArrayBuffer) {
   }
 }
 
+/** Say a text with the natural voice, from its first sound on, and keep it on this device */
 async function streamNeuralTtsRealtime(opts) {
-  // Zero-Cost Local Kokoro-82M C++/WASM Route ($0 · 0ms cloud I/O!)
   if (typeof isLocalNeuralTtsPreferred === 'function' && isLocalNeuralTtsPreferred() && typeof streamLocalNeuralTts === 'function') {
     return streamLocalNeuralTts(opts);
   }
-  const {
-    text,
-    voiceId,
-    runId,
-    signal,
-    cacheText = null,
-    onFirstAudio = null,
-    onProgress = null,
-    onComplete = null,
-    onError = null
-  } = opts;
+  const { text, voiceId, runId, signal, tries = 3, cacheText = null, onFirstAudio = null, onProgress = null, onComplete = null, onError = () => {} } = opts;
   const cleanText = String(text || '').trim();
   const ctx = getOrCreateTtsAudioCtx();
-  if (!cleanText || !ctx) {
-    if (onError) onError(new Error('Streaming audio unavailable'));
-    return;
-  }
+  if (!cleanText || !ctx) return onError(new Error('Streaming audio unavailable'));
   stopWebAudioPlayback();
   revokeCurrentSliceUrl();
   if (ttsAudio) { try { ttsAudio.pause(); } catch (e) {} }
   if (ctx.state !== 'running' && ctx.state !== 'closed') {
     try { await ctx.resume(); } catch (e) {}
   }
-  const voice = getTtsVoiceMeta(voiceId).id;
-  const workerUrl = getWorkerUrlOrDefault();
-  if (!workerUrl) {
-    if (onError) onError(new Error('No Worker URL'));
-    return;
-  }
 
-  let res;
+  let player = null;
   try {
-    res = await fetch(workerUrl + '/tts-stream', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: cleanText.slice(0, 4000), voice }),
-      signal
+    const wav = await fetchVoice({
+      text: cleanText, voice: getTtsVoiceMeta(voiceId).id, model: TTS_BEST_MODEL, signal, tries,
+      onWait: (seconds, n, of) => { if (scriptTts.runId === runId) showToast(aiWaitLine(seconds, n, of)); },
+      onSamples: (samples, sampleRate) => {
+        if (scriptTts.runId !== runId) return;
+        player ||= scriptPlayer(ctx, sampleRate, runId, { onFirstAudio, onProgress, onComplete });
+        player.push(samples);
+      }
     });
-  } catch (err) {
-    if (onError) onError(err);
-    return;
-  }
-
-  if (scriptTts.runId !== runId) return;
-  if (!res.ok || !res.body || !res.body.getReader) {
-    let errMsg = 'TTS HTTP ' + res.status;
-    try {
-      const errJson = await res.json();
-      if (errJson && errJson.error && errJson.error.message) errMsg = errJson.error.message;
-    } catch (e) {}
-    const err = new Error(errMsg);
-    err.status = res.status;
-    if (onError) onError(err);
-    return;
-  }
-
-  const sampleRate = Number(res.headers.get('X-TTS-Sample-Rate')) || 24000;
-  const preRollBytes = Math.floor(sampleRate * 2 * 0.35); // ~0.35s jitter buffer -> ~1.7s TTFA with zero stutter
-  const chunkTargetBytes = Math.floor(sampleRate * 2 * 0.40);
-  const reader = res.body.getReader();
-
-  const allPcmParts = [];
-  let totalPcmBytes = 0;
-  let pendingParts = [];
-  let pendingBytes = 0;
-  let leftoverByte = null;
-  let startedPlayback = false;
-  let nextCtxTime = 0;
-  let streamDone = false;
-  let lastScheduledNode = null;
-  let activePlaybackRate = state.ttsRate || 0.95;
-  scriptTts.streamApplyRate = (newRate) => {
-    if (scriptTts.runId !== runId || !newRate) return;
-    const now = ctx.currentTime;
-    if (startedPlayback) {
-      scriptTts.webAudioOffsetAtMark += (now - scriptTts.webAudioStartCtxTime) * scriptTts.webAudioRateAtMark;
-      scriptTts.webAudioStartCtxTime = now;
-      scriptTts.webAudioRateAtMark = newRate;
-    }
-    activePlaybackRate = newRate;
-    scriptTts.streamNodes.forEach(node => {
-      try { node.playbackRate.setValueAtTime(newRate, now); } catch (e) {}
-    });
-  };
-
-  const schedulePcmBlock = (pcmU8) => {
-    if (scriptTts.runId !== runId || !pcmU8 || pcmU8.byteLength < 2) return;
-    const sampleCount = Math.floor(pcmU8.byteLength / 2);
-    const audioBuf = ctx.createBuffer(1, sampleCount, sampleRate);
-    const ch = audioBuf.getChannelData(0);
-    const dv = new DataView(pcmU8.buffer, pcmU8.byteOffset, sampleCount * 2);
-    for (let i = 0; i < sampleCount; i++) {
-      ch[i] = dv.getInt16(i * 2, true) / 32768;
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = audioBuf;
-    src.playbackRate.value = activePlaybackRate;
-    src.connect(getTtsOutputNode(ctx));
-
-    const now = ctx.currentTime;
-    if (!startedPlayback) {
-      startedPlayback = true;
-      nextCtxTime = now + 0.05;
-      scriptTts.webAudioStartCtxTime = nextCtxTime;
-      scriptTts.webAudioOffsetAtMark = 0;
-      scriptTts.webAudioRateAtMark = activePlaybackRate;
-      if (onFirstAudio) onFirstAudio();
-      if (onProgress) {
-        scriptTts.webAudioTimer = setInterval(() => {
-          if (scriptTts.runId !== runId) { stopWebAudioPlayback(); return; }
-          const elapsed = Math.max(0, scriptTts.webAudioOffsetAtMark + (ctx.currentTime - scriptTts.webAudioStartCtxTime) * scriptTts.webAudioRateAtMark);
-          onProgress(elapsed);
-        }, 120);
-      }
-    } else if (nextCtxTime < now + 0.015) {
-      const stallDelta = (now + 0.02) - nextCtxTime;
-      scriptTts.webAudioStartCtxTime += stallDelta;
-      nextCtxTime = now + 0.02;
-    }
-
-    src.start(nextCtxTime);
-    nextCtxTime += audioBuf.duration / activePlaybackRate;
-    scriptTts.streamNodes.push(src);
-    lastScheduledNode = src;
-    src.onended = () => {
-      const idx = scriptTts.streamNodes.indexOf(src);
-      if (idx !== -1) scriptTts.streamNodes.splice(idx, 1);
-      if (streamDone && src === lastScheduledNode && scriptTts.runId === runId) {
-        stopWebAudioPlayback();
-        if (onComplete) onComplete();
-      }
-    };
-  };
-
-  const flushPending = (force = false) => {
-    const minThreshold = startedPlayback ? chunkTargetBytes : preRollBytes;
-    if (!force && pendingBytes < minThreshold) return;
-    if (pendingBytes < 2) return;
-    const usableBytes = pendingBytes - (pendingBytes % 2);
-    const merged = new Uint8Array(usableBytes);
-    let offset = 0;
-    let carry = null;
-    for (const part of pendingParts) {
-      if (offset + part.byteLength <= usableBytes) {
-        merged.set(part, offset);
-        offset += part.byteLength;
-      } else {
-        const take = usableBytes - offset;
-        if (take > 0) {
-          merged.set(part.subarray(0, take), offset);
-          offset += take;
-        }
-        carry = part.subarray(take);
-      }
-    }
-    pendingParts = carry && carry.byteLength ? [carry] : [];
-    pendingBytes = carry ? carry.byteLength : 0;
-    schedulePcmBlock(merged);
-  };
-
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (scriptTts.runId !== runId) {
-        try { reader.cancel(); } catch (e) {}
-        return;
-      }
-      if (done) break;
-      if (!value || !value.byteLength) continue;
-
-      let chunk = value;
-      if (leftoverByte !== null) {
-        const joined = new Uint8Array(1 + chunk.byteLength);
-        joined[0] = leftoverByte;
-        joined.set(chunk, 1);
-        chunk = joined;
-        leftoverByte = null;
-      }
-      if (chunk.byteLength % 2 === 1) {
-        leftoverByte = chunk[chunk.byteLength - 1];
-        chunk = chunk.subarray(0, chunk.byteLength - 1);
-      }
-      if (!chunk.byteLength) continue;
-
-      allPcmParts.push(chunk);
-      totalPcmBytes += chunk.byteLength;
-      pendingParts.push(chunk);
-      pendingBytes += chunk.byteLength;
-      flushPending(false);
-    }
-
     if (scriptTts.runId !== runId) return;
-    streamDone = true;
-    flushPending(true);
-
-    if (totalPcmBytes < 2400) {
-      if (onError) onError(new Error('Incomplete audio stream'));
-      return;
-    }
-
-    // Save full concatenated WAV permanently in memory + Cache API so replays & seeking are 0ms instant!
-    const allPcm = new Uint8Array(totalPcmBytes);
-    let off = 0;
-    for (const p of allPcmParts) { allPcm.set(p, off); off += p.byteLength; }
-    const fullWav = buildWavFromPcmBytes(allPcm, sampleRate);
-    persistTtsBufferToCache(cacheText || cleanText, voiceId, fullWav);
-
-    // If the final node already finished before streamDone flipped, complete cleanly
-    if (!scriptTts.streamNodes.length && scriptTts.runId === runId) {
-      stopWebAudioPlayback();
-      if (onComplete) onComplete();
-    }
+    persistTtsBufferToCache(cacheText || cleanText, voiceId, wav);
+    player.end();
   } catch (err) {
     if (scriptTts.runId !== runId) return;
-    stopWebAudioPlayback();
-    if (onError) onError(err);
+    if (player) player.stop();
+    onError(err);
   }
+}
+
+/** the player for a story: the buttons, the marked sentence and the interviewer's mouth follow it through scriptTts */
+function scriptPlayer(ctx, sampleRate, runId, hooks) {
+  const p = voicePlayer({ ctx, out: getTtsOutputNode(ctx), sampleRate, rate: state.ttsRate, alive: () => scriptTts.runId === runId, nodes: scriptTts.streamNodes, ...hooks });
+  scriptTts.streamApplyRate = p.setRate;
+  return p;
 }
 
 function playBufferWithWebAudio(arrayBuffer, runId, onProgress, onEnd, onError) {
@@ -830,32 +603,9 @@ function playBufferWithWebAudio(arrayBuffer, runId, onProgress, onEnd, onError) 
     ctx.decodeAudioData(arrayBuffer.slice(0))
       .then((audioBuf) => {
         if (scriptTts.runId !== runId) return;
-        const src = ctx.createBufferSource();
-        src.buffer = audioBuf;
-        src.playbackRate.value = state.ttsRate;
-        src.connect(getTtsOutputNode(ctx));
-        scriptTts.webAudioSource = src;
-        scriptTts.webAudioStartCtxTime = ctx.currentTime;
-        scriptTts.webAudioOffsetAtMark = 0;
-        scriptTts.webAudioRateAtMark = state.ttsRate;
-        scriptTts.webAudioDuration = audioBuf.duration;
-        src.onended = () => {
-          if (scriptTts.webAudioSource !== src) return;
-          stopWebAudioPlayback();
-          if (scriptTts.runId !== runId) return;
-          if (onEnd) onEnd();
-        };
-        if (onProgress) {
-          scriptTts.webAudioTimer = setInterval(() => {
-            if (scriptTts.runId !== runId || !scriptTts.webAudioSource) {
-              stopWebAudioPlayback();
-              return;
-            }
-            const elapsed = scriptTts.webAudioOffsetAtMark + (ctx.currentTime - scriptTts.webAudioStartCtxTime) * scriptTts.webAudioRateAtMark;
-            onProgress(elapsed, scriptTts.webAudioDuration);
-          }, 100);
-        }
-        src.start(0);
+        const player = scriptPlayer(ctx, audioBuf.sampleRate, runId, { onProgress, onComplete: onEnd });
+        player.push(audioBuf.getChannelData(0));
+        player.end();
       })
       .catch((err) => {
         if (scriptTts.runId !== runId) return;
@@ -963,6 +713,7 @@ function getBestEnglishVoice() {
   return pool[0] || null;
 }
 
+/** the computer's own voice. It sounds nothing like a native speaker, so it is heard only when an interviewer's question would otherwise be silence */
 function speakWithDeviceFallback(text, onEnd, onError) {
   if (!('speechSynthesis' in window) || !text || !text.trim()) {
     if (onError) onError();
@@ -975,17 +726,12 @@ function speakWithDeviceFallback(text, onEnd, onError) {
     u.rate = state.ttsRate;
     const v = getBestEnglishVoice();
     if (v) u.voice = v;
-    u.onend = () => {
-      scriptTts.currentUtterance = null;
-      if (onEnd) onEnd();
-    };
+    u.onend = () => { if (onEnd) onEnd(); };
     u.onerror = (ev) => {
       const errCode = ev && ev.error ? String(ev.error) : '';
       if (errCode === 'interrupted' || errCode === 'canceled') return;
-      scriptTts.currentUtterance = null;
       if (onError) onError(ev);
     };
-    scriptTts.currentUtterance = u;
     window.speechSynthesis.speak(u);
   } catch (e) {
     if (onError) onError(e);
@@ -998,11 +744,6 @@ function speakShortSnippet(text) {
   primeTtsAudioOnGesture();
   stopScriptTts();
   const runId = ++scriptTts.runId;
-  const canRunOfflineLocal = typeof isLocalNeuralTtsPreferred === 'function' && isLocalNeuralTtsPreferred() && typeof localNeuralTts !== 'undefined' && localNeuralTts.status === 'ready';
-  if (state.ttsVoice === 'device' || (typeof navigator !== 'undefined' && navigator.onLine === false && !canRunOfflineLocal)) {
-    speakWithDeviceFallback(clean);
-    return;
-  }
   const voiceId = getTtsVoiceMeta(state.ttsVoice).id;
   const cacheKey = getEffectiveTtsCacheVoice(voiceId) + '::' + hashTtsKey(clean);
   if (ttsBufferCache.has(cacheKey)) {
@@ -1035,11 +776,7 @@ function speakShortSnippet(text) {
       onError: (err) => {
         if (scriptTts.runId !== runId || (err && err.name === 'AbortError')) return;
         scriptTts.abortCtrl = null;
-        if (err && err.status === 429) {
-          showToast('AI voice daily limit reached — retry shortly or switch to Device');
-        } else {
-          showToast('AI voice temporarily unavailable — retry or switch to Device');
-        }
+        showToast(voiceTrouble(err));
       }
     });
   });
@@ -1106,7 +843,6 @@ function stopScriptTts(skipDomSync = false, keepLast = false) {
     scriptTts.lastCharOffset = 0;
   }
   scriptTts.runId += 1;
-  if (scriptTts.deferTimer) { clearTimeout(scriptTts.deferTimer); scriptTts.deferTimer = null; }
   if (scriptTts.abortCtrl) {
     try { scriptTts.abortCtrl.abort(); } catch (e) {}
     scriptTts.abortCtrl = null;
@@ -1118,7 +854,6 @@ function stopScriptTts(skipDomSync = false, keepLast = false) {
   scriptTts.currentKey = null;
   scriptTts.startSentKey = null;
   scriptTts.startCharOffset = 0;
-  scriptTts.currentUtterance = null;
   scriptTts.storyId = null;
   scriptTts.containerId = null;
   scriptTts.queue = [];
@@ -1141,36 +876,6 @@ function stopScriptTts(skipDomSync = false, keepLast = false) {
     }
   } catch (e) {}
   if (wasActive && !skipDomSync) syncScriptTtsUiInPlace(prevContainer);
-}
-
-function speakDeviceQueueItem(runId) {
-  if (!scriptTts.active || scriptTts.runId !== runId) return;
-  if (scriptTts.index >= scriptTts.queue.length) {
-    stopScriptTts();
-    return;
-  }
-  const item = scriptTts.queue[scriptTts.index];
-  scriptTts.currentKey = item.mapKey;
-  scriptTts.loading = false;
-  syncScriptTtsUiInPlace(scriptTts.containerId);
-  const container = document.getElementById(scriptTts.containerId);
-  if (container) {
-    const el = container.querySelector('[data-sent-key="' + CSS.escape(item.mapKey) + '"]');
-    if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }
-  }
-  const speakText = (item.mapKey === scriptTts.startSentKey && scriptTts.startCharOffset > 0)
-    ? (item.text.slice(scriptTts.startCharOffset).trim() || item.text)
-    : item.text;
-  speakWithDeviceFallback(
-    speakText,
-    () => {
-      if (!scriptTts.active || scriptTts.runId !== runId) return;
-      if (scriptTts.singleSentence) { stopScriptTts(false, true); return; }
-      scriptTts.index += 1;
-      speakDeviceQueueItem(runId);
-    },
-    () => { if (scriptTts.active && scriptTts.runId === runId) stopScriptTts(); }
-  );
 }
 
 function playFullStoryNeural(story, plan, startIdx, containerId, single, runId, startCharOffset = 0) {
@@ -1357,11 +1062,7 @@ function playFullStoryNeural(story, plan, startIdx, containerId, single, runId, 
           if (err && err.name === 'AbortError') return;
           scriptTts.abortCtrl = null;
           stopScriptTts();
-          if (err && err.status === 429) {
-            showToast('AI voice quota reached — try again later or switch voice to Device');
-          } else {
-            showToast('Could not play AI voice — tap Play to retry');
-          }
+          showToast(voiceTrouble(err));
         }
       });
     });
@@ -1476,8 +1177,6 @@ function startScriptTts(story, startKey, containerId, forceSingle = null, startC
     return;
   }
 
-  const useDevice = state.ttsVoice === 'device' || (typeof navigator !== 'undefined' && navigator.onLine === false);
-  const wasBusy = Boolean(scriptTts.active || ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)));
   stopScriptTts(true);
   const runId = ++scriptTts.runId;
   scriptTts.active = true;
@@ -1491,18 +1190,7 @@ function startScriptTts(story, startKey, containerId, forceSingle = null, startC
   scriptTts.startCharOffset = charOff;
   syncScriptTtsUiInPlace(containerId);
 
-  if (useDevice) {
-    if (wasBusy) {
-      scriptTts.deferTimer = setTimeout(() => {
-        scriptTts.deferTimer = null;
-        speakDeviceQueueItem(runId);
-      }, 65);
-    } else {
-      speakDeviceQueueItem(runId);
-    }
-  } else {
-    playFullStoryNeural(story, plan, startIdx, containerId, single, runId, charOff);
-  }
+  playFullStoryNeural(story, plan, startIdx, containerId, single, runId, charOff);
 }
 
 // ==================== DISTRACTION-FREE SCRIPT RENDERER ====================
@@ -1527,10 +1215,7 @@ function renderAnnotatedScriptHtml(story, options = {}) {
   const hasManualOverrides = story.scriptLpMap && Object.keys(story.scriptLpMap).length > 0;
 
   const voiceMeta = getTtsVoiceMeta(state.ttsVoice);
-  const usingLocalTts = typeof isLocalNeuralTtsPreferred === 'function' && isLocalNeuralTtsPreferred();
-  const voiceBtnLabel = voiceMeta.id === 'device'
-    ? 'Device'
-    : (usingLocalTts ? ('Local · ' + voiceMeta.short) : ('Cloud · ' + voiceMeta.short));
+  const voiceBtnLabel = (isLocalNeuralTtsPreferred() ? 'Offline · ' : '') + voiceMeta.short;
   // Single sleek transport bar (Audio + Voice + Shadow Mode + Speed + LP Underline Toggle + Copy)
   const toolbarHtml = `
     <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3" style="border-color: var(--border);">

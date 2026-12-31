@@ -1178,7 +1178,6 @@ document.getElementById('ai-chat-form').addEventListener('submit', async (e) => 
   const userMessage = input.value.trim();
   if (!userMessage) return;
 
-  const workerUrl = getWorkerUrlOrDefault();
   const targetId = getAiTargetStoryId();
   const healthDirective = activeHealthUpgradeContext ? [
     '',
@@ -1226,11 +1225,7 @@ document.getElementById('ai-chat-form').addEventListener('submit', async (e) => 
   let streamFinishReason = '';
 
   try {
-    const response = await fetch(workerUrl + '/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
+    const response = await askAi('/chat', {
         plainText: true,
         stream: true,
         systemInstruction: { parts: [{ text: systemContent }] },
@@ -1241,8 +1236,8 @@ document.getElementById('ai-chat-form').addEventListener('submit', async (e) => 
           })),
           { role: 'user', parts: [{ text: userMessage }] }
         ]
-      })
-    });
+    }, { signal: controller.signal, tries: 4, each: 60000, onWait: (s, n, of) => { if (requestId === aiChatRequestId) status.textContent = aiWaitLine(s, n, of); } });
+    if (requestId === aiChatRequestId) status.textContent = '';
     if (requestId !== aiChatRequestId) return;
 
     const ctype = (response.headers.get('Content-Type') || '').toLowerCase();
@@ -1674,16 +1669,11 @@ async function toggleAiChatVoiceInput() {
       aiChatMic.transcribeCtrl = ctrl;
       try {
         const audioBase64 = await blobToBase64(blob);
-        const res = await fetch(getWorkerUrlOrDefault() + '/transcribe', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: ctrl.signal,
-          body: JSON.stringify({
+        const res = await askAi('/transcribe', {
             audioBase64,
             mimeType: normalizeRecordedMime(blob.type || rec.mimeType || mime),
             langHint: langMeta.id
-          })
-        });
+        }, { signal: ctrl.signal, tries: 4, onWait: (s, n, of) => { if (status) status.textContent = aiWaitLine(s, n, of); } });
         if (aiChatMic.sessionId !== mySession) return;
         const data = await res.json().catch(() => null);
         if (!res.ok || !data || !data.text) throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));

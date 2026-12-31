@@ -29,9 +29,10 @@ uniform vec4 uShadowTexel;   // world size of a texel, per cascade; the first is
 uniform vec4 uGlowRect;      // xz origin, inverse size
 uniform vec4 uFog;           // density, falloff, mist density, mist top
 uniform vec4 uCloudSh;       // offset xz, scale, strength
-uniform float uTime, uNight, uSnow, uSunSoft, uFr;
+uniform float uTime, uNight, uSnow, uSunSoft, uFr, uMip;
 uniform vec4 uChat;                                            // the one we are talking to: where the face is, and how far that light is up
 uniform vec4 uLit;                                             // how bright a thing must be to look white right now, and whether the lamps of the room are lit
+uniform vec4 uGan, uGanD;                                      // the lamp one carries: where it is and how brightly it burns; which way it points, and the cosine of its edge
 uniform vec4 uRoomP[ROOMS], uRoomS[ROOMS], uRoomE[ROOMS];      // the rooms that stand open: x, z, cos, sin; half width, floor, half depth, height; how far their light is lifted for an eye outside, up to what, how far the front is out of the way, how much light falls into the street
 uniform vec4 uRoomO; uniform int uRoomN;                      // a circle round them all (centre, radius squared, the same with the street before them), how many
 uniform highp sampler2D uRooms;                               // one row each: what ceiling and floor throw back, then its windows as glowing rectangles, then its lamps
@@ -90,7 +91,7 @@ float softSun(vec3 p, vec2 uv, vec2 o, float tx, float zb){
 #endif
 #endif
 float sunShadow(vec3 wp, vec3 n){
-  float ndl = clamp(dot(n, uSunDir), 0., 1.), held = 1., k = 0.; bool tight = uShadowTexel[0] < 0.;
+  float ndl = clamp(dot(n, uSunDir), 0., 1.), lit = 0., left = 1.; bool tight = uShadowTexel[0] < 0.;
   for (int i = 0; i < 4; i++) {
     float tx = abs(uShadowTexel[i]);
     vec3 p = (uShadowM[i] * vec4(wp + n * tx * (1.2 + 2.2 * (1. - ndl)), 1.)).xyz;
@@ -103,11 +104,10 @@ float sunShadow(vec3 wp, vec3 n){
       if (i == 0 && tight) s = softSun(p, uv, o, tx, zb); else
 #endif
       if (i < 2) s = pcf(uv, p.z - zb, o + 2.5/4096., o + .5 - 2.5/4096.); else { const vec2 g = vec2(.75, -.75) / 4096.; float z = p.z - zb; s = .25 * (texture(uShadow, vec3(uv + g.xx, z)) + texture(uShadow, vec3(uv + g.xy, z)) + texture(uShadow, vec3(uv + g.yx, z)) + texture(uShadow, vec3(uv + g.yy, z))); }
-      if (i == 3) s = mix(s, 1., smoothstep(.82, .985, e)); if (i == 0 && tight) { k = smoothstep(.70, .96, e); if (k <= 0.) return s; held = s; continue; }
-      return mix(held, s, i > 0 && k > 0. ? k : 1.);
+      if (i == 3) s = mix(s, 1., smoothstep(.82, .985, e)); float k = i == 0 && tight ? smoothstep(.70, .96, e) : i < 3 ? smoothstep(.90, .98, e) : 0.; lit += left * (1. - k) * s; left *= k; if (left < .004) return lit;      // one map melts into the next: a line where it stopped would wander over roofs and trees with every step
     }
   }
-  return mix(held, 1., k);
+  return lit + left;
 }
 /** is the sun out at this place, give or take a hand's breadth: four looks at the first of the wider maps that holds it */
 float sunAbout(vec3 wp){ for (int i = uShadowTexel[0] < 0. ? 1 : 0; i < 4; i++) { vec3 p = (uShadowM[i] * vec4(wp, 1.)).xyz; vec2 q = abs(p.xy); if (max(q.x, q.y) < .97 && p.z < 1.) { vec2 uv = p.xy * .25 + .25 + vec2(float(i & 1), float(i >> 1)) * .5; const vec2 g = vec2(1.5, -1.5) / 4096.; float z = p.z - .0004; return .25 * (texture(uShadow, vec3(uv + g.xx, z)) + texture(uShadow, vec3(uv + g.xy, z)) + texture(uShadow, vec3(uv + g.yx, z)) + texture(uShadow, vec3(uv + g.yy, z))); } } return 1.; }
@@ -182,6 +182,8 @@ float gOpen = -1.;
 float opened(vec3 wp){ if (gOpen < 0.) gOpen = mix(sunAbout(wp + uSunDir * .95) * cloudShade(wp), 1., smoothstep(.2, .4, uKey)); return gOpen; }
 /** the light held up to whoever we are talking to: soft, from beside us and a little above, and a paler one behind the shoulder */
 vec3 held(vec3 wp, vec3 n){ if (uChat.w < .01) return vec3(0.); float k = uChat.w * smoothstep(1.20, .30, distance(wp, uChat.xyz)); if (k < .005) return vec3(0.); vec3 to = normalize(uCam - uChat.xyz), sd = normalize(vec3(to.z, 0., -to.x)); float a = clamp(dot(n, normalize(to * .60 + sd * .62 + vec3(0., .50, 0.))) * .74 + .26, 0., 1.), b = max(dot(n, normalize(vec3(0., .42, 0.) - to * .70 - sd * .60)), 0.); return (a * a * vec3(1.02, .93, .82) * .62 + b * vec3(.86, .93, 1.) * .50) * uLit.x * k; }
+/** the round pool of light from the lamp in one's belt. It has no shadows of its own; what lies behind a wall is far enough down the beam to pass */
+vec3 gando(vec3 wp, vec3 n){ if (uGan.w < .004) return vec3(0.); vec3 d = uGan.xyz - wp; float r = length(d); if (r > 60.) return vec3(0.); d /= max(r, .05); float c = dot(-d, uGanD.xyz), k = smoothstep(uGanD.w, .965, c) * (.80 + .20 * smoothstep(.955, .975, c) * smoothstep(.992, .975, c)) * smoothstep(60., 26., r); return vec3(1., .71, .41) * (uGan.w * k * clamp(dot(n, d) * .56 + .44, 0., 1.) * 11. / (1. + r * r * .011) * uLit.x); }
 #ifndef SHEEN
 #define SHEEN 1.   /* leaves turn every way at once: a crown never shines at a low sun as a wall or a sheet of paper does. See flora.js */
 #endif
@@ -194,7 +196,7 @@ vec3 shade(vec3 alb, float rough, float metal, float ao, vec3 n, vec3 v, vec3 wp
   float vis = .25 / ((nv * (1. - k) + k) * (max(nl, 0.) * (1. - k) + k));
   vec3 F = f0 + (1. - f0) * pow(1. - vh, 5.);
   vec3 sun = uSunCol * sh;
-  vec3 c = sun * (dif * wrap / PI + F * SHEEN * min(ggx(a2, nh) * vis, 40.) * max(nl, 0.)) + held(wp, n) * dif * (1. - .55 * smoothstep(.22, .75, lum(dif))) * ao;
+  vec3 c = sun * (dif * wrap / PI + F * SHEEN * min(ggx(a2, nh) * vis, 40.) * max(nl, 0.)) + (held(wp, n) * (1. - .55 * smoothstep(.22, .75, lum(dif))) + (in_ ? vec3(0.) : gando(wp, n))) * dif * ao;
   c += sun * dif * (abs(trans - .5) < .01 ? vec3(1.04, 1., .88) : vec3(1.05, 1.1, .55)) * trans * pow(clamp(dot(-v, normalize(l + n * .35)), 0., 1.), 3.) * .55 / PI;
   if (in_) {
     c += roomLight(wp, n) * dif * ao; vec3 r = reflect(-v, n); float fr = pow(1. - nv, 5.); c += roomMirror(wp, r, rough) * mix(f0, max(f0, vec3(1. - rough)), fr) * mix(1., ao, .6); return c;
@@ -261,4 +263,6 @@ export const PAPER = /* glsl */`vec3 oiled(vec2 w, vec3 dye, float ao, vec3 n, v
   if (sn > .004) { if (n.y > 0.) c = mix(c, shade(vec3(.64, .68, .74), .78, 0., ao, normalize(mix(g, n, .6)), v, wp, 0.), sn); thru *= 1. - .82 * sn; }   /* snow on the paper: white from above, dark from below */
   return c + max(deep, 0.) * thru * .62 * mix(1., .16, smoothstep(.0040 + aa, max(.0030 - aa, 0.), abs(x) * s) * min(1., .007 / aa)) * mix(.74, 1.16, fib) * mix(.9, 1.08, fine); }`;
 export const CUTAWAY = /* glsl */`float cutaway(vec3 wp, float L){ vec2 o = wp.xz - uRoomO.xy; if (dot(o, o) > uRoomO.w) return 0.; for (int i = 0; i < uRoomN; i++) { vec4 s = uRoomS[i]; vec3 q = inRoom(i, wp); float z = q.z - s.z; if (abs(q.x) > s.x || q.y < -.5 || z < -2. * s.z || z > 1.2) continue; if (z < .03 ? q.y < s.w : z < .36 ? q.y < min(s.w + .02, 2.62) : z < .62 ? q.y < 1.2 || L == 15. && q.y < 2.6 : L == 15. && q.y < 2.6) return uRoomE[i].z; } return 0.; }`;
-export const SURFACE = `precision highp float;\nprecision highp sampler2DArray;\n${ENVMAP}${NOISE}${LIGHT_UNIFORMS}${LIGHTING}`;
+/** a picture on a surface, read as finely as the canvas shows it: the scene is drawn with fewer points, and the frames that follow bring in what lies between them */
+const PIC = `vec4 pic(sampler2DArray s, vec3 u){ return texture(s, u, uMip); }`;
+export const SURFACE = `precision highp float;\nprecision highp sampler2DArray;\n${ENVMAP}${NOISE}${LIGHT_UNIFORMS}${PIC}${LIGHTING}`;

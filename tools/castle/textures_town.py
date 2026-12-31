@@ -245,11 +245,7 @@ def namako():
     c = np.where((d < .115)[..., None], pl, tile); cav = cavity(h, (3, 8), 30)
     return c * (.7 + .3 * cav)[..., None], normal(blur(h, .8), N / 1.2), np.where(d < .115, .85, .5), cav, None
 
-@layer
-def cloth():
-    w = .5 + .25 * np.sin(u * 2 * np.pi * 256) + .25 * np.sin(v * 2 * np.pi * 256)
-    c = np.ones((N, N, 3), np.float32) * (.86 + .06 * w + .08 * noise(161, 2, 40))[..., None]
-    return c, normal((noise(162, 2, 7, 1.8, ax=1.6, ay=.6) - .5) * .013 + (w - .5) * .0005, N / 1.), .92, None, None
+# the layer `cloth` is made by linen.py
 
 @layer
 def metal():

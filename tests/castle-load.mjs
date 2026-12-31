@@ -1,5 +1,6 @@
 // The castle town's rules, words and screens (js/17 … js/27) without a page. They run here exactly as they ship; a page that is not there answers every question and does nothing.
 // const { X, ctx, fresh, practise, live } = loadCastle();  X holds every function and table by name
+// The scripts of the practice screens can be loaded with it: loadCastle(page, ['04-speech-coach.js']).
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -23,17 +24,17 @@ export function paperPage() {
   const el = id => all.get(id) || all.set(id, element({ id })).get(id); return { el, document: new Proxy({ getElementById: el, querySelectorAll: () => [], hidden: false }, { get: (o, k) => k in o ? o[k] : nobody() }) };
 }
 
-/** page: what of a browser there is, over the nothing there is otherwise */
-export function loadCastle(page = {}) {
-  const src = SCRIPTS.map(f => CODE[f]).join('\n'), names = [...new Set(namesIn(src))], helper = (f, n) => new RegExp(`^function ${n}\\([\\s\\S]*?^\\}`, 'm').exec(read('js/' + f))[0];
+/** page: what of a browser there is, over the nothing there is otherwise. more: scripts of the site that are wanted as well, with the registry they sign up in */
+export function loadCastle(page = {}, more = []) {
+  const src = [...more.length ? [/^const SB = \{[\s\S]*?^\};/m.exec(read('js/02-vault-state.js'))[0]] : [], ...SCRIPTS.map(f => CODE[f]), ...more.map(f => read('js/' + f))].join('\n'), names = [...new Set(namesIn(src))], helper = (f, n) => new RegExp(`^function ${n}\\([\\s\\S]*?^\\}`, 'm').exec(read('js/' + f))[0];
   const ctx = vm.createContext({ state: { stories: [], mastery: {}, castleTown: null, view: 'castle' }, savePersisted() {}, console, Date, Math, JSON, URL, performance, setTimeout, clearTimeout, setInterval, clearInterval, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, addEventListener() {}, matchMedia: () => ({ matches: true, addEventListener() {} }), innerWidth: 1280, innerHeight: 800, SB: nobody(), document: nobody(), navigator: nobody(), localStorage: nobody(), ...page });
   ctx.window = ctx; vm.runInContext(`${helper('09-backup-shortcuts.js', 'stripProtoKeys')}\n${helper('02-vault-state.js', 'escapeHtml')}\n${src}\nthis.X = {${names.join(',')}}`, ctx, { filename: 'castle.js' });
   const X = ctx.X; ctx.onCastlePracticed = undefined;   // what the practice screen does with the good news belongs to the page
   ctx.state.stories = Array.from({ length: 14 }, (_, i) => ({ id: 'S' + (i + 1), title: 'Story ' + (i + 1), practiceHistory: [] }));
   const fresh = () => ctx.state.castleTown = X.createDefaultCastleTownState(ctx.state.stories, {}, []);
   const practise = (ct, kind = 'drill', o = {}) => X.awardCastlePractice(kind, Object.assign({ storyId: ct.wish ? ct.wish.storyId : 'S' + (1 + ct.steps % 14), storyTitle: 'Story', level: 1, score: 80 }, o));
-  /** the town after n practices of a lord who spends sensibly, played the way the demo page plays it (tools/castle/demo.js) and with its made-up stories and questions */
-  const live = n => { if (!ctx.castleDemo) { ctx.bootAppWithPayload = p => { Object.assign(ctx.state, { stories: p.DEFAULT_STORIES, castleTown: null }); ctx.BLIND_PROMPTS = p.BLIND_PROMPTS; X.ensureCastleTownState(); }; vm.runInContext(read('tools/castle/demo.js'), ctx); } ctx.castleDemo({ practise: n }); return X.ensureCastleTownState(); };
+  /** the town after n practices of a lord who spends sensibly, played the way the demo page plays it (js/35-demo.js), with its made-up stories and questions and with the check-up of the stories (js/11), which decides what the townspeople ask for */
+  const live = n => { if (!ctx.castleDemo) { ctx.bootAppWithPayload = p => { Object.assign(ctx.state, { stories: p.DEFAULT_STORIES, castleTown: null }); ctx.BLIND_PROMPTS = p.BLIND_PROMPTS; X.ensureCastleTownState(); }; vm.runInContext((ctx.computeLocalPortfolioHealth ? [] : ['01-constants', '11-health-checkup']).concat('35-demo').map(f => read(`js/${f}.js`)).join('\n'), ctx); } ctx.castleDemo({ practise: n }); return X.ensureCastleTownState(); };
   return { X, ctx, names, fresh, practise, live };
 }
 

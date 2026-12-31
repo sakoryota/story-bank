@@ -144,10 +144,11 @@ function savePersisted(opts = {}) {
       langMode: state.langMode,
       ttsRate: state.ttsRate,
       ttsVoice: state.ttsVoice,
-      ttsEngine: state.ttsEngine || 'local',
+      ttsEngine: state.ttsEngine,
       rnnoiseOn: state.rnnoiseOn !== false,
       ttsShadowMode: state.ttsShadowMode,
       drillMicOn: state.drillMicOn,
+      drillAid: state.drillAid,
       stories: state.stories,
       tmay: state.tmay,
       mastery: state.mastery,
@@ -235,9 +236,10 @@ const TTS_VOICES = [
   { id: 'Puck', short: 'Puck', label: 'Puck (Male · Warm)' },
   { id: 'Orus', short: 'Orus', label: 'Orus (Male · Crisp)' },
   { id: 'Fenrir', short: 'Fenrir', label: 'Fenrir (Male · Confident)' },
+  { id: 'Umbriel', short: 'Umbriel', label: 'Umbriel (Male · Easy-going)' },
   { id: 'Kore', short: 'Kore', label: 'Kore (Female · Clear)' },
   { id: 'Aoede', short: 'Aoede', label: 'Aoede (Female · Natural)' },
-  { id: 'device', short: 'Device', label: 'Device (Offline fallback)' }
+  { id: 'Zephyr', short: 'Zephyr', label: 'Zephyr (Female · Bright)' }
 ];
 const TTS_AUDIO_CACHE_NAME = 'story-bank-tts-audio-v1';
 const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -291,7 +293,7 @@ const state = {
   scriptEditLines: false,
   ttsRate: 0.95,
   ttsVoice: 'Charon',
-  ttsEngine: 'local', // 'local' (Kokoro-82M C++/WASM $0) | 'cloud' (Gemini HD)
+  ttsEngine: 'cloud', // 'cloud' (natural voice by Gemini) | 'offline' (Kokoro on this device)
   rnnoiseOn: true,    // Studio C/WASM RNNoise AudioWorklet denoiser
   ttsShadowMode: false, // false=Play All, true=1-Sentence Shadow
   editStashedAngles: null,
@@ -301,7 +303,8 @@ const state = {
   drillWeakOnly: false,
   drillMicOn: true,
   drillPickedStoryId: null,
-  drillPeekSpine: false,
+  drillAid: 'stuck', // what helps while speaking: 'stuck' | 'beats' | 'script' (js/32)
+  drillStuck: null, // the lines that were needed in the answer just given
   drillQueue: [],
   drillSessionTotal: 6,
   drillSessionDone: 0,
@@ -352,13 +355,15 @@ const SB = {
     onLockDomClear: [],
     onLangChange: [],
     onDataSynced: [],
+    onUnlock: [], // the passphrase has given its key (syncSession.encKey)
     modalIds: []
   },
-  registerFeature({ onLockPre, onLockDomClear, onLangChange, onDataSynced, modalId } = {}) {
+  registerFeature({ onLockPre, onLockDomClear, onLangChange, onDataSynced, onUnlock, modalId } = {}) {
     if (typeof onLockPre === 'function') this.hooks.onLockPre.push(onLockPre);
     if (typeof onLockDomClear === 'function') this.hooks.onLockDomClear.push(onLockDomClear);
     if (typeof onLangChange === 'function') this.hooks.onLangChange.push(onLangChange);
     if (typeof onDataSynced === 'function') this.hooks.onDataSynced.push(onDataSynced);
+    if (typeof onUnlock === 'function') this.hooks.onUnlock.push(onUnlock);
     if (typeof modalId === 'string' && modalId && !this.hooks.modalIds.includes(modalId)) {
       this.hooks.modalIds.push(modalId);
     }

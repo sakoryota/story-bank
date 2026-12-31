@@ -1,6 +1,9 @@
 // Worker configuration, model lists, limits, and VR interviewer personas.
 
-export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+// Asked in this order. When one is overloaded ("This model is currently experiencing high demand") the next one answers instead.
+export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
+export const GEMINI_BUSY = new Set([429, 500, 503, 504]);
+export const MIN_TRY_MS = 6000;
 
 export const GEMINI_TTS_MODELS = [
   'gemini-3.8-flash-lite-tts',

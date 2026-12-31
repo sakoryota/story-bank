@@ -11,17 +11,17 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const W = +arg('w', 1440), H = +arg('h', 900), DPR = +arg('dpr', 1), OUT = arg('out', process.env.SHOT_OUT || os.tmpdir());
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.mjs': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.gz': 'application/octet-stream', '.bin': 'application/octet-stream' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.mjs': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.m4a': 'audio/mp4', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.gz': 'application/octet-stream', '.bin': 'application/octet-stream' };
 
 export function serve(root, port = 0, transform) {
   const server = http.createServer((req, res) => {
     const u = decodeURIComponent((req.url || '/').split('?')[0]);
-    const fp = path.join(root, u === '/' ? 'index.html' : u);
+    const fp = path.join(root, u.endsWith('/') ? u + 'index.html' : u);
     if (!fp.startsWith(root) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) { res.writeHead(404); return res.end('404'); }
     const type = MIME[path.extname(fp)] || 'application/octet-stream';
     const size = fs.statSync(fp).size;
     const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
-    if (transform && fp.endsWith('index.html')) {
+    if (transform && fp === path.join(root, 'index.html')) {
       res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
       return res.end(transform(fs.readFileSync(fp, 'utf8')));
     }
@@ -51,9 +51,10 @@ export async function launch({ w = W, h = H, dpr = DPR } = {}) {
   }
   const ws = new WebSocket(wsUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
-  let seq = 0; const pending = new Map(); const logs = [];
+  let seq = 0; const pending = new Map(); const logs = [], page = { hear: null };      // hear(method, params): every event of the browser, for whoever wants them
   ws.onmessage = ev => {
     const d = JSON.parse(ev.data);
+    if (d.method && page.hear) page.hear(d.method, d.params);
     if (d.id && pending.has(d.id)) { const p = pending.get(d.id); pending.delete(d.id); d.error ? p.rej(new Error(d.error.message)) : p.res(d.result); }
     if (d.method === 'Runtime.consoleAPICalled') logs.push(`[${d.params.type}] ` + d.params.args.map(a => a.value ?? a.description ?? '').join(' '));
     if (d.method === 'Runtime.exceptionThrown') logs.push('[EXCEPTION] ' + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text));
@@ -68,7 +69,7 @@ export async function launch({ w = W, h = H, dpr = DPR } = {}) {
     return r.result?.value;
   };
   const close = () => { try { ws.close(); } catch { /* closed */ } chrome.kill('SIGKILL'); setTimeout(() => fs.rmSync(prof, { recursive: true, force: true }), 300); };
-  return { send, js, logs, close };
+  return Object.assign(page, { send, js, logs, close });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

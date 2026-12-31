@@ -234,6 +234,7 @@ function renderHealthView() {
       metaLineEl.textContent = en ? 'AI checkup not yet run — local diagnostics shown below.' : 'AI診断は未実行です（まずはローカル即時診断を表示中）。';
     }
   }
+  document.getElementById('health-gold').textContent = healthGoldText();
   if (runBtn) runBtn.disabled = state.healthRunning;
   if (runLbl) {
     runLbl.textContent = state.healthRunning
@@ -433,6 +434,7 @@ function renderHealthView() {
       const badges = [];
       if (redundant) badges.push('<span class="pillar-terra-chip rounded-full border px-2 py-0.5 text-[10px] font-semibold">' + escapeHtml(en ? 'Intro Overlap' : '冒頭重複') + '</span>');
       if (ac) badges.push('<span class="surface-subtle tabular rounded-full border px-2 py-0.5 text-[10px] font-semibold ink-secondary">' + escapeHtml((en ? 'Imagery ' : 'イメージ ') + ac.imageryScore) + '</span>');
+      if (ac) badges.push('<span class="surface-subtle tabular rounded-full border px-2 py-0.5 text-[10px] font-semibold ink-secondary">' + escapeHtml((en ? 'Instant scan ' : '即時診断 ') + m.localScore) + '</span>');
       badges.push('<span class="surface-subtle tabular rounded-full border px-2 py-0.5 text-[10px] font-semibold ink-secondary">I: ' + m.iPct + '%</span>');
       badges.push('<span class="surface-subtle tabular rounded-full border px-2 py-0.5 text-[10px] font-semibold ink-secondary">' + m.wordCount + 'w</span>');
       if (m.barePercents.length) badges.push('<span class="pillar-terra-chip rounded-full border px-2 py-0.5 text-[10px] font-semibold">' + escapeHtml(en ? 'Bare %' : '分母なし%') + '</span>');
@@ -483,7 +485,6 @@ function renderHealthView() {
 
 async function runAiHealthCheckup() {
   if (state.healthRunning || !state.stories.length) return;
-  const workerUrl = getWorkerUrlOrDefault();
   const statusEl = document.getElementById('health-ai-status');
   state.healthRunning = true;
   if (statusEl) statusEl.textContent = state.langMode === 'en' ? 'Auditing all stories as a 5-round loop…' : '全ストーリーを5ラウンド連続面接として診断中…';
@@ -493,7 +494,6 @@ async function runAiHealthCheckup() {
   state.healthRunning = true;
   const ctrl = new AbortController();
   healthAuditController = ctrl;
-  const timeoutTimer = setTimeout(() => ctrl.abort(), 50000);
 
   // Project only auditable fields (omit private memos, practiceHistory, scriptLpMap)
   const projectedStories = state.stories.map(s => ({
@@ -510,15 +510,10 @@ async function runAiHealthCheckup() {
   }));
 
   try {
-    const res = await fetch(workerUrl + '/health-audit', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: ctrl.signal,
-      body: JSON.stringify({
+    const res = await askAi('/health-audit', {
         langMode: state.langMode,
         stories: projectedStories
-      })
-    });
+    }, { signal: ctrl.signal, tries: 5, each: 60000, onWait: (s, n, of) => { if (statusEl) statusEl.textContent = aiWaitLine(s, n, of); } });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
@@ -526,8 +521,10 @@ async function runAiHealthCheckup() {
     const parsed = JSON.parse(data.text);
     const sanitized = sanitizeHealthAuditData(parsed);
     if (!sanitized) throw new Error('Incomplete health audit payload');
+    const work = auditWork(state.healthAudit, sanitized);
     state.healthAudit = sanitized;
     savePersisted();
+    if (typeof awardCastlePractice === 'function') awardCastlePractice('audited', work);
     if (statusEl) statusEl.textContent = '';
     showToast(state.langMode === 'en' ? ('Health Checkup complete: Grade ' + sanitized.overallGrade) : ('健康診断完了：総合評価 ' + sanitized.overallGrade));
   } catch (err) {
@@ -541,7 +538,6 @@ async function runAiHealthCheckup() {
     if (statusEl) statusEl.textContent = msg;
     showToast('Health Checkup failed: ' + msg);
   } finally {
-    clearTimeout(timeoutTimer);
     if (healthAuditController === ctrl) healthAuditController = null;
     state.healthRunning = false;
     renderHealthView();

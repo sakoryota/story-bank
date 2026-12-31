@@ -365,7 +365,7 @@ function buildLocalSyncBundle() {
     langMode: state.langMode,
     ttsRate: state.ttsRate,
     ttsVoice: state.ttsVoice,
-    ttsEngine: state.ttsEngine || 'local',
+    ttsEngine: state.ttsEngine,
     rnnoiseOn: state.rnnoiseOn !== false
   };
 }
@@ -477,8 +477,8 @@ function applySyncBundleToLocal(bundle, newRev, { broadcast = true, keepDirty = 
     if (lbl) lbl.textContent = state.langMode === 'bilingual' ? 'EN + JP' : 'EN Only';
   }
   if (data.ttsRate) state.ttsRate = data.ttsRate;
-  if (data.ttsVoice) state.ttsVoice = data.ttsVoice;
-  if (data.ttsEngine) state.ttsEngine = data.ttsEngine;
+  if (data.ttsVoice) state.ttsVoice = getTtsVoiceMeta(data.ttsVoice).id;
+  if (data.ttsEngine) state.ttsEngine = ttsEngineOf(data.ttsEngine);
   if (typeof data.rnnoiseOn === 'boolean') state.rnnoiseOn = data.rnnoiseOn;
 
   if (Array.isArray(bundle && bundle.aiChatSessions)) {
@@ -937,6 +937,7 @@ async function initSyncSessionFromPassphrase(passphrase) {
     syncSession.authToken = creds.authToken;
     syncSession.paused = false;
     syncMeta = loadSyncMeta();
+    SB.runHooks('onUnlock');
     if (typeof BroadcastChannel !== 'undefined' && !syncSession.broadcast) {
       syncSession.broadcast = new BroadcastChannel(SYNC_BROADCAST_NAME);
       syncSession.broadcast.onmessage = (ev) => {

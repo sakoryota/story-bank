@@ -6,8 +6,8 @@ import faces as Fa
 HEAD, FALL, LEFT, RIGHT = 113, 125, 126, 127                  # turns with the head; hangs from it; the two edges of a single hair on it: js/castle/folk.js
 # the hairline of one side, from the middle of the brow round the ear to the nape
 AROUND = [(1.10, .385), (1.185, .285), (1.27, .155), (1.345, .035), (1.405, -.055), (1.46, -.085), (1.515, -.045), (1.56, .05), (1.60, .18), (1.66, .305), (1.74, .335), (1.82, .315), (1.89, .20), (1.94, .02), (2.02, -.14), (2.18, -.31), (2.40, -.43), (2.66, -.50), (2.90, -.49), (3.05, -.46), (np.pi, -.455)]
-MAN = [(0, .800), (.12, .820), (.34, .880), (.52, .885), (.66, .815), (.78, .700), (.90, .575), (1.00, .470)] + AROUND
-WOMAN = [(0, .765), (.07, .785), (.20, .820), (.38, .830), (.54, .770), (.68, .680), (.80, .590), (.92, .500), (1.02, .430)] + AROUND
+MAN = [(0, .715), (.12, .735), (.34, .800), (.52, .812), (.66, .760), (.78, .665), (.90, .555), (1.00, .462)] + AROUND
+WOMAN = [(0, .700), (.07, .718), (.20, .752), (.38, .765), (.54, .722), (.68, .648), (.80, .570), (.92, .490), (1.02, .426)] + AROUND
 # hair that is drawn straight back passes above the ear; what grows before it is short and lies by itself (temple)
 CLEAR = [(1.09, .400), (1.17, .352), (1.27, .330), (1.40, .345), (1.53, .378), (1.65, .398), (1.76, .378), (1.845, .305), (1.905, .185), (1.955, .02), (2.03, -.14), (2.18, -.31), (2.40, -.43), (2.66, -.50), (2.90, -.49), (3.05, -.46), (np.pi, -.455)]
 MAN_, WOMAN_ = MAN[:8] + CLEAR, WOMAN[:9] + CLEAR
@@ -19,13 +19,8 @@ def arc(line, n=500):
     for _ in range(12): q[1:-1] = (q[:-2] + 2 * q[1:-1] + q[2:]) / 4
     L = np.concatenate([[0], np.cumsum(np.hypot(np.diff(q[:, 0]) * np.cos((q[1:, 1] + q[:-1, 1]) / 2), np.diff(q[:, 1])))]) * .1; s = np.linspace(0, L[-1], n); return np.interp(s, L, q[:, 0]), np.interp(s, L, q[:, 1]), s
 def scalp(D, who, fill=0.):
-    """how far from the middle of the head the skin lies that hair grows on: the skull, and at the nape the neck, which stands out further there. fill: how far the hair bridges the hollow between the two"""
-    from figures import LAST; D = np.asarray(D, float); R = Fa.cast(D, Fa.WHO[who], True); B, hs = LAST.get('B'), LAST.get('hs'); at_ = (D[..., 1] < .10) & (D[..., 2] < .25)
-    if B is None or not at_.any(): return R
-    d = D[at_]; o = C * hs + V(0, 1.44 * (1 - hs) + UP, 0); lo, hi = np.zeros(len(d)), np.full(len(d), .17)
-    for _ in range(20):
-        r = (lo + hi) / 2; P = o + d * (r * hs)[:, None]; y = P[:, 1]; cx, cz, rx, rz, _p = (np.interp(y, B.y, v) for v in B.r); q = B.pos(np.arctan2((P[:, 0] - cx) / rx, (P[:, 2] - cz) / rz), np.clip(y, B.y[0], 1.520)); in_ = np.hypot(P[:, 0] - cx, P[:, 2] - cz) < np.hypot(q[:, 0] - cx, q[:, 2] - cz) - .05 * sst(1.505, 1.600, y); lo, hi = np.where(in_, r, lo), np.where(in_, hi, r)
-    a, b = R[at_], lo; k = .040 if who == 'f' else .018; R = R.copy(); R[at_] = np.maximum(a, b) + np.broadcast_to(fill, R.shape)[at_] * np.maximum(1 - np.abs(a - b) / k, 0) ** 2 * k / 4; return R
+    """how far from the middle of the head the skin lies that hair grows on, skull and nape. fill: how far the hair bridges the hollow between the two"""
+    D = np.asarray(D, float); return Fa.cast(D, Fa.WHO[who], True) + fill * (.010 if who == 'f' else .0045) * bell(np.arcsin(np.clip(D[..., 1], -1, 1)) + .62, .28) * sst(.10, -.50, D[..., 2])
 def between(a, b, t):
     """along the great circle from a to b"""
     o = np.arccos(np.clip((a * b).sum(-1, keepdims=True), -.9999, .9999)); return (np.sin((1 - t) * o) * a + np.sin(t * o) * b) / np.sin(o)
@@ -164,18 +159,28 @@ def fringe(m, pal, who, seed, part=0., sides=((-1, 5), (1, 5)), reach=(.40, .95)
             for z, j in ((r.uniform(.70, 1.30), 1.), (r.uniform(.28, .50), 1.9)): k = z * w; lock(m, path(s, (i + r.uniform(.2, .8)) / n, j), (k * .5, k, k * .96, k * .66, k * .32, .0003), pal, thick=.26, n=6, rows=16, over=.30)
         loose(m, pal, [path(s, r.uniform(-.1, 1.1), 1.8) for _ in range(hairs * n // 5)], seed + 7 * s + 20)
 def wisps(m, pal, k=1., seed=2, who='m'): sidelocks(m, pal, who, 2, (.038 * k, .070 * k), .0021, seed, hairs=7)
+def forelocks(m, pal, who, seed, sides=((1, 3), (-1, 2)), end=(.30, .52), w=.0019, part=.10):
+    """what has slipped out over the brow: a few thin locks that come from under the combed hair, bow out a little and fall to one side and the other, each to a length of its own"""
+    r = np.random.RandomState(seed); q = np.linspace(0, 1, 11); a_, e_, _ = arc(np.array(m.hood[2]))
+    def path(s, i, j=1.):
+        az0 = part + s * (.035 + .085 * i + r.normal(0, .025)); e0 = np.interp(abs(az0), a_, e_); e1 = r.uniform(*end) - .05 * i; go = s * (.26 + .10 * i + r.normal(0, .07) * j); E = e0 + .30 + (e1 - e0 - .30) * q; A = az0 + go * np.clip((q - .22) / .78, 0, 1) ** 1.25 + s * r.normal(.03, .02) * np.sin(np.pi * q); D = Fa.aim(A, E); return Fa.C0 + D * (Fa.cast(D, Fa.WHO[who], True) + np.interp(q, [0, .16, .30, .55, .80, 1], [.0030, .0085, .0128, .0120, .0078, .0050]) * r.uniform(.9, 1.12))[:, None]
+    for s, n in sides:
+        for i in range(n):
+            P = path(s, i)
+            for z in (1., .62, .45): k = w * z * r.uniform(.8, 1.2); lock(m, P + r.normal(0, .0011, 3) * q[:, None] + V(r.normal(0, .0028), 0, 0) * q[:, None] ** 2, (k * .5, k, k, k * .74, k * .36, .0002), pal, thick=.40, n=6, rows=20, over=.32)
+            loose(m, pal, [P + r.normal(0, .0016, 3) + V(r.normal(0, .0045), 0, 0) * q[:, None] ** 1.5 for _ in range(5)], seed + 31 * i + 7 * s, .0009, .00015)
 def nape(m, pal, who, n=420, seed=17):
     """what is too short to be combed up behind: it lies on the neck and thins out downward, each hair its own way"""
     r = np.random.RandomState(seed); lo = MAN; g = np.where(r.rand(n) < .5, -1, 1); a = np.pi - 1.25 * r.rand(n) ** .9; e = np.interp(a, *zip(*lo)) + r.uniform(-.01, .10, n); L = r.uniform(.008, .026, n) * (1 - .45 * ((np.pi - a) / 1.25) ** 2); q = np.linspace(0, 1, 6); az = a[:, None] + (r.normal(-.02, .07, n)[:, None] * q + r.normal(0, .045, n)[:, None] * np.sin(q * 3.)); D = Fa.aim(az, e[:, None] - L[:, None] / .085 * q); X = C + D * (Fa.cast(D, Fa.WHO[who], False) + .0006 + .0030 * (1 - q) + .0012 * np.sin(np.pi * q))[..., None]
     X, D = ((v - o) * np.stack([g, np.ones(n), np.ones(n)], -1)[:, None] + o for v, o in ((X, C), (D, 0.))); strips(m, pal, X, .00026 * np.array([1, 1, 1, .9, .7, .3]) * r.uniform(.7, 1.3, n)[:, None], np.array([.9, .9, .82, .66, .42, .14]) * r.uniform(.6, 1., n)[:, None], D)
 def chasen(m, pal, who='m', tie='deepred'):
     """all the hair combed back off the brow and bound on the crown, the cord wound up and up, its end standing like a tea whisk above the head: a man of the sword"""
-    root = 1.20; full(m, pal, who, root, .0078, 2, 34, .02, .0008, FLAT, MAN_); b, D = seat(who, root, .004); d = unit(V(0, .95, -.30)); x = V(1, 0, 0); y = np.cross(d, x); b = b - d * .0060; lobe(m, b - d * .001, (.0215, .0130, .0205), pal, n=18); [cord(m, b + d * q, d, .0106 - .010 * (q - .015), tie, 7) for q in (.0150, .0238, .0326)]; tube(m, [HC + b + d * q for q in (-.004, .006, .020, .036, .050)], [.0125, .0098, .0094, .0094, .0112], [.0125, .0098, .0094, .0094, .0112], pal, n=14, rows=12, close=False, strand=True)
+    root = 1.20; full(m, pal, who, root, .0078, 2, 34, .02, .0008, FLAT, MAN_); forelocks(m, pal, who, 61); wisps(m, pal, .8, 14, who); b, D = seat(who, root, .004); d = unit(V(0, .95, -.30)); x = V(1, 0, 0); y = np.cross(d, x); b = b - d * .0060; lobe(m, b - d * .001, (.0215, .0130, .0205), pal, n=18); [cord(m, b + d * q, d, .0106 - .010 * (q - .015), tie, 7) for q in (.0150, .0238, .0326)]; tube(m, [HC + b + d * q for q in (-.004, .006, .020, .036, .050)], [.0125, .0098, .0094, .0094, .0112], [.0125, .0098, .0094, .0094, .0112], pal, n=14, rows=12, close=False, strand=True)
     for i in range(30): a = i * 2.39996; q = .10 + .90 * np.sqrt(i / 29); o = (x * np.cos(a) + y * np.sin(a)) * q; L = .050 + .011 * np.sin(i * 7.) - .010 * q; lock(m, [b + d * .036 + o * .006, b + d * .048 + o * .0085, b + d * (.044 + L * .55) + o * .015, b + d * (.042 + L) + o * .024 + V(0, .002, -.008)], (.0036, .0044, .0044, .0012), pal, thick=.7, n=6, rows=8, over=.30)
 def tabusa(m, pal, who='m', tie='red', rough=False):
     """bound high and let fall behind: a young man, or one who bows to nobody. The knot stands up where everybody sees it"""
     root = 1.18; full(m, pal, who, root, .0084 if rough else .0078, 4, 70 if rough else 40, .02, .0011 if rough else .0008, FLAT, MAN_); b, _ = seat(who, root, .005); d = unit(V(0, .95, -.32)); lobe(m, b - d * .003, (.0205, .0150, .0170), pal, n=16); cord(m, b + d * .0110, d, .0120, tie, 8)
-    if rough: sidelocks(m, pal, who, 2, (.022, .040), .0018, 8, hairs=8)      # nothing before the face: a man who lets his hair fall over his brow belongs to another age
+    if rough: sidelocks(m, pal, who, 2, (.022, .040), .0018, 8, hairs=8); forelocks(m, pal, who, 77, ((1, 2), (-1, 4)), (.24, .50), .0023, -.12)
     e = .56 if rough else 1.; T = lambda x, z: [b + V(x * .2, 0, 0), b + d * .020 + V(x * .45, 0, z * .3), b + d * .034 + V(x * .6, .001, z * .5), V(x * .60, b[1] + .036, b[2] - .042 + z * .7), V(x * .55, b[1] + .008, b[2] - .076 + z * .6), V(x * 1.05, b[1] - .062 * e, b[2] - .094 + z), V(x * .90, b[1] - .155 * e, b[2] - .094 + z), V(x * .35, b[1] - .245 * e - abs(x), b[2] - .080 + z * .6)]
     laid = tube(m, [HC + q for q in T(0, 0)], [.0118, .0120, .0150, .0162, .0138, .0182, .0122, .0016], [.0118, .0116, .0126, .0130, .0118, .0128, .0085, .0014], pal, n=20, rows=36, close=False, strand=True); frayed(m, pal, .34); r = np.random.RandomState(9); bind(m, laid, V(0, b[1] + .016, b[2] - .074), tie, 9 if not rough else 6, .00125, 1.22)      # and wound once more where it turns down, for whoever walks behind him
     for i in range(16): x, z = r.normal(0, .0125), r.uniform(-.015, .010); lock(m, T(x, z), (.0040, .0050, .0060, .0062, .0056, .0066, .0042, .0004), pal, thick=.50, n=6, rows=19, over=.36)
@@ -217,8 +222,8 @@ def kushimaki(m, comb='ochre'):
     """twisted up into a coil on the crown and held with a comb: at work, or just out of the bath"""
     swept(m, .80); b, D = seat('f', 1.20, .006); x = V(1, 0, 0); y = np.cross(D, x); a = np.linspace(-.6, TAU * 2.1, 58); k = np.linspace(1, .20, 58); P = HC + b + D * (.004 + .030 * (1 - k))[:, None] + (x * (np.cos(a) * .0330 * k)[:, None] + y * (np.sin(a) * .0285 * k)[:, None]); lobe(m, b - D * .002, (.040, .012, .036), n=16)
     tube(m, P, np.interp(np.linspace(0, 1, 9), [0, .1, .6, 1], [.010, .0170, .0158, .006]), np.interp(np.linspace(0, 1, 9), [0, .1, .6, 1], [.009, .0150, .0142, .006]), 'hair', n=14, rows=76, close=False, strand=True); pins(m, None, comb)
-EDGE = [(0., .840), (.16, .860), (.36, .845), (.54, .755), (.70, .625), (.86, .475), (1.02, .355), (1.18, .290), (1.34, .285), (1.52, .345), (1.65, .385), (1.77, .355), (1.86, .245), (1.93, .07), (2.02, -.12), (2.17, -.29), (2.40, -.41), (2.66, -.475), (2.90, -.470), (3.04, -.445)]      # the foremost strand, tucked behind the ear
-VEIL = [(0., .890), (.16, .905), (.36, .870), (.54, .765), (.70, .640), (.86, .510), (1.00, .390), (1.14, .260), (1.28, .110), (1.40, -.05), (1.50, -.20)]      # the same let fall over the ear
+EDGE = [(0., .775), (.16, .795), (.36, .785), (.54, .710), (.70, .598), (.86, .465), (1.02, .355), (1.18, .290), (1.34, .285), (1.52, .345), (1.65, .385), (1.77, .355), (1.86, .245), (1.93, .07), (2.02, -.12), (2.17, -.29), (2.40, -.41), (2.66, -.475), (2.90, -.470), (3.04, -.445)]      # the foremost strand, tucked behind the ear
+VEIL = [(0., .820), (.16, .838), (.36, .812), (.54, .725), (.70, .618), (.86, .502), (1.00, .390), (1.14, .260), (1.28, .110), (1.40, -.05), (1.50, -.20)]      # the same let fall over the ear
 def parted(m, who='f', veil=False, T=.0120):
     """parted in the middle and let fall to the nape, in one fall from the parting to where it is caught"""
     w = Fa.WHO[who]; line = np.array(VEIL if veil else EDGE); back = np.array([(np.pi, e) for e in np.linspace(1.32, .04 if veil else -.435, len(line))]); k = np.linspace(0, len(line) - 1, 40); f = lambda a: (lambda q: ([q.__setitem__(slice(1, -1), (q[:-2] + 2 * q[1:-1] + q[2:]) / 4) for _ in range(4)], q)[1])(np.stack([np.interp(k, np.arange(len(a)), a[:, i]) for i in (0, 1)], 1)); A, B = Fa.aim(*f(line).T), Fa.aim(*f(back).T); u = np.linspace(0, 1, 58) ** 1.35
@@ -281,7 +286,7 @@ def wakashu(m, pal, who='k', tie='indigo'):
     """a boy's: all of it combed up to a short brush on the crown, the forelock left to fall, as he will wear it until he comes of age"""
     root = 1.12; full(m, pal, who, root, .0105, 2, 40, .03, .0008, lambda a, t: HIGH_(a, t) + .55 * bell(a - np.pi, 1.0) * bell(t - .72, .22) - .55 * bell(a - np.pi, 1.25) * bell(t, .36)); nape(m, pal, who); b, _ = seat(who, root, .004); d = unit(V(0, .93, -.36)); x = V(1, 0, 0); y = np.cross(d, x); lobe(m, b - d * .002, (.0200, .0120, .0190), pal, n=16); cord(m, b + d * .0120, d, .0100, tie, 5); tube(m, [HC + b + d * q for q in (-.004, .006, .016, .028)], [.0122, .0094, .0092, .0125], [.0122, .0094, .0092, .0125], pal, n=14, rows=10, close=False, strand=True)
     for i in range(26): a = i * 2.39996; q = .12 + .88 * np.sqrt(i / 25); o = (x * np.cos(a) + y * np.sin(a)) * q; L = .036 + .007 * np.sin(i * 7.) - .006 * q; lock(m, [b + d * .016 + o * .007, b + d * .026 + o * .010, b + d * (.022 + L * .55) + o * .017 + V(0, 0, -.004), b + d * (.018 + L) + o * .026 + V(0, -.004, -.012)], (.0042, .0052, .0050, .0010), pal, thick=.7, n=6, rows=9, over=.32)
-    fringe(m, pal, who, 23, .04, ((-1, 6), (1, 6)), (.06, .80), (.30, .50), .0064, .0125, 1.18, hairs=14); sidelocks(m, pal, who, 2, (.026, .044), .0026, 9, hairs=8)
+    fringe(m, pal, who, 23, .04, ((-1, 11), (1, 11)), (.04, .82), (.34, .50), .0042, .0115, 1.18, hairs=34); sidelocks(m, pal, who, 3, (.026, .044), .0020, 9, hairs=12)
 def chonko(m, pal, who='k', tie='red'):
     """a little girl's: cut level with the jaw, and a sprig of it bound on the crown with a bright cord"""
     cut_ = [(0, .40), (.62, .40), (.76, .32), (.90, -.16), (1.04, -.52), (1.5, -.68), (2.1, -.80), (np.pi, -.88)]; bowl(m, pal, who, cut_, T=.0142, n=260, rag=.040, furrow=.0021, flare=.74); ends(m, pal, who, [(a, e + .03) for a, e in cut_], .0142)
@@ -317,13 +322,18 @@ def headband(m, who, pal, bare=False):
     b = over(who, [(np.pi, .14, .0225)])[0]; blob(m, HC + b, (.017, .013, .010), pal, n=12, rot=rz(.25))
     for s in (-1, 1): k = np.linspace(0, 1, 9); g = np.linspace(-1, 1, 5); G, K = np.meshgrid(g, k); Q = HC + b + np.stack([s * (.006 + .034 * np.sin(K * 1.4)) + G * (.005 + .009 * K ** .6), -.002 - .062 * K + .003 * G * s, .002 - .012 * np.sin(K * 2.4) - .0020 * np.cos(G * 4 + s)], -1); n_ = unit(np.cross(np.gradient(Q, axis=1), np.gradient(Q, axis=0))); n_ = np.where(n_[..., 2:] > 0, -n_, n_); [grid(m, Q - n_ * o, n_ * f_, np.stack([G * .014, K * .07], -1) * TILE['cloth'] / TILE['paint'], 'cloth', pal) for o, f_ in ((0, 1), (.0014, -1))]
 def beard(m, pal='hair', full=False, who='m'):
-    w = Fa.WHO[who]; T, K = np.meshgrid(np.linspace(-1.36, 1.36, 41) if full else np.linspace(-.24, .24, 15), np.linspace(0, 1, 9)); top = -.655 - .035 * sst(.03, .13, np.abs(T)) + .055 * bell(np.abs(T) - .40, .10) + .66 * sst(.52, 1.36, np.abs(T)) + .012 * np.sin(T * 23) if full else np.full_like(T, -.86); F = top + ((-1.25 if full else -1.16) - top) * K; D = Fa.aim(T, F); P = HC + Fa.C0 + D * (Fa.cast(D, w) + (.0095 if full else .0045) * np.minimum(sst(0, .25, K), sst(1.36, 1.1, np.abs(T)) if full else sst(.24, .10, np.abs(T))) - .0008)[..., None]; P[..., 1] -= (.030 if full else .044) * sst(.35, 1, K) * bell(T, .55 if full else .12); P[..., 2] += (.010 if full else .012) * sst(.35, 1, K) * bell(T, .5); n = unit(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); n = np.where((n * D).sum(-1, keepdims=True) < 0, -n, n); grid(m, P, n, np.stack([T * .08, K * .06], -1), 'paint', pal)
-    if pal == 'hair': m.M[-1][:, 2] = np.round(254 * np.clip(np.minimum(K / (.52 if full else .30) + .05, (1.04 - K) / .35), 0, 1)).ravel()
-    def lip(x, y):                                             # where the skin lies there, seen from the front
-        a, b = .03, .13
-        for _ in range(24): c = (a + b) / 2; a, b = (c, b) if Fa.solid(V(x, y, c)[None], w)[0] < 0 else (a, c)
-        return a + .0010
-    for s in (-1, 1): tube(m, [HC + V(s * x, w['seam'] + y, lip(x, w['seam'] + y)) for x, y in (((.0020, .0102), (.0110, .0094), (.0220, .0040), (.0292, -.0068), (.0312, -.0190), (.0300, -.0300)) if full else ((.0025, .0098), (.0120, .0084), (.0225, .0021), (.0262, -.0074)))], [.0034, .0050, .0052, .0050, .0052, .0040] if full else [.0030, .0042, .0036, .0010], [.0024, .0034, .0036, .0034, .0034, .0020] if full else [.0022, .0030, .0026, .0010], pal, n=8, rows=15 if full else 9, close=False, strand=True); frayed(m, pal, .5)
+    """what stands off the skin of a long beard; what lies on it is painted there (skins.py, whiskers). full: all round the jaw, as a man from Portugal wears it; otherwise a scholar's, a few long hairs from the chin"""
+    w = Fa.WHO[who]; r = np.random.RandomState(6)
+    if full:
+        T, K = np.meshgrid(np.linspace(-1.36, 1.36, 41), np.linspace(0, 1, 9)); top = -.700 - .035 * sst(.03, .13, np.abs(T)) + .055 * bell(np.abs(T) - .40, .10) + .66 * sst(.52, 1.36, np.abs(T)) + .012 * np.sin(T * 23); F = top + (-1.25 - top) * K; D = Fa.aim(T, F); P = HC + Fa.C0 + D * (Fa.cast(D, w) + .0085 * np.minimum(sst(0, .30, K), sst(1.36, 1.1, np.abs(T))) - .0008)[..., None]; P[..., 1] -= .026 * sst(.35, 1, K) * bell(T, .55); P[..., 2] += .008 * sst(.35, 1, K) * bell(T, .5); n = unit(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); n = np.where((n * D).sum(-1, keepdims=True) < 0, -n, n); grid(m, P, n, np.stack([T * .08, K * .06], -1), 'paint', pal)
+        if pal == 'hair': m.M[-1][:, 2] = np.round(254 * np.clip(np.minimum(K / .60 + .02, (1.02 - K) / .50), 0, 1)).ravel()
+    def hang(a, e, L, off, forth, close, seed, half=.00020, sure=.92):
+        """single hairs rooted at the azimuths a and the elevations e: they leave the skin, turn down, and draw together"""
+        r = np.random.RandomState(seed); n = len(a); q = np.linspace(0, 1, 11); D = Fa.aim(a, e); R = D * Fa.cast(D, w)[:, None]; X = R[:, None] + D[:, None] * (off * np.sin(np.pi * np.minimum(q * .9, .5)))[None, :, None]; X[..., 1] -= L[:, None] * (.25 * q + .75 * q ** 1.4); X[..., 2] += forth * L[:, None] * np.sin(q * 2.1); X[..., 0] = X[..., 0] * (1 - close * q) + (r.normal(0, .0012, n)[:, None] * np.sin(q * r.uniform(2, 5, n)[:, None] + r.uniform(0, 6, n)[:, None]) + r.normal(0, .0016, n)[:, None] * q) * (.3 + q)
+        strips(m, pal, HC + Fa.C0 + X, half * np.interp(q, [0, .1, .6, 1], [.7, 1, .9, .3]) * r.uniform(.75, 1.25, n)[:, None], sure * np.interp(q, [0, .1, .6, 1], [.8, 1, .85, .25]) * r.uniform(.7, 1, n)[:, None], np.repeat(D[:, None], 11, 1))
+    if full:
+        a = r.uniform(-1.15, 1.15, 620); hang(a, -1.14 + .55 * sst(.45, 1.2, np.abs(a)) + r.uniform(-.10, .20, 620), r.uniform(.012, .034, 620) * (1 - .55 * sst(.3, 1.1, np.abs(a))), .0080, .18, .22, 7)
+    else: a = np.clip(r.normal(0, .075, 190), -.19, .19); hang(a, r.uniform(-1.15, -.95, 190), r.uniform(.024, .052, 190) * (1 - 2.4 * np.abs(a)), .0030, .12, .62, 8)
 def long_hair(m, to=.60, wide=.052, veil=True, under=None):
     """a lady's hair, to below the waist. veil: it goes on from what falls round her neck (princess). It lies on her back and hangs straight from wherever that stands out most; under: the points it may rest on, by default all that the mesh holds already"""
     if under is None: under = np.concatenate([P[M[:, 1] != list(PAL).index('hair')] for P, M in zip(m.P, m.M)])

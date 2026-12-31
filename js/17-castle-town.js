@@ -6,36 +6,53 @@ const CASTLE_STATE_VERSION = 2;
 const CASTLE_STARTER_GRANT = 180;
 /** numbers that the screens say out loud as well. Each is written here once, and both the rule and its wording read it:
     per cent that a treasure and a level of the dojo add, ships that one widening of the harbor makes room for, imports in one lot at the market, and the wooden tags */
-const CASTLE_TREASURE_PCT = 1, CASTLE_DOJO_PCT = 3, CASTLE_BERTHS = 2, CASTLE_LOT = 3, CASTLE_FUDA = { start: 5, practice: 3, win: 3, lose: 1, max: 99 };
+const CASTLE_TREASURE_PCT = 1, CASTLE_DOJO_PCT = 3, CASTLE_WARE_PCT = 5, CASTLE_BERTHS = 2, CASTLE_LOT = 3, CASTLE_FUDA = { start: 5, practice: 3, win: 3, lose: 1, max: 99 };
 /** until this many facilities stand, the first thing on the list of goals is what can be built right now */
 const CASTLE_FIRST_STEPS = 5;
 /** extra gold for the first story of a day, when that is the nth day in a row */
 const castleStreakGold = days => 50 + Math.min(50, (days - 1) * 10);
 
 /** What a plot can hold. gain = gold added to every practice, goods = what the town can then export. */
+/** The six things a town can be strong in, and the stream of gold that each of them widens: of, sign and unit say which stream; en where the word means something else in the phrase book; rate = what one point does to it, up to cap; full = a town grown to its end, which sets the size of the figure. Buildings, famous places, great works, treasures, good scores and the favour of guests all give points. castlePowerParts() counts them, and whatever pays, costs or opens reads that count */
+const CASTLE_POWERS = {
+  akinai: { ja: '商い', of: '稽古ごとの金', sign: '+', unit: '', rate: 1, cap: 9999, full: 520 },
+  bu: { ja: '武', of: 'その日はじめの稽古の金', sign: '+', unit: '', rate: 1, cap: 9999, full: 240 },
+  bunka: { ja: '文化', of: '客の頼みの礼', sign: '+', unit: '%', rate: 1, cap: 150, full: 150 },
+  waza: { ja: '技', of: '普請と船の値', sign: '−', unit: '%', rate: .3, cap: 30, full: 120 },
+  nanban: { ja: '南蛮', en: 'Overseas', of: '船のもうけ', sign: '+', unit: '%', rate: .5, cap: 75, full: 160 },
+  meisei: { ja: '名声', of: '採点でもらう金', sign: '+', unit: '%', rate: .5, cap: 100, full: 200 }
+};
+/** what a town knows about you besides its buildings: a point for a best score from 60 on, and one more for every ten above that; then for every step of a great work, every treasure, every level of a famous place and every guest who was told the story they asked for */
+const castleScoreFame = best => Math.max(0, Math.floor(best / 10) - 5), CASTLE_FAME = { work: 2, treasure: 1, meisho: 1, wish: 1 };
+const castlePowerDoes = (k, n) => Math.min(CASTLE_POWERS[k].cap, Math.floor(n * CASTLE_POWERS[k].rate + 1e-9));
 const CASTLE_BUILDINGS = {
-  rakuichi:  { ja: '楽市', cost: [100, 220, 440], gain: [2, 3, 5], goods: [['tanmono'], ['shikki'], []], names: ['露店の市', '楽市楽座', '大店の通り'], desc: '市が立つと人が集まる。周りに家が建ちやすくなる。' },
-  sake:      { ja: '酒蔵', cost: [120, 240, 460], gain: [2, 4, 6], goods: [['sake'], [], []], names: ['小さな酒蔵', '酒蔵', '銘酒の蔵元'], desc: '酒は堺でも京でもよく売れる。' },
-  yado:      { ja: '宿場', cost: [110, 220, 430], gain: [2, 3, 5], goods: [[], [], []], names: ['旅籠', '宿場', '本陣宿'], desc: '旅人が足をとめる。来客が早く訪れるようになる。' },
-  shibai:    { ja: '芝居町', cost: [140, 280, 520], gain: [2, 4, 6], goods: [['ezoshi'], [], []], names: ['芝居小屋', '芝居町', '大芝居'], desc: '町いちばんの賑わい。祭りの実入りが増える。' },
-  teppo:     { ja: '鍛冶町', cost: [140, 280, 540], gain: [2, 4, 6], goods: [['katana'], [], ['teppo']], names: ['鍛冶場', '鍛冶町', '名工の町'], desc: '刀は海の向こうで喜ばれる。' },
-  buke:      { ja: '武家屋敷', cost: [125, 250, 480], gain: [1, 2, 4], goods: [[], [], []], names: ['侍屋敷', '武家町', '家老屋敷'], desc: '侍が暮らし、城下が落ちつく。' },
-  dojo:      { ja: '道場', cost: [120, 240, 460], gain: [1, 2, 4], goods: [[], [], []], names: ['町道場', '道場', '藩校と道場'], desc: '稽古の実入りがさらに増える。' },
-  ishigaki:  { ja: '櫓', cost: [110, 220, 430], gain: [1, 2, 3], goods: [[], [], []], names: ['見張り櫓', '石垣と櫓', '三重櫓'], desc: '城下を見わたす櫓と石垣。' },
-  jinja:     { ja: '神社', cost: [130, 260, 500], gain: [1, 3, 5], goods: [[], [], []], names: ['鎮守の社', '神社', '大社'], desc: '祭りがひらけるようになる。' },
-  tera:      { ja: '寺', cost: [130, 260, 500], gain: [1, 3, 5], goods: [['washi'], ['byobu'], []], names: ['山寺', '寺', '五重塔の大寺'], desc: '寺の紙と屏風は遠い国で珍重される。' },
-  niwa:      { ja: '庭園', cost: [110, 220, 430], gain: [1, 2, 4], goods: [['cha'], [], []], names: ['茶庭', '池の庭', '大名庭園'], desc: '花見と紅葉の名所。茶がとれる。' },
-  ta:        { ja: '田畑', cost: [85, 170, 340], gain: [1, 2, 4], goods: [['kome'], [], []], names: ['新田', '水車の田', '黄金の田'], desc: '米は城下のいのち。どこの港でも売れる。' },
-  minato:    { ja: '蔵屋敷', cost: [135, 270, 500], gain: [2, 3, 5], goods: [['shio'], [], []], names: ['荷揚げ場', '蔵屋敷', '船大工町'], desc: '積荷がひとつ多く売れるようになる。' },
-  nanban:    { ja: '南蛮町', cost: [160, 330, 620], gain: [3, 5, 8], goods: [[], ['biidoro'], []], names: ['南蛮商館', '南蛮町', '南蛮寺のある町'], desc: '赤い屋根の商館。南蛮船がよく寄るようになる。' },
-  chinatown: { ja: '唐人町', cost: [150, 310, 590], gain: [3, 5, 7], goods: [['kinu'], [], []], names: ['唐人屋敷', '牌楼の町', '媽祖廟の町'], desc: '牌楼と赤い提灯。絹を織る人が住む。' },
-  koreatown: { ja: '高麗町', cost: [145, 300, 570], gain: [3, 5, 7], goods: [['yakimono'], [], []], names: ['高麗屋敷', '登り窯の町', '通信使の館'], desc: '登り窯の煙がのぼる。器は茶人の憧れ。' },
-  shonin:    { ja: '商人町', cost: [130, 270, 520], gain: [2, 4, 7], goods: [['momen'], [], []], names: ['日よけのれんの大店', '問屋町', '豪商の大路'], desc: '紺の日よけをおろした大店と、黒い土蔵。荷が休む間もない。' },
-  kuge:      { ja: '公家町', cost: [140, 280, 530], gain: [2, 3, 5], goods: [['ogi'], [], []], names: ['公家の館', '公家町', '寝殿の大路'], desc: '白い筋の入った塀と、桧皮ぶきの御殿。庭で蹴鞠の声がする。' },
-  toba:      { ja: '盛り場', cost: [120, 240, 460], gain: [2, 3, 5], goods: [[], [], []], names: ['裏町の賭場', '提灯横丁', '不夜の盛り場'], desc: '赤い提灯と、丁半の声。賭けるのは木札だけ。' },
-  maki:      { ja: '馬の牧', cost: [105, 210, 420], gain: [1, 2, 4], goods: [['uma'], [], []], names: ['馬の牧', '馬場のある牧', '流鏑馬の里'], desc: '草の上を馬が駆ける。歩いて行けば、自分の馬をえらべる。' }
+  rakuichi:  { ja: '楽市', cost: [100, 220, 440], power: { akinai: [3, 5, 8], meisei: [1, 1, 2] }, goods: [['tanmono'], ['shikki'], []], names: ['露店の市', '楽市楽座', '大店の通り'], desc: '市が立てば銭がまわる。町の稼ぎのかなめ。' },
+  sake:      { ja: '酒蔵', cost: [120, 240, 460], power: { akinai: [2, 4, 6], waza: [1, 2, 3] }, goods: [['sake'], [], []], names: ['小さな酒蔵', '酒蔵', '銘酒の蔵元'], desc: '酒は堺でも京でもよく売れる。' },
+  yado:      { ja: '宿場', cost: [110, 220, 430], power: { akinai: [2, 3, 5], meisei: [1, 2, 3] }, goods: [[], [], []], names: ['旅籠', '宿場', '本陣宿'], desc: '旅人が足をとめる。来客が早く訪れるようになる。' },
+  shibai:    { ja: '芝居町', cost: [140, 280, 520], power: { akinai: [2, 4, 6], bunka: [1, 2, 3], meisei: [2, 3, 5] }, goods: [['ezoshi'], [], []], names: ['芝居小屋', '芝居町', '大芝居'], desc: '町いちばんの賑わい。祭りには、遠くの村からも人が来る。' },
+  teppo:     { ja: '鍛冶町', cost: [140, 280, 540], power: { akinai: [2, 4, 6], bu: [1, 2, 3], waza: [2, 4, 6] }, goods: [['katana'], [], ['teppo']], names: ['鍛冶場', '鍛冶町', '名工の町'], desc: '一日じゅう槌の音がする。技のかなめ。普請も安くあがる。' },
+  buke:      { ja: '武家屋敷', cost: [125, 250, 480], power: { akinai: [1, 2, 4], bu: [3, 6, 9] }, goods: [[], [], []], names: ['侍屋敷', '武家町', '家老屋敷'], desc: '侍が暮らし、朝は槍の稽古の声がする。武のかなめ。' },
+  dojo:      { ja: '道場', cost: [120, 240, 460], power: { akinai: [1, 2, 4], bu: [2, 4, 6] }, goods: [[], [], []], names: ['町道場', '道場', '藩校と道場'], desc: '竹刀の音が絶えない。語る稽古にも、身が入る。' },
+  ishigaki:  { ja: '櫓', cost: [110, 220, 430], power: { akinai: [1, 2, 3], bu: [2, 4, 7], waza: [1, 1, 2] }, goods: [[], [], []], names: ['見張り櫓', '石垣と櫓', '三重櫓'], desc: '城下を見わたす櫓と石垣。石を積む職人の腕も上がる。' },
+  jinja:     { ja: '神社', cost: [130, 260, 500], power: { akinai: [1, 3, 5], bunka: [2, 4, 6], meisei: [1, 2, 3] }, goods: [[], [], []], names: ['鎮守の社', '神社', '大社'], desc: '祭りがひらけるようになる。' },
+  tera:      { ja: '寺', cost: [130, 260, 500], power: { akinai: [1, 3, 5], bunka: [3, 6, 9] }, goods: [['washi'], ['byobu'], []], names: ['山寺', '寺', '五重塔の大寺'], desc: '学びと書の場。寺の紙と屏風は、遠い国で珍重される。' },
+  niwa:      { ja: '庭園', cost: [110, 220, 430], power: { akinai: [1, 2, 4], bunka: [2, 4, 6], meisei: [1, 1, 2] }, goods: [['cha'], [], []], names: ['茶庭', '池の庭', '大名庭園'], desc: '花見と紅葉の名所。茶がとれる。' },
+  ta:        { ja: '田畑', cost: [85, 170, 340], power: { akinai: [1, 2, 4], bu: [1, 2, 3] }, goods: [['kome'], [], []], names: ['新田', '水車の田', '黄金の田'], desc: '米は城下のいのち。兵糧が、侍たちを支える。' },
+  minato:    { ja: '蔵屋敷', cost: [135, 270, 500], power: { akinai: [2, 3, 5], nanban: [1, 2, 4] }, goods: [['shio'], [], []], names: ['荷揚げ場', '蔵屋敷', '船大工町'], desc: '白壁の蔵に、積荷が濡れずにならぶ。船のもうけが増える。' },
+  nanban:    { ja: '南蛮町', cost: [160, 330, 620], power: { akinai: [3, 5, 8], waza: [1, 2, 3], nanban: [3, 6, 9] }, goods: [[], ['biidoro'], []], names: ['南蛮商館', '南蛮町', '南蛮寺のある町'], desc: '赤い屋根の商館。南蛮船が湊に錨をおろし、見知らぬ技を伝える。' },
+  chinatown: { ja: '唐人町', cost: [150, 310, 590], power: { akinai: [3, 5, 7], bunka: [1, 2, 3], nanban: [2, 4, 6] }, goods: [['kinu'], [], []], names: ['唐人屋敷', '牌楼の町', '媽祖廟の町'], desc: '牌楼と赤い提灯。絹を織る人が住む。' },
+  koreatown: { ja: '高麗町', cost: [145, 300, 570], power: { akinai: [3, 5, 7], waza: [1, 2, 3], nanban: [2, 4, 6] }, goods: [['yakimono'], [], []], names: ['高麗屋敷', '登り窯の町', '通信使の館'], desc: '登り窯の煙がのぼる。器は茶人の憧れ。' },
+  shonin:    { ja: '商人町', cost: [130, 270, 520], power: { akinai: [4, 7, 11] }, goods: [['momen'], [], []], names: ['日よけのれんの大店', '問屋町', '豪商の大路'], desc: '紺の日よけをおろした大店と、黒い土蔵。荷が休む間もない。' },
+  kuge:      { ja: '公家町', cost: [140, 280, 530], power: { akinai: [2, 3, 5], bunka: [3, 5, 8], meisei: [1, 2, 3] }, goods: [['ogi'], [], []], names: ['公家の館', '公家町', '寝殿の大路'], desc: '白い筋の入った塀と、桧皮ぶきの御殿。庭で蹴鞠の声がする。' },
+  toba:      { ja: '盛り場', cost: [120, 240, 460], power: { akinai: [2, 3, 5], meisei: [2, 4, 6] }, goods: [[], [], []], names: ['裏町の賭場', '提灯横丁', '不夜の盛り場'], desc: '赤い提灯と、丁半の声。賭けるのは木札だけ。' },
+  maki:      { ja: '馬の牧', cost: [105, 210, 420], power: { akinai: [1, 2, 4], bu: [2, 4, 6] }, goods: [['uma'], [], []], names: ['馬の牧', '馬場のある牧', '流鏑馬の里'], desc: '草の上を馬が駆ける。歩いて行けば、自分の馬をえらべる。' }
 };
 
+/** what a facility does besides its points, by the stage from which it does so */
+const CASTLE_PERKS = {
+  yado: [[1, '客が1話早く訪れる']], shibai: [[1, '祭りで、家がさらに増える']], dojo: [[1, '稽古の金 +' + CASTLE_DOJO_PCT + '%／段']], jinja: [[1, '祭りをひらける']], minato: [[1, '船のもうけ +' + CASTLE_WARE_PCT + '%／段'], [3, '船をもう1隻泊められる']],
+  nanban: [[1, '南蛮船が湊に泊まる']], chinatown: [[1, '唐船が湊に泊まる']], koreatown: [[1, '高麗船が湊に泊まる']], toba: [[1, '丁半で遊べる']], maki: [[1, '自分の馬をえらべる']]
+};
 /** id: [zone, name, suggested facility]. The rectangles live in js/castle/plan.js under the same ids. */
 const CASTLE_PLOTS = {
   P01: ['town', '大手通 東一番町', 'rakuichi'], P02: ['town', '大手通 西一番町', 'rakuichi'], P03: ['town', '東堀端', 'ishigaki'], P04: ['buke', '西堀端', 'buke'], P05: ['tera', '鬼門の森', 'jinja'], P06: ['buke', '北西 侍町', 'teppo'], P07: ['town', '東大手 本町', 'sake'], P08: ['town', '西大手 職人町', 'teppo'], P09: ['river', '東川 船着場', 'minato'], P10: ['field', '西郷の田', 'ta'], P11: ['tera', '山麓の丘', 'tera'], P12: ['buke', '城の北', 'buke'], P13: ['field', '北西 水車の里', 'ta'], P14: ['river', '南川湊', 'minato'],
@@ -58,41 +75,41 @@ const CASTLE_ZONES = {
   isle:   { ja: '出島', fit: ['nanban', 'chinatown', 'koreatown', 'minato', 'rakuichi', 'ishigaki', 'niwa', 'shonin'] }
 };
 
-/** Great works: each is a field on the state, with its steps in order. need = [field, level] pairs, built = facilities standing. */
+/** Great works: each is a field on the state, with its steps in order. need = [field, level] pairs, built = facilities standing, power = how strong the town has to be; was = the facilities it took before there were powers (castleKept). */
 const CASTLE_WORKS = {
   castleTier: { ja: '天守', base: 1, steps: [
     { ja: '石垣の城', cost: 280, built: 3, desc: '土塁を石垣に積みかえ、二層の天守をあげる。', view: 'shiro' },
     { ja: '三層の天守', cost: 820, built: 9, desc: '白壁の三層天守。海からも見える城になる。', view: 'shiro' },
-    { ja: '五層の大天守', cost: 2200, built: 22, need: [['ninomaruLevel', 1]], desc: '小天守を従えた五層の大天守。', view: 'shiro' },
-    { ja: '黄金の大天守', cost: 30000, built: 72, need: [['yashiroLevel', 3], ['umiLevel', 3], ['daitoLevel', 3]], desc: '朱の八角の間に、金の間をかさねる。城下のすべてがそろった、その時にだけ建つ天守。', view: 'kin' }] },
+    { ja: '五層の大天守', cost: 2200, was: 22, power: { bu: 90 }, need: [['ninomaruLevel', 1]], desc: '小天守を従えた五層の大天守。', view: 'shiro' },
+    { ja: '黄金の大天守', cost: 30000, built: 72, was: 72, power: { akinai: 400, bu: 170, bunka: 85, waza: 70, nanban: 110, meisei: 150 }, need: [['yashiroLevel', 3], ['umiLevel', 3], ['daitoLevel', 3]], desc: '朱の八角の間に、金の間をかさねる。城下のすべてがそろった、その時にだけ建つ天守。', view: 'kin' }] },
   ninomaruLevel: { ja: '二の丸', base: 0, steps: [
     { ja: '二の丸', cost: 460, built: 6, need: [['castleTier', 2]], desc: '本丸のまわりに石垣と内堀をめぐらせ、城内に六つの区画をひらく。', view: 'ninomaru' },
-    { ja: '二の丸御殿', cost: 1200, built: 16, need: [['castleTier', 3]], desc: '多聞櫓が立ち並び、御殿が建つ。', view: 'ninomaru' }] },
+    { ja: '二の丸御殿', cost: 1200, was: 16, power: { bunka: 24 }, need: [['castleTier', 3]], desc: '多聞櫓が立ち並び、御殿が建つ。', view: 'ninomaru' }] },
   sannomaruLevel: { ja: '三の丸', base: 0, steps: [
-    { ja: '三の丸', cost: 980, built: 14, need: [['ninomaruLevel', 1]], desc: '外堀と大手門を築き、城内に八つの区画をひらく。', view: 'sannomaru' },
-    { ja: '三の丸の総石垣', cost: 1900, built: 30, need: [['ninomaruLevel', 2]], desc: '外堀の石垣に櫓を連ね、城の守りが仕上がる。', view: 'sannomaru' }] },
+    { ja: '三の丸', cost: 980, was: 14, power: { bu: 40 }, need: [['ninomaruLevel', 1]], desc: '外堀と大手門を築き、城内に八つの区画をひらく。', view: 'sannomaru' },
+    { ja: '三の丸の総石垣', cost: 1900, was: 30, power: { bu: 110, waza: 36 }, need: [['ninomaruLevel', 2]], desc: '外堀の石垣に櫓を連ね、城の守りが仕上がる。', view: 'sannomaru' }] },
   harborLevel: { ja: '湊', base: 0, steps: [
     { ja: '湊びらき', cost: 520, built: 7, desc: '岸壁を築いて湊をひらく。船が増え、異国の町づくりが始まる。', view: 'minato' },
-    { ja: '出島', cost: 1800, built: 24, need: [['castleTier', 3]], desc: '沖に出島を築く。南蛮船が横づけできる大きな湊になる。', view: 'dejima' }] },
+    { ja: '出島', cost: 1800, was: 24, power: { nanban: 34 }, need: [['castleTier', 3]], desc: '沖に出島を築く。南蛮船が横づけできる大きな湊になる。', view: 'dejima' }] },
   sogamaeLevel: { ja: '町割り', base: 0, steps: [
-    { ja: '西と南の町割り', cost: 760, built: 16, need: [['castleTier', 2]], desc: '街道ぞいと大手通の先に、十六の区画をひらく。', view: 'nishi' },
-    { ja: '東岸と北山の町割り', cost: 1600, built: 34, need: [['sogamaeLevel', 1], ['sannomaruLevel', 1]], desc: '川のむこうと北の山すそに、八つの区画をひらく。', view: 'higashi' }] },
+    { ja: '西と南の町割り', cost: 760, was: 16, power: { akinai: 60 }, need: [['castleTier', 2]], desc: '街道ぞいと大手通の先に、十六の区画をひらく。', view: 'nishi' },
+    { ja: '東岸と北山の町割り', cost: 1600, was: 34, power: { akinai: 190 }, need: [['sogamaeLevel', 1], ['sannomaruLevel', 1]], desc: '川のむこうと北の山すそに、八つの区画をひらく。', view: 'higashi' }] },
   chisuiLevel: { ja: '治水', base: 0, steps: [
     { ja: '川の堤', cost: 220, built: 4, desc: '大川に堤を築く。川ぞいに家が建つようになる。', view: 'kawa' },
-    { ja: '石の護岸と大橋', cost: 620, built: 12, need: [['castleTier', 2]], desc: '石積みの護岸を築き、舟の行き来を増やす。', view: 'kawa' },
-    { ja: '桜堤', cost: 1200, built: 26, need: [['castleTier', 3]], desc: '両岸に桜を植え、常夜灯をともす。', view: 'kawa' }] },
+    { ja: '石の護岸と大橋', cost: 620, was: 12, power: { waza: 8 }, need: [['castleTier', 2]], desc: '石積みの護岸を築き、舟の行き来を増やす。', view: 'kawa' },
+    { ja: '桜堤', cost: 1200, was: 26, power: { bunka: 34 }, need: [['castleTier', 3]], desc: '両岸に桜を植え、常夜灯をともす。', view: 'kawa' }] },
   yashiroLevel: { ja: '語りの社', base: 0, steps: [
     { ja: '語りの社', cost: 380, built: 10, desc: '北の山すそに社をひらく。いままでに語った話の数だけ、参道に朱の鳥居がならぶ。', view: 'sando' },
-    { ja: '朱の楼門', cost: 3200, built: 40, need: [['castleTier', 3]], desc: '石段の上に楼門と拝殿、ふもとに能舞台を建てる。', view: 'yashiro' },
-    { ja: '語りの大社', cost: 9000, built: 60, desc: '檜皮ぶきの大きな社に、朱の回廊をめぐらせる。', view: 'yashiro' }] },
+    { ja: '朱の楼門', cost: 3200, was: 40, power: { bunka: 56 }, need: [['castleTier', 3]], desc: '石段の上に楼門と拝殿、ふもとに能舞台を建てる。', view: 'yashiro' },
+    { ja: '語りの大社', cost: 9000, was: 60, power: { bunka: 90 }, desc: '檜皮ぶきの大きな社に、朱の回廊をめぐらせる。', view: 'yashiro' }] },
   umiLevel: { ja: '渚の社', base: 0, steps: [
-    { ja: '海の大鳥居', cost: 2800, built: 34, need: [['harborLevel', 1]], desc: '西の浜の沖に、朱の大鳥居を立てる。根もとは、いつも波の中にある。', view: 'oki' },
-    { ja: '海の回廊', cost: 6800, built: 52, need: [['castleTier', 4]], desc: '波の上に床をわたし、朱の回廊と舞の舞台をつくる。', view: 'nagisa' },
-    { ja: '千の海灯籠', cost: 12000, built: 64, desc: '沖へむかって灯籠を流す。語った話が多いほど、灯もふえる。', view: 'oki' }] },
+    { ja: '海の大鳥居', cost: 2800, was: 34, power: { meisei: 90 }, need: [['harborLevel', 1]], desc: '西の浜の沖に、朱の大鳥居を立てる。根もとは、いつも波の中にある。', view: 'oki' },
+    { ja: '海の回廊', cost: 6800, was: 52, power: { bunka: 72 }, need: [['castleTier', 4]], desc: '波の上に床をわたし、朱の回廊と舞の舞台をつくる。', view: 'nagisa' },
+    { ja: '千の海灯籠', cost: 12000, was: 64, power: { meisei: 130 }, desc: '沖へむかって灯籠を流す。語った話が多いほど、灯もふえる。', view: 'oki' }] },
   daitoLevel: { ja: '大塔', base: 0, steps: [
-    { ja: '三重の塔', cost: 5200, built: 44, need: [['castleTier', 3]], desc: '城の西の田に寺をひらき、三重の塔をあげる。', view: 'daito' },
-    { ja: '五重の大塔', cost: 10500, built: 60, desc: '塔を五重に建てかえ、三門をかまえる。', view: 'daito' },
-    { ja: '七重の大塔', cost: 18000, built: 68, desc: '天守と高さをきそう、七重の塔。朱の回廊が寺をかこむ。', view: 'daito' }] }
+    { ja: '三重の塔', cost: 5200, was: 44, power: { waza: 46 }, need: [['castleTier', 3]], desc: '城の西の田に寺をひらき、三重の塔をあげる。', view: 'daito' },
+    { ja: '五重の大塔', cost: 10500, was: 60, power: { waza: 62 }, desc: '塔を五重に建てかえ、三門をかまえる。', view: 'daito' },
+    { ja: '七重の大塔', cost: 18000, was: 68, power: { waza: 78 }, desc: '天守と高さをきそう、七重の塔。朱の回廊が寺をかこむ。', view: 'daito' }] }
 };
 /** the gates before the shrine, one for every practice: how many stand in each of the two rows (js/castle/yashiro.js, ROW; the tests compare the two) */
 const CASTLE_GATES = { row: 224, max: 448 }, castleGateMark = n => n === CASTLE_GATES.row || n % 50 === 0;
@@ -123,9 +140,9 @@ const CASTLE_PORTS = {
   ryukyu:   { ja: '琉球', land: '世界', xy: [127.68, 26.2], steps: 3, need: { harborLevel: 1 }, want: { katana: 2, ogi: 1, kome: 1, washi: 1, sake: 1, ezoshi: 1 }, back: ['kokuto', 'bingata'], sea: 'goto', say: '赤い城と、あおい珊瑚の海。' },
   joseon:   { ja: '朝鮮', land: '世界', xy: [129.05, 35.1], steps: 3, need: { harborLevel: 1 }, want: { katana: 2, ogi: 1, shikki: 1, himono: 1, tanmono: 1 }, back: ['seiji', 'ninjin'], sea: 'tsushima', say: '釜山の倭館。白い器の国。' },
   ming:     { ja: '明', land: '世界', xy: [121.6, 29.9], steps: 4, need: { harborLevel: 1 }, ship: 3, want: { katana: 2, ogi: 2, himono: 2, uma: 1, shikki: 1, byobu: 1 }, back: ['kiito', 'hakuji'], sea: 'goto', say: '寧波の湊。白い生糸が光る。' },
-  luzon:    { ja: '呂宋', land: '世界', xy: [120.97, 14.6], steps: 5, need: { harborLevel: 2 }, ship: 3, want: { kome: 2, shikki: 2, katana: 1, kinu: 1 }, back: ['tsubo', 'kokuto'], sea: 'goto', say: '石の城壁と、南の風。' },
-  siam:     { ja: 'シャム', land: '世界', xy: [100.57, 13.7], steps: 6, need: { harborLevel: 2 }, ship: 3, want: { katana: 2, yakimono: 2, tanmono: 1, teppo: 1 }, back: ['koboku', 'samegawa'], sea: 'south', say: 'アユタヤに日本人の町がある。' },
-  nanban:   { ja: '南蛮', land: '世界', xy: [98.0, 8.0], steps: 8, need: { harborLevel: 2 }, ship: 4, want: { byobu: 2, shikki: 2, ogi: 2, yakimono: 1, katana: 1, kinu: 1 }, back: ['tokei', 'garasu', 'budoshu'], sea: 'south', say: 'はるか西の海のむこう。' }
+  luzon:    { ja: '呂宋', land: '世界', xy: [120.97, 14.6], steps: 5, need: { harborLevel: 2 }, power: { nanban: 40 }, ship: 3, want: { kome: 2, shikki: 2, katana: 1, kinu: 1 }, back: ['tsubo', 'kokuto'], sea: 'goto', say: '石の城壁と、南の風。' },
+  siam:     { ja: 'シャム', land: '世界', xy: [100.57, 13.7], steps: 6, need: { harborLevel: 2 }, power: { nanban: 60 }, ship: 3, want: { katana: 2, yakimono: 2, tanmono: 1, teppo: 1 }, back: ['koboku', 'samegawa'], sea: 'south', say: 'アユタヤに日本人の町がある。' },
+  nanban:   { ja: '南蛮', land: '世界', xy: [98.0, 8.0], steps: 8, need: { harborLevel: 2 }, power: { nanban: 90 }, ship: 4, want: { byobu: 2, shikki: 2, ogi: 2, yakimono: 1, katana: 1, kinu: 1 }, back: ['tokei', 'garasu', 'budoshu'], sea: 'south', say: 'はるか西の海のむこう。' }
 };
 
 const CASTLE_SHIPS = {
@@ -175,10 +192,10 @@ function createDefaultCastleTownState(stories, masteryMap, vrList) {
     v: CASTLE_STATE_VERSION, koku, totalEarned: koku, totalSpent: 0, growth: 58 + past * 7, trail: Array.from({ length: past + 1 }, (_, i) => 58 + i * 7), totalPractices: past, steps: past,
     castleTier: 1, ninomaruLevel: 0, sannomaruLevel: 0, sogamaeLevel: 0, harborLevel: 0, chisuiLevel: 0, yashiroLevel: 0, umiLevel: 0, daitoLevel: 0, worksAt: {}, hono: [],
     plots: { P01: { type: 'rakuichi', level: 1, builtAt: now, at: [0] }, P10: { type: 'ta', level: 1, builtAt: now, at: [0] } },
-    ships: [{ id: 'f1', type: 'kobune', name: '初風' }], voyages: [], voyageCount: 0, bonds: {}, pacts: {}, stock: {}, treasures: {}, visitor: null, nextVisit: past + 1, met: {}, wish: null,
+    ships: [{ id: 'f1', type: 'kobune', name: '初風' }], voyages: [], voyageCount: 0, bonds: {}, pacts: {}, stock: {}, treasures: {}, boons: {}, kept: {}, health: {}, visitor: null, nextVisit: past + 1, met: {}, wish: null,
     festivalCount: 0, festivalUntil: 0, milestone: 0, news: [], chronicle: [], seen: null, dailyRehearseMap: {}, storyXp, lastStoryStep: {}, best: {}, famed: {},
-    folk: {}, asked: null, bag: {}, robes: {}, me: { f: 'tono', robe: 'ai' }, horse: null, fuda: CASTLE_FUDA.start,
-    practiceStreakDays: 0, lastPracticeDay: '', lighting: 'auto', lang: 'ja', soundOn: true, volume: .7, introDone: false, recentLog: [], updatedAt: now
+    folk: {}, asked: null, bag: {}, robes: {}, me: { f: 'tono', robe: 'ai' }, horse: null, fuda: CASTLE_FUDA.start, dogu: {}, tanomi: {}, oi: '', off: {}, hana: -1,
+    practiceStreakDays: 0, lastPracticeDay: '', lighting: 'auto', lang: 'ja', soundOn: true, volume: .7, musicVol: .7, townVol: .7, introDone: false, recentLog: [], updatedAt: now
   };
 }
 
@@ -191,7 +208,7 @@ function sanitizeCastleTownState(raw) {
   for (const [id, b] of Object.entries(obj(c.plots))) {
     if (!has(CASTLE_PLOTS, id) || !b || !has(CASTLE_BUILDINGS, b.type)) continue;
     const level = int(b.level, 1, 3, 1); levels += level;
-    plots[id] = { type: b.type, level, builtAt: Number.isFinite(Number(b.builtAt)) ? Number(b.builtAt) : now, at: arr(b.at).slice(0, 3).map(n => int(n, 0, 999999)) };
+    plots[id] = { type: b.type, level, builtAt: Number.isFinite(Number(b.builtAt)) ? Number(b.builtAt) : now, at: arr(b.at).slice(0, 3).map(n => int(n, 0, 999999)) }; if (Number.isFinite(b.paid)) plots[id].paid = int(b.paid, 0, castleFullPrice(b.type, level));
   }
   const out = { v: CASTLE_STATE_VERSION };
   out.koku = int(c.koku, 0, 9999999); out.totalEarned = Math.max(out.koku, int(c.totalEarned, 0, 99999999, out.koku)); out.totalSpent = out.totalEarned - out.koku;
@@ -212,6 +229,7 @@ function sanitizeCastleTownState(raw) {
   if (old) for (const [k, v] of Object.entries(obj(c.connectedCities))) if (v && has(CASTLE_PORTS, k)) out.bonds[k] = 20;
   out.stock = {}; for (const [k, v] of Object.entries(obj(c.stock))) if (has(CASTLE_IMPORTS, k)) out.stock[k] = int(v, 0, 999);
   out.treasures = {}; for (const [k, v] of Object.entries(obj(c.treasures))) if (has(CASTLE_TREASURES, k) && v) out.treasures[k] = int(v, 0, 999999, 1) || 1;
+  out.boons = {}; for (const [k, v] of Object.entries(obj(c.boons))) if (has(CASTLE_POWERS, k) && int(v, 0, 999)) out.boons[k] = int(v, 0, 999);
   const vis = obj(c.visitor); out.visitor = vis.id ? { id: str(vis.id, 24), step: int(vis.step, 0, 999999), storyId: str(vis.storyId, 64), why: str(vis.why, 64) } : null;
   out.nextVisit = int(c.nextVisit, 0, 999999, out.steps + 1);
   out.met = {}; for (const [k, v] of Object.entries(obj(c.met)).slice(0, 80)) out.met[str(k, 24)] = int(v, 0, 999999, 1);
@@ -226,17 +244,22 @@ function sanitizeCastleTownState(raw) {
   out.lastStoryStep = {}; for (const [k, v] of Object.entries(obj(c.lastStoryStep))) if (k.length <= 64) out.lastStoryStep[k] = int(v, 0, 999999);
   out.famed = {}; for (const [k, v] of Object.entries(obj(c.famed))) if (has(CASTLE_MEISHO, k)) out.famed[k] = int(v, 0, 999999);
   out.best = {}; for (const [k, v] of Object.entries(obj(c.best))) if (k.length <= 64) out.best[k] = int(v, 0, 100);
+  out.health = {}; for (const [k, v] of Object.entries(obj(c.health)).slice(-400)) if (k.length <= 67) out.health[k] = int(v, 0, 100);
   const word = k => /^[a-z]{1,16}$/.test(k), tenth = v => Math.round(Math.max(0, Math.min(5, Number(v) || 0)) * 10) / 10, me = obj(c.me), h = obj(c.horse), q = obj(c.asked);
   out.folk = {}; for (const [k, v] of Object.entries(obj(c.folk)).slice(0, 80)) { const f = obj(v); if (/^[@a-z0-9_]{1,24}$/.test(k)) { out.folk[k] = { b: tenth(f.b), n: int(f.n, 0, 9999), at: int(f.at, -1, 999999, -1), t: Number.isFinite(Number(f.t)) ? Number(f.t) : 0, name: str(f.name, 24) }; if (f.g !== undefined) out.folk[k].g = int(f.g, 0, 999999); } }
   out.asked = q.id ? { id: str(q.id, 24), name: str(q.name, 24), m: str(q.m, 16), trade: str(q.trade, 16), role: str(q.role, 12), k: str(q.k, 40), u: Math.max(-12, Math.min(12, Number(q.u) || 0)), top: q.top ? 1 : 0, x: Math.max(-2000, Math.min(2000, Number(q.x) || 0)), z: Math.max(-2000, Math.min(2000, Number(q.z) || 0)), yaw: int(q.yaw, -99999, 99999), story: str(q.story, 64), at: int(q.at, 0, 999999), done: q.done ? 1 : 0, t: Number.isFinite(Number(q.t)) ? Number(q.t) : 0 } : null;
   out.bag = {}; for (const [k, v] of Object.entries(obj(c.bag))) if (word(k) && int(v, 0, 9)) out.bag[k] = int(v, 0, 9);
   out.robes = {}; for (const [k, v] of Object.entries(obj(c.robes))) if (word(k) && v) out.robes[k] = 1;
   out.me = { f: me.f === 'hime' ? 'hime' : 'tono', robe: word(str(me.robe, 16)) ? str(me.robe, 16) : 'ai' }; out.horse = h.name ? { name: str(h.name, 12), coat: int(h.coat, 0, 4), born: int(h.born, 0, 999999) } : null; out.fuda = int(c.fuda, 0, CASTLE_FUDA.max, CASTLE_FUDA.start);
+  out.dogu = {}; for (const [k, v] of Object.entries(obj(c.dogu))) if (has(CASTLE_DOGU, k) && int(v, 0, CASTLE_DOGU[k].from.length)) out.dogu[k] = int(v, 0, CASTLE_DOGU[k].from.length);
+  out.tanomi = {}; for (const [k, v] of Object.entries(obj(c.tanomi))) { const t = obj(v), n = out.dogu[k] || 0; if (has(CASTLE_DOGU, k) && t.story && int(t.n, 0, 9) === n && n < CASTLE_DOGU[k].from.length) out.tanomi[k] = { n, story: str(t.story, 64), ask: str(t.ask, 64), done: t.done ? 1 : 0 }; }
+  out.oi = has(CASTLE_DOGU, c.oi) ? c.oi : ''; out.off = {}; for (const [k, v] of Object.entries(obj(c.off))) if (has(CASTLE_DOGU, k) && v) out.off[k] = 1; out.hana = int(c.hana, -1, 999999, -1);
   out.practiceStreakDays = int(c.practiceStreakDays, 0, 9999); out.lastPracticeDay = str(c.lastPracticeDay, 16);
   out.lighting = ['auto', 'morning', 'day', 'golden', 'dusk', 'night'].includes(c.lighting) ? c.lighting : 'auto'; out.lang = ['ja', 'both', 'en'].includes(c.lang) ? c.lang : 'ja';
-  out.soundOn = c.soundOn !== false; out.volume = Number.isFinite(Number(c.volume)) && c.volume !== null ? Math.max(0, Math.min(1, Number(c.volume))) : .7; out.introDone = Boolean(c.introDone) || old;
+  out.soundOn = c.soundOn !== false; for (const k of ['volume', 'musicVol', 'townVol']) out[k] = Number.isFinite(Number(c[k])) && c[k] !== null ? Math.max(0, Math.min(1, Number(c[k]))) : .7; out.introDone = Boolean(c.introDone) || old;
   out.recentLog = arr(c.recentLog).filter(x => x && typeof x === 'object').slice(0, 12).map(x => ({ ts: Number(x.ts) || now, label: str(x.label, 120), delta: int(x.delta, -99999, 99999) }));
   out.updatedAt = Number.isFinite(Number(c.updatedAt)) && c.updatedAt ? Number(c.updatedAt) : now;
+  if (c.kept && typeof c.kept === 'object') { out.kept = {}; for (const [k, v] of Object.entries(obj(c.kept))) if (has(CASTLE_WORKS, k) || has(CASTLE_PORTS, k)) out.kept[k] = int(v, 0, 9); } else out.kept = castleKept(out);
   return out;
 }
 
@@ -250,7 +273,8 @@ function mergeCastleTownStates(locRaw, remRaw) {
   for (const k of Object.keys(CASTLE_WORKS)) { if (back[k] > out[k]) { out[k] = back[k]; if (back.worksAt[k]) out.worksAt[k] = back.worksAt[k].slice(); } }
   out.totalEarned = Math.max(loc.totalEarned, rem.totalEarned); out.totalSpent = Math.max(loc.totalSpent, rem.totalSpent); out.koku = Math.max(0, out.totalEarned - out.totalSpent);
   for (const k of ['growth', 'totalPractices', 'steps', 'voyageCount', 'festivalCount', 'festivalUntil', 'milestone', 'nextVisit', 'practiceStreakDays', 'updatedAt']) out[k] = Math.max(loc[k], rem[k]);
-  for (const k of ['bonds', 'pacts', 'stock', 'treasures', 'met', 'storyXp', 'lastStoryStep', 'best', 'famed']) out[k] = max(lead[k], back[k]);
+  for (const k of ['bonds', 'pacts', 'stock', 'treasures', 'boons', 'kept', 'met', 'storyXp', 'lastStoryStep', 'best', 'famed', 'health', 'dogu']) out[k] = max(lead[k], back[k]);
+  for (const [k, t] of Object.entries(back.tanomi)) { const o = out.tanomi[k]; if (!o || t.n > o.n || t.n === o.n && t.done > o.done) out.tanomi[k] = Object.assign({}, t); } // what is no longer the next errand for its tool is dropped by the last line
   for (const [k, f] of Object.entries(back.folk)) { const g = out.folk[k]; if (!g || f.b > g.b || f.b === g.b && f.t > g.t) out.folk[k] = Object.assign({}, f); } out.robes = Object.assign({}, back.robes, lead.robes); out.horse = lead.horse || back.horse; if (!Object.keys(out.bag).length) out.bag = Object.assign({}, back.bag);
   const have = new Set(out.ships.map(s => s.id)); for (const s of back.ships) if (!have.has(s.id) && out.ships.length < 6) out.ships.push(Object.assign({}, s));
   out.dailyRehearseMap = Object.assign({}, back.dailyRehearseMap); for (const [k, v] of Object.entries(lead.dailyRehearseMap)) if (!(out.dailyRehearseMap[k] > v)) out.dailyRehearseMap[k] = v;
@@ -275,33 +299,63 @@ function castleCalendar(ct) { const stage = ct.steps % 12; return { stage, seaso
 function castlePlotOpen(id, ct) { const z = id[0]; if (!CASTLE_PLOTS[id]) return false; return z === 'P' ? true : z === 'N' ? ct.ninomaruLevel > 0 : z === 'S' ? ct.sannomaruLevel > 0 : z === 'G' ? ct.sogamaeLevel > (id > 'G16' ? 1 : 0) : ct.harborLevel > (id > 'H10' ? 1 : 0); }
 function castleFits(id, type) { return CASTLE_ZONES[CASTLE_PLOTS[id][0]].fit.indexOf(type); }
 
+/** the points a building gives where it stands: a quarter more on land that suits it well */
+function castlePowerAt(id, type, lv) { const f = castleFits(id, type), o = {}; for (const [k, L] of Object.entries(CASTLE_BUILDINGS[type].power)) o[k] = f >= 0 && f < 3 ? Math.ceil(L[lv - 1] * 1.25) : L[lv - 1]; return o; }
+/** where the points of a town come from: [what, points by power] */
+function castlePowerParts(ct, meisho = castleMeisho(ct)) {
+  const S = {}, add = (what, k, n) => { if (n) { const o = S[what] ||= {}; o[k] = (o[k] || 0) + n; } };
+  for (const [id, b] of Object.entries(ct.plots)) if (CASTLE_BUILDINGS[b.type] && castlePlotOpen(id, ct)) for (const [k, n] of Object.entries(castlePowerAt(id, b.type, b.level))) add('施設', k, n);
+  for (const q of Object.values(meisho)) { add('名所', 'akinai', q.gain); add('名所', 'meisei', q.level * CASTLE_FAME.meisho); }
+  for (const [k, w] of Object.entries(CASTLE_WORKS)) add('大普請', 'meisei', (ct[k] - w.base) * CASTLE_FAME.work); add('宝物', 'meisei', Object.keys(ct.treasures).length * CASTLE_FAME.treasure);
+  for (const v of Object.values(ct.best)) add('話の出来', 'meisei', castleScoreFame(v)); for (const [k, f] of Object.entries(ct.folk || {})) if (k[0] === '@') add('なじみの店', 'akinai', f.b >= 5 ? 4 : f.b >= 3 ? 2 : 0); for (const [k, n] of Object.entries(ct.boons)) add('人の縁', k, n); for (const [k, d] of Object.entries(CASTLE_DOGU)) if (castleDoguHave(ct, k)) add('殿の道具', ...d.boon); return Object.entries(S);
+}
 /** everything the screens and the reward need to know, from the state alone */
 function computeCastleTownMetrics(ct) {
-  const count = {}, best = {}; let built = 0, levels = 0, gain = 0;
-  for (const [id, b] of Object.entries(ct.plots)) {
-    const def = CASTLE_BUILDINGS[b.type]; if (!def || !castlePlotOpen(id, ct)) continue;
-    const f = castleFits(id, b.type); built++; levels += b.level; count[b.type] = (count[b.type] || 0) + 1; best[b.type] = Math.max(best[b.type] || 0, b.level); gain += castleGainAt(id, b.type, b.level);
-  }
-  const meisho = castleMeisho(ct); for (const q of Object.values(meisho)) gain += q.gain; for (const [k, f] of Object.entries(ct.folk || {})) if (k[0] === '@') gain += f.b >= 5 ? 4 : f.b >= 3 ? 2 : 0;
+  const count = {}, best = {}, power = {}; let built = 0, levels = 0;
+  for (const [id, b] of Object.entries(ct.plots)) { if (!CASTLE_BUILDINGS[b.type] || !castlePlotOpen(id, ct)) continue; built++; levels += b.level; count[b.type] = (count[b.type] || 0) + 1; best[b.type] = Math.max(best[b.type] || 0, b.level); }
+  const meisho = castleMeisho(ct), parts = castlePowerParts(ct, meisho), does = {}; for (const k of Object.keys(CASTLE_POWERS)) { power[k] = parts.reduce((a, [, o]) => a + (o[k] || 0), 0); does[k] = castlePowerDoes(k, power[k]); }
   const goods = ['zaimoku', 'himono']; for (const [t, lv] of Object.entries(best)) for (let i = 0; i < lv; i++) goods.push(...CASTLE_BUILDINGS[t].goods[i]);
   const treasures = Object.keys(ct.treasures).length, dojo = best.dojo || 0, bonusPct = treasures * CASTLE_TREASURE_PCT + dojo * CASTLE_DOJO_PCT, pactSum = Object.values(ct.pacts).reduce((a, b) => a + b, 0), shipSlots = 1 + ct.harborLevel * CASTLE_BERTHS + (best.minato >= 3 ? 1 : 0);
   let rank = CASTLE_RANKS[0][1], next = null; const pop = ct.seen ? ct.seen.pop : 0; for (const [n, name] of CASTLE_RANKS) { if (pop >= n) rank = name; else { next = [n, name]; break; } }
-  return { count, best, built, levels, meisho, gain: Math.round(gain), goods, treasures, bonusPct, pactSum, navy: pactSum >= 6 ? 3 : pactSum >= 3 ? 2 : pactSum > 0 ? 1 : 0, shipSlots, rank, nextRank: next, pop };
+  return { count, best, built, levels, meisho, power, does, parts, gain: does.akinai, goods, treasures, bonusPct, pactSum, navy: pactSum >= 6 ? 3 : pactSum >= 3 ? 2 : pactSum > 0 ? 1 : 0, shipSlots, rank, nextRank: next, pop };
 }
+/** what something built costs in this town: good craftsmen make it cheaper */
+function castleCost(ct, n, m = computeCastleTownMetrics(ct)) { return Math.round(n * (1 - m.does.waza / 100)); }
 
 /** what telling a story in the drill is worth by itself, by how it went: again, solid, locked */
 const CASTLE_DRILL = [75, 115, 160];
-/** a story told now: how many days in a row that makes, and the extra gold when it is the first one today */
-function castleToday(ct) { if (ct.lastPracticeDay === castleDayKey()) return { days: ct.practiceStreakDays, gold: 0 }; const days = ct.lastPracticeDay === castleDayKey(new Date(Date.now() - 86400000)) ? ct.practiceStreakDays + 1 : 1; return { days, gold: castleStreakGold(days) }; }
-/** the gold that the next story in the drill brings, for the poorest answer and for the best */
-function castleNextGold(ct) { const { gold } = castleToday(ct); return [0, 2].map(i => castlePracticeGold(ct, CASTLE_DRILL[i]) + gold); }
+/** a story told now: how many days in a row that makes, and the extra gold when it is the first one today: more in a town of warriors */
+function castleToday(ct) { if (ct.lastPracticeDay === castleDayKey()) return { days: ct.practiceStreakDays, gold: 0 }; const days = ct.lastPracticeDay === castleDayKey(new Date(Date.now() - 86400000)) ? ct.practiceStreakDays + 1 : 1; return { days, gold: castleStreakGold(days) + computeCastleTownMetrics(ct).does.bu }; }
+/** the gold that the next story brings: for half a minute of speech alone, and with the best score and the best rating on top */
+function castleNextGold(ct) { const { gold } = castleToday(ct), [now, more] = castleSpokenGold(ct); return [now + gold, now + gold + more + castleAsideGold(ct, CASTLE_RATED[2])]; }
+/** what one story brings on an ordinary day: enough speech and a fair score */
+function castleUsualGold(ct) { return castlePracticeGold(ct, CASTLE_SPOKEN.gold) + castleScorePay(ct, 70); }
 /** what a practice would pay right now, before the first-of-the-day bonus */
 function castlePracticeGold(ct, base) { const m = computeCastleTownMetrics(ct); return Math.round(base * (1 + m.bonusPct / 100)) + m.gain; }
+/** what is added to a practice that has been paid for already: the town's own share came with that */
+function castleAsideGold(ct, base, m = computeCastleTownMetrics(ct), more = 0) { return Math.round(base * (1 + (m.bonusPct + more) / 100)); }
+/** what a score adds: more where the speaker has a name */
+function castleScorePay(ct, score) { const m = computeCastleTownMetrics(ct); return castleAsideGold(ct, castleScoreGold(score), m, m.does.meisei); }
+/** what a guest gives for the story they asked for: more in a town that knows its manners */
+function castleWishGold(ct) { return Math.round(ct.wish.reward * (1 + computeCastleTownMetrics(ct).does.bunka / 100)); }
 
-function castleWorkState(ct, key) {
+/** The powers a step or a port asks for: [power, points there are, points it takes]. What was open before the powers came stays open (ct.kept) */
+function castleAsks(ct, key, power, lv, m) { return !power || ct.kept[key] === lv ? [] : Object.entries(power).map(([k, n]) => [k, m.power[k], n]); }
+const castleAskLack = asks => asks.filter(([, has, to]) => has < to).map(([k, has, to]) => CASTLE_POWERS[k].ja + 'があと' + (to - has));
+function castleWorkState(ct, key, m = computeCastleTownMetrics(ct)) {
   const w = CASTLE_WORKS[key], lv = ct[key], step = w.steps[lv - w.base]; if (!step) return { key, done: true, ja: w.ja, level: lv - w.base, max: w.steps.length };
-  const built = computeCastleTownMetrics(ct).built, lack = []; if (built < (step.built || 0)) lack.push('施設があと' + (step.built - built) + 'つ'); for (const [k, v] of step.need || []) if (ct[k] < v) lack.push(CASTLE_WORKS[k].steps[v - 1 - CASTLE_WORKS[k].base].ja + 'が先');
-  return { key, done: false, ja: w.ja, level: lv - w.base, max: w.steps.length, step, cost: step.cost, lack, open: !lack.length, can: !lack.length && ct.koku >= step.cost };
+  const lack = [], asks = castleAsks(ct, key, step.power, lv, m), cost = castleCost(ct, step.cost, m); if (m.built < (step.built || 0)) lack.push('施設があと' + (step.built - m.built) + 'つ'); lack.push(...castleAskLack(asks)); const far = lack.length; for (const [k, v] of step.need || []) if (ct[k] < v) lack.push(CASTLE_WORKS[k].steps[v - 1 - CASTLE_WORKS[k].base].ja + 'が先');
+  return { key, done: false, ja: w.ja, level: lv - w.base, max: w.steps.length, step, cost, asks, lack, near: far > 0 && far === lack.length && !step.built, open: !lack.length, can: !lack.length && ct.koku >= cost };
+}
+/** what a power opens, by the points it takes: { ja, to, done } */
+function castleOpens(ct, k, m = computeCastleTownMetrics(ct)) {
+  const L = Object.entries(CASTLE_WORKS).flatMap(([key, w]) => w.steps.map((s, i) => ({ ja: s.ja, to: (s.power || {})[k], done: ct[key] > w.base + i }))), P = Object.entries(CASTLE_PORTS).map(([id, p]) => ({ ja: p.ja + 'への船', to: (p.power || {})[k], done: Boolean(ct.kept[id]) || m.power[k] >= (p.power || {})[k] }));
+  return [...L, ...P].filter(q => q.to).sort((a, b) => a.to - b.to);
+}
+/** a town from before the powers: whatever could be built or reached in it then can still be */
+function castleKept(ct) {
+  const built = Object.keys(ct.plots).filter(id => castlePlotOpen(id, ct)).length, has = L => L.every(([k, v]) => (ct[k] || 0) >= v), out = {};
+  for (const [k, w] of Object.entries(CASTLE_WORKS)) { const s = w.steps[ct[k] - w.base]; if (s && s.power && built >= s.was && has(s.need || [])) out[k] = ct[k]; } for (const [k, p] of Object.entries(CASTLE_PORTS)) if (p.power && has(Object.entries(p.need || {}))) out[k] = 1; return out;
 }
 
 // ==================== FAMOUS PLACES ====================
@@ -344,15 +398,20 @@ function castleMeishoIf(ct, id, type) { const now = castleMeisho(ct); return Obj
 /** trades that would make a famous place with this one if they stood next to it, and are still missing from the town */
 function castleMeishoWish(ct, id) { const b = ct.plots[id], now = castleMeisho(ct), room = b && (castleNextTo[id] || []).filter(q => castlePlotOpen(q, ct) && !ct.plots[q]), out = []; for (const [k, m] of Object.entries(b && room.length ? CASTLE_MEISHO : {})) { const t = m[0] === b.type ? m[1] : m[1] === b.type ? m[0] : '', q = t && !now[k] && room.find(p => castleFits(p, t) >= 0); if (q) out.push({ k, type: t, id: q }); } return out; }
 
+/** the great work that waits for nothing but strength, the one nearest to it first: { k: the power, key, ja, has, to } */
+function castleAim(ct, m = computeCastleTownMetrics(ct)) {
+  return Object.keys(CASTLE_WORKS).map(k => castleWorkState(ct, k, m)).filter(w => !w.done && w.near).map(w => { const [k, has, to] = w.asks.filter(([, a, b]) => a < b).sort((a, b) => (b[2] - b[1]) - (a[2] - a[1]))[0]; return { k, key: w.key, ja: w.step.ja, has, to }; }).sort((a, b) => (a.to - a.has) - (b.to - b.has))[0] || null;
+}
 /** the plots worth offering first: open, empty and suited, or the cheapest rises */
 function castleSuggestions(ct, n = 3) {
-  const m = computeCastleTownMetrics(ct), o = [];
+  const m = computeCastleTownMetrics(ct), o = [], next = castleAim(ct, m), aim = (id, type, lv) => next && castlePowerAt(id, type, lv)[next.k] ? next : null;
   for (const id of Object.keys(CASTLE_PLOTS)) {
     if (!castlePlotOpen(id, ct)) continue; const b = ct.plots[id], z = CASTLE_ZONES[CASTLE_PLOTS[id][0]];
-    if (!b) { const type = CASTLE_PLOTS[id][2], d = CASTLE_BUILDINGS[type]; o.push({ kind: 'build', id, type, level: 1, cost: d.cost[0], score: 60 - (m.count[type] || 0) * 9 - d.cost[0] / 16 + (m.count[type] ? 0 : 16) + (castleMeishoIf(ct, id, type).length ? 13 : 0) + castleRand(id.charCodeAt(1) * 7 + id.charCodeAt(2)) * 5 }); }
-    else if (b.level < 3) { const d = CASTLE_BUILDINGS[b.type]; o.push({ kind: 'raise', id, type: b.type, level: b.level + 1, cost: d.cost[b.level], score: 44 - d.cost[b.level] / 14 + (z.fit[0] === b.type ? 5 : 0) }); }
+    if (!b) { const type = CASTLE_PLOTS[id][2], d = CASTLE_BUILDINGS[type]; o.push({ kind: 'build', id, type, level: 1, cost: castleCost(ct, d.cost[0], m), for: aim(id, type, 1), score: 60 - (m.count[type] || 0) * 9 - d.cost[0] / 16 + (m.count[type] ? 0 : 16) + (castleMeishoIf(ct, id, type).length ? 13 : 0) + castleRand(id.charCodeAt(1) * 7 + id.charCodeAt(2)) * 5 }); }
+    else if (b.level < 3) { const d = CASTLE_BUILDINGS[b.type]; o.push({ kind: 'raise', id, type: b.type, level: b.level + 1, cost: castleCost(ct, d.cost[b.level], m), for: aim(id, b.type, b.level + 1), score: 44 - d.cost[b.level] / 14 + (z.fit[0] === b.type ? 5 : 0) }); }
   }
-  for (const k of Object.keys(CASTLE_WORKS)) { const w = castleWorkState(ct, k); if (!w.done && w.open) o.push({ kind: 'work', id: k, ja: w.step.ja, cost: w.cost, score: 70 - w.cost / 40 }); }
+  for (const x of o) if (x.for) x.score += Math.min(24, castlePowerAt(x.id, x.type, x.level)[next.k] * 6);
+  for (const k of Object.keys(CASTLE_WORKS)) { const w = castleWorkState(ct, k, m); if (!w.done && w.open) o.push({ kind: 'work', id: k, ja: w.step.ja, cost: w.cost, score: 70 - w.cost / 40 }); }
   return o.map(x => Object.assign(x, { can: ct.koku >= x.cost })).sort((a, b) => (b.can - a.can) * 40 + b.score - a.score).slice(0, n);
 }
 
@@ -370,23 +429,22 @@ function castleEarn(ct, n) { const v = Math.max(0, Math.round(n)); ct.koku += v;
 function castleTreasureJa(id) { const t = CASTLE_TREASURES[id][0]; return t.includes('「') ? '宝物の' + t : '宝物「' + t + '」'; }
 function castleTreasure(ct, id) { if (!CASTLE_TREASURES[id] || ct.treasures[id]) return false; ct.treasures[id] = ct.steps || 1; castleNote(ct, 'treasure', castleTreasureJa(id) + 'を蔵に納めた'); return true; }
 
-/** the gold a facility adds to every practice where it stands: a quarter more on land that suits it well */
-function castleGainAt(id, type, lv) { const f = castleFits(id, type), g = CASTLE_BUILDINGS[type].gain[lv - 1]; return f >= 0 && f < 3 ? Math.ceil(g * 1.25) : g; }
 const CASTLE_FESTIVAL_COST = 160;
 function buildCastlePlot(ct, id, type) {
   const b = ct.plots[id]; if (!castlePlotOpen(id, ct)) return { ok: false, why: 'まだひらけていない土地' };
   if (b && b.level >= 3) return { ok: false, why: 'これ以上は建て増せない' }; const t = b ? b.type : type, d = CASTLE_BUILDINGS[t]; if (!d || castleFits(id, t) < 0) return { ok: false, why: 'この土地には向かない' };
-  const lv = b ? b.level + 1 : 1, cost = d.cost[lv - 1]; if (!castleSpend(ct, cost)) return { ok: false, why: '金が' + (cost - ct.koku) + '足りない', short: cost - ct.koku };
-  if (b) { b.level = lv; b.at = (b.at || []).concat(ct.steps).slice(0, 3); } else ct.plots[id] = { type: t, level: 1, builtAt: Date.now(), at: [ct.steps] };
+  const lv = b ? b.level + 1 : 1, cost = castleCost(ct, d.cost[lv - 1]); if (!castleSpend(ct, cost)) return { ok: false, why: '金が' + (cost - ct.koku) + '足りない', short: cost - ct.koku };
+  if (b) { b.paid = castleSunk(b) + cost; b.level = lv; b.at = (b.at || []).concat(ct.steps).slice(0, 3); } else ct.plots[id] = { type: t, level: 1, builtAt: Date.now(), at: [ct.steps], paid: cost };
   ct.growth += 2 + lv; const name = d.names[lv - 1]; castleNote(ct, 'build', CASTLE_PLOTS[id][1] + 'に「' + name + '」ができた');
   const fame = Object.keys(castleMeisho(ct)).filter(k => ct.famed[k] === undefined); for (const k of fame) { ct.famed[k] = ct.steps; ct.growth += 10; castleNote(ct, 'fame', '名所「' + CASTLE_MEISHO[k][2] + '」が生まれた'); }
   const newGoods = d.goods[lv - 1].filter(() => !Object.entries(ct.plots).some(([k, q]) => k !== id && q.type === t && q.level >= lv));
   return { ok: true, id, type: t, level: lv, cost, name, goods: newGoods, fame };
 }
 
-/** clearing a plot gives everything back: trying things out costs nothing */
+const castleFullPrice = (type, lv) => CASTLE_BUILDINGS[type].cost.slice(0, lv).reduce((a, c) => a + c, 0), castleSunk = b => b.paid ?? castleFullPrice(b.type, b.level);
+/** clearing a plot gives back everything that was paid: trying things out costs nothing */
 function clearCastlePlot(ct, id) {
-  const b = ct.plots[id]; if (!b) return { ok: false, why: '' }; const back = CASTLE_BUILDINGS[b.type].cost.slice(0, b.level).reduce((a, c) => a + c, 0);
+  const b = ct.plots[id]; if (!b) return { ok: false, why: '' }; const back = castleSunk(b);
   delete ct.plots[id]; for (let l = 1; l <= b.level; l++) ct.growth -= 2 + l; ct.growth = Math.max(0, ct.growth); ct.koku += back; ct.totalSpent = Math.max(0, ct.totalSpent - back); ct.updatedAt = Date.now(); return { ok: true, back };
 }
 
@@ -405,8 +463,8 @@ function holdCastleFestival(ct) {
 
 // ==================== THE SEA ====================
 function castlePortState(ct, id) {
-  const p = CASTLE_PORTS[id], lack = []; for (const [k, v] of Object.entries(p.need || {})) if ((ct[k] || 0) < v) lack.push(CASTLE_WORKS[k].steps[v - 1 - CASTLE_WORKS[k].base].ja);
-  const bond = ct.bonds[id] || 0; return { id, open: !lack.length, lack, bond, heart: Math.min(5, Math.floor(bond / 20)), busy: ct.voyages.some(v => v.port === id) };
+  const p = CASTLE_PORTS[id], lack = []; for (const [k, v] of Object.entries(p.need || {})) if ((ct[k] || 0) < v) lack.push(CASTLE_WORKS[k].steps[v - 1 - CASTLE_WORKS[k].base].ja + 'が先'); const asks = p.power ? castleAsks(ct, id, p.power, 1, computeCastleTownMetrics(ct)) : []; lack.push(...castleAskLack(asks));
+  const bond = ct.bonds[id] || 0; return { id, open: !lack.length, lack, asks, bond, heart: Math.min(5, Math.floor(bond / 20)), busy: ct.voyages.some(v => v.port === id) };
 }
 function castleShipCan(type, port) { const s = CASTLE_SHIPS[type], p = CASTLE_PORTS[port]; return s.rank >= (p.ship || (p.land === '世界' ? 2 : p.steps > 1 ? 2 : 1)); }
 function castleFreeShips(ct) { const out = new Set(ct.voyages.map(v => v.ship)); return ct.ships.filter(s => !out.has(s.id)); }
@@ -415,7 +473,7 @@ function castleFreeShips(ct) { const out = new Set(ct.voyages.map(v => v.ship));
 function estimateCastleVoyage(ct, port, goods, shipType, guard) {
   const p = CASTLE_PORTS[port], m = computeCastleTownMetrics(ct), hold = CASTLE_SHIPS[shipType].hold; let sum = 0; const seen = {};
   goods.slice(0, hold).forEach(g => { const w = p.want[g] || 0, again = seen[g] || 0; seen[g] = again + 1; sum += CASTLE_GOODS[g].price * [.8, 1.25, 1.7][w] * [1, .72, .55, .45][again]; });
-  const far = [0, .9, 1.45, 1.9, 2.35, 2.8, 3.2, 3.6, 4.2][p.steps] || p.steps * .5, bond = 1 + (ct.bonds[port] || 0) * .003, ware = 1 + (m.best.minato || 0) * .05; const gold = Math.round(sum * [1, .92, .82, .74][hold - 1] * far * bond * ware), g = guard ? ct.pacts[guard] || 0 : 0, sea = CASTLE_SEAS[p.sea], safe = g && sea.by.includes(guard) ? [0, .55, .8, .97][g] : 0;
+  const far = [0, .9, 1.45, 1.9, 2.35, 2.8, 3.2, 3.6, 4.2][p.steps] || p.steps * .5, bond = 1 + (ct.bonds[port] || 0) * .003, ware = 1 + (m.best.minato || 0) * CASTLE_WARE_PCT / 100 + m.does.nanban / 100; const gold = Math.round(sum * [1, .92, .82, .74][hold - 1] * far * bond * ware), g = guard ? ct.pacts[guard] || 0 : 0, sea = CASTLE_SEAS[p.sea], safe = g && sea.by.includes(guard) ? [0, .55, .8, .97][g] : 0;
   return { gold, fee: g ? Math.round(gold * .06) : 0, risk: sea.rough * (1 - safe), safe, steps: p.steps };
 }
 
@@ -429,7 +487,7 @@ function bestCastleGuard(ct, port) { return CASTLE_SEAS[CASTLE_PORTS[port].sea].
 
 function launchCastleVoyage(ct, port, shipId, goods, guard = '') {
   const ps = castlePortState(ct, port), ship = castleFreeShips(ct).find(s => s.id === shipId), m = computeCastleTownMetrics(ct);
-  if (!ps.open) return { ok: false, why: ps.lack.join('、') + 'が先' }; if (!ship) return { ok: false, why: '船はみな海の上' }; if (!castleShipCan(ship.type, port)) return { ok: false, why: 'この船では届かない' };
+  if (!ps.open) return { ok: false, why: ps.lack.join('、') }; if (!ship) return { ok: false, why: '船はみな海の上' }; if (!castleShipCan(ship.type, port)) return { ok: false, why: 'この船では届かない' };
   const load = goods.filter(g => m.goods.includes(g)).slice(0, CASTLE_SHIPS[ship.type].hold); if (!load.length) return { ok: false, why: '積荷がまだ決まっていない' }; const g = guard && ct.pacts[guard] ? guard : '', e = estimateCastleVoyage(ct, port, load, ship.type, g), seed = (ct.voyageCount * 97 + ct.steps * 13 + port.length * 7) % 9973, r = castleRand(seed), storm = r < e.risk * .5, pirate = !storm && r < CASTLE_SEAS[CASTLE_PORTS[port].sea].rough;
   ct.voyageCount++; const v = { id: 'v' + ct.voyageCount, ship: ship.id, port, goods: load, guard: g, left: e.steps, total: e.steps, event: storm ? 'storm' : pirate ? 'pirate' : r > .72 ? 'fair' : 'calm', late: 0, est: e.gold - e.fee, seed, log: [] };
   ct.voyages.push(v); castleNews(ct, 'sail', { id: v.id }); castleNote(ct, 'sail', '「' + ship.name + '」が' + load.map(x => CASTLE_GOODS[x].ja).filter((x, i, a) => a.indexOf(x) === i).join('と') + 'を積み、' + CASTLE_PORTS[port].ja + 'へ発った'); ct.updatedAt = Date.now(); return { ok: true, voyage: v };
@@ -464,8 +522,8 @@ function castlePortTreasure(ct, port) {
   return i >= 0 && b >= 30 + i * 30 && castleTreasure(ct, T[i]) ? T[i] : '';
 }
 function buyCastleShip(ct, type) {
-  const s = CASTLE_SHIPS[type], m = computeCastleTownMetrics(ct); if (!s) return { ok: false, why: '' }; if (ct.harborLevel < s.harbor) return { ok: false, why: CASTLE_WORKS.harborLevel.steps[s.harbor - 1].ja + 'が先' }; if (ct.ships.length >= m.shipSlots) return { ok: false, why: '船を泊める場所がない。湊をひろげるのが先' };
-  if (!castleSpend(ct, s.cost)) return { ok: false, why: '金が' + (s.cost - ct.koku) + '足りない', short: s.cost - ct.koku }; const N = ['初風', '千鳥', '白波', '住吉', '宝珠', '朝凪', '夕凪', '龍王', '天神', '末広', '若竹', '明星'], used = new Set(ct.ships.map(x => x.name)), name = N.find(x => !used.has(x)) || '船', ids = new Set(ct.ships.map(x => x.id)); let i = 1; while (ids.has('f' + i)) i++;
+  const s = CASTLE_SHIPS[type], m = computeCastleTownMetrics(ct); if (!s) return { ok: false, why: '' }; const cost = castleCost(ct, s.cost, m); if (ct.harborLevel < s.harbor) return { ok: false, why: CASTLE_WORKS.harborLevel.steps[s.harbor - 1].ja + 'が先' }; if (ct.ships.length >= m.shipSlots) return { ok: false, why: '船を泊める場所がない。湊をひろげるのが先' };
+  if (!castleSpend(ct, cost)) return { ok: false, why: '金が' + (cost - ct.koku) + '足りない', short: cost - ct.koku }; const N = ['初風', '千鳥', '白波', '住吉', '宝珠', '朝凪', '夕凪', '龍王', '天神', '末広', '若竹', '明星'], used = new Set(ct.ships.map(x => x.name)), name = N.find(x => !used.has(x)) || '船', ids = new Set(ct.ships.map(x => x.id)); let i = 1; while (ids.has('f' + i)) i++;
   const ship = { id: 'f' + i, type, name }; ct.ships.push(ship); castleNote(ct, 'ship', s.ja + '「' + name + '」が進水した'); return { ok: true, ship };
 }
 /** meeting the head of a house beforehand makes the first pact cheaper */
@@ -500,30 +558,30 @@ function castleFleetList(ct) {
 // ==================== VISITORS ====================
 /** where = camera view, who = figure drawn, when(ct, m) = may come, picks = [label, result line, effect] */
 const CASTLE_VISITORS = {
-  roushi:   { who: '山の古老', where: 'machi', once: 1, when: ct => ct.steps < 6, say: ['ほう、この浜に灯がともるのは何十年ぶりかの。', '町というのはな、石や木で建つのではない。語る者と、聞く者で建つのじゃ。'], picks: [['知恵を借りる', 'まずは市と田を育てなされ。人が人を呼ぶ。', { growth: 6 }], ['米をわける', 'ありがたい。山の者にも声をかけておこう。', { gold: 60 }]] },
-  gyoshi:   { who: '浜の漁師', where: 'umi', when: () => true, say: ['今朝はいい鯛が揚がりました。', '沖で見ると、この町の灯が日に日に増えていくのがわかるんですよ。'], picks: [['鯛で祝う', '浜でささやかな宴になった。', { growth: 6 }], ['市に出す', '市で飛ぶように売れた。', { gold: 70 }]] },
+  roushi:   { who: '山の古老', where: 'machi', once: 1, when: ct => ct.steps < 6, say: ['ほう、この浜に灯がともるのは何十年ぶりかの。', '町というのはな、石や木で建つのではない。語る者と、聞く者で建つのじゃ。'], picks: [['知恵を借りる', 'まずは市と田を育てなされ。人が人を呼ぶ。', { growth: 6 }], ['米をわける', 'ありがたい。山の者にも声をかけておこう。', { boon: ['meisei', 2] }]] },
+  gyoshi:   { who: '浜の漁師', where: 'umi', when: () => true, say: ['今朝はいい鯛が揚がりました。', '沖で見ると、この町の灯が日に日に増えていくのがわかるんですよ。'], picks: [['鯛で祝う', '浜でささやかな宴になった。', { growth: 6 }], ['市に出す', '市で飛ぶように売れた。', { boon: ['akinai', 1] }]] },
   dangi:    { who: '旅の琵琶法師', where: 'tera', when: ct => ct.steps > 3, story: 1, treasure: 'biwa', say: ['目は見えませぬが、耳は達者でございます。', 'よい語りがあると聞いて、遠まわりをして参りました。'] },
-  sakaimono: { who: '堺の商人', where: 'otemichi', port: 'sakai', when: ct => ct.steps > 1, say: ['ええ町や。通りを歩けば、だいたい分かりますねん。', 'どうです、うちと長いおつきあいをしませんか。'], picks: [['手をむすぶ', '堺との縁が深まった。', { bond: ['sakai', 16], gold: 40 }], ['茶をふるまう', '商人はすっかりくつろいで、堺じゅうに評判を広めた。', { bond: ['sakai', 10], growth: 7 }]] },
+  sakaimono: { who: '堺の商人', where: 'otemichi', port: 'sakai', when: ct => ct.steps > 1, say: ['ええ町や。通りを歩けば、だいたい分かりますねん。', 'どうです、うちと長いおつきあいをしませんか。'], picks: [['手をむすぶ', '堺との縁が深まった。', { bond: ['sakai', 16], boon: ['akinai', 1] }], ['茶をふるまう', '商人はすっかりくつろいで、堺じゅうに評判を広めた。', { bond: ['sakai', 10], growth: 7 }]] },
   miyako:   { who: '京の公家', where: 'shiro', port: 'kyoto', when: ct => ct.castleTier > 1, story: 1, say: ['ほほ、海の見えるお城とは、めずらしいこと。', '都では、近ごろ話の上手なお方がもてはやされておじゃる。'] },
-  tougei:   { who: '焼き物師の親子', where: 'sato', when: (ct, m) => m.built > 4, say: ['土がいい。この浜の土は、いい器になります。', '窯をひらく場所をさがしております。'], picks: [['窯の場所をゆずる', '登り窯に火が入った。煙が町の名物になる。', { growth: 10 }], ['器を買いあげる', '親子は深く頭をさげた。器は堺で高く売れた。', { gold: 110 }]] },
-  murakami: { who: '村上の頭領', where: 'suigun', clan: 'murakami', when: ct => ct.castleTier > 1 && !ct.pacts.murakami, say: ['あんたが、この浜の主か。', '潮の流れは銭では動かん。だが、男の約束なら、わしらは動く。'], picks: [['盟約の話をする', '頭領はにやりと笑った。次の盟約が安くなった。', { discount: 'murakami', growth: 4 }], ['酒をくみかわす', '夜どおし海の話を聞いた。浜の者たちとも打ちとけた。', { growth: 10 }]] },
-  kuki:     { who: '九鬼の船大将', where: 'minato', clan: 'kuki', when: ct => ct.harborLevel > 0 && !ct.pacts.kuki, say: ['鉄の板を張った船を見たことは？　矢も火も通さん。', 'この湊になら、泊めてみてもいい。'], picks: [['湊に招く', '九鬼の船が湊に入り、子どもらが歓声をあげた。', { discount: 'kuki', growth: 5 }], ['船の修理をひきうける', '船大工たちの腕が知れわたった。', { gold: 130 }]] },
-  matsuura: { who: '松浦の当主', where: 'minato', clan: 'matsuura', when: ct => ct.harborLevel > 0 && !ct.pacts.matsuura, say: ['平戸では、異国の船は珍しくもない。', '要は、相手の目を見て話せるかどうか。それだけのことです。'], picks: [['海の道を教わる', '五島から明への道が、ぐっと近くなった。', { discount: 'matsuura', bond: ['ming', 8] }], ['ともに朝餉をとる', '「あなたの声は、よく通る」と当主は言った。', { growth: 9 }]] },
+  tougei:   { who: '焼き物師の親子', where: 'sato', when: (ct, m) => m.built > 4, say: ['土がいい。この浜の土は、いい器になります。', '窯をひらく場所をさがしております。'], picks: [['窯の場所をゆずる', '登り窯に火が入った。煙が町の名物になる。', { growth: 10 }], ['器を買いあげる', '親子は深く頭をさげた。その手つきを、町の職人たちも見て覚えた。', { boon: ['waza', 2] }]] },
+  murakami: { who: '村上の頭領', where: 'suigun', clan: 'murakami', when: ct => ct.castleTier > 1 && !ct.pacts.murakami, say: ['あんたが、この浜の主か。', '潮の流れは銭では動かん。だが、男の約束なら、わしらは動く。'], picks: [['盟約の話をする', '頭領はにやりと笑った。次の盟約が安くなった。', { discount: 'murakami', growth: 4 }], ['酒をくみかわす', '夜どおし海の話を聞いた。浜の者たちとも打ちとけた。', { boon: ['bu', 1], growth: 6 }]] },
+  kuki:     { who: '九鬼の船大将', where: 'minato', clan: 'kuki', when: ct => ct.harborLevel > 0 && !ct.pacts.kuki, say: ['鉄の板を張った船を見たことは？　矢も火も通さん。', 'この湊になら、泊めてみてもいい。'], picks: [['湊に招く', '九鬼の船が湊に入り、子どもらが歓声をあげた。', { discount: 'kuki', growth: 5 }], ['船の修理をひきうける', '船大工たちの腕が知れわたった。', { boon: ['waza', 2] }]] },
+  matsuura: { who: '松浦の当主', where: 'minato', clan: 'matsuura', when: ct => ct.harborLevel > 0 && !ct.pacts.matsuura, say: ['平戸では、異国の船は珍しくもない。', '要は、相手の目を見て話せるかどうか。それだけのことです。'], picks: [['海の道を教わる', '五島から明への道が、ぐっと近くなった。', { discount: 'matsuura', bond: ['ming', 8] }], ['ともに朝餉をとる', '「あなたの声は、よく通る」と当主は言った。', { boon: ['meisei', 1], growth: 5 }]] },
   tsushima: { who: '対馬の使い', where: 'minato', clan: 'tsushima', when: ct => ct.harborLevel > 0 && !ct.pacts.tsushima, say: ['島では、海のむこうの灯が見えます。', '橋のない海に、橋をかけるのが、わたしどもの役目でございます。'], picks: [['文を託す', '釜山から、ていねいな返事がとどいた。', { discount: 'tsushima', bond: ['joseon', 10] }], ['島の話を聞く', '使いの者は、子どもらに島の唄を教えて帰った。', { growth: 8 }]] },
-  tsushinshi: { who: '朝鮮通信使', where: 'otemichi', port: 'joseon', when: (ct, m) => (m.count.koreatown || 0) > 0 || (ct.bonds.joseon || 0) > 15, festival: 1, say: ['はるばる参りました。笛と太鼓も、ともに。', 'この町の人は、よく笑う。よい殿がおられるのだと、すぐに分かりました。'], picks: [['行列で迎える', '大手通を楽の音がとおり、町じゅうが道に出た。', { festival: 1, bond: ['joseon', 18] }], ['書をかわす', '夜がふけるまで、筆だけで語りあった。', { bond: ['joseon', 22], gold: 90 }]] },
-  minshou:  { who: '明の船主', where: 'dejima', port: 'ming', when: (ct, m) => ct.harborLevel > 0 && (m.count.chinatown || 0) > 0, say: ['ニイハオ。この湊、水が深くて、とてもよろしい。', '生糸あります。白い器もあります。まず、あなたの話、聞きたい。'], picks: [['荷をぜんぶ引きうける', '市に白い生糸があふれた。', { stock: ['kiito', 2], bond: ['ming', 14] }], ['町に家を用意する', '船主の一家が、唐人町に住むことになった。', { growth: 12, bond: ['ming', 8] }]] },
+  tsushinshi: { who: '朝鮮通信使', where: 'otemichi', port: 'joseon', when: (ct, m) => (m.count.koreatown || 0) > 0 || (ct.bonds.joseon || 0) > 15, festival: 1, say: ['はるばる参りました。笛と太鼓も、ともに。', 'この町の人は、よく笑う。よい殿がおられるのだと、すぐに分かりました。'], picks: [['行列で迎える', '大手通を楽の音がとおり、町じゅうが道に出た。', { festival: 1, bond: ['joseon', 18] }], ['書をかわす', '夜がふけるまで、筆だけで語りあった。', { bond: ['joseon', 22], boon: ['bunka', 2] }]] },
+  minshou:  { who: '明の船主', where: 'dejima', port: 'ming', when: (ct, m) => ct.harborLevel > 0 && (m.count.chinatown || 0) > 0, say: ['ニイハオ。この湊、水が深くて、とてもよろしい。', '生糸あります。白い器もあります。まず、あなたの話、聞きたい。'], picks: [['荷をぜんぶ引きうける', '市に白い生糸があふれた。', { stock: ['kiito', 2], bond: ['ming', 14] }], ['町に家を用意する', '船主の一家が、唐人町に住むことになった。', { boon: ['nanban', 1], growth: 6, bond: ['ming', 8] }]] },
   padre:    { who: '南蛮の宣教師', where: 'dejima', port: 'nanban', when: (ct, m) => (m.count.nanban || 0) > 0, story: 1, treasure: 'organ', say: ['コンニチハ。ワタシ、日本ノ話、大好キデス。', '人ノ心ヲ動カス話ニハ、カナラズ「ナゼ」ガアリマス。'] },
-  capitan:  { who: '南蛮船の船長', where: 'dejima', port: 'nanban', when: ct => ct.harborLevel > 1, say: ['やあ、友よ！　三つの海をこえて来たぞ。', '嵐の夜、舵をにぎって何を考えていたと思う？　この町の灯のことさ。'], picks: [['葡萄酒で乾杯する', '船長は、とっておきの一樽をあけた。', { stock: ['budoshu', 1], bond: ['nanban', 16] }], ['時計を見せてもらう', '刻を打つ音に、町の子らが集まってきた。', { growth: 10, bond: ['nanban', 8] }]] },
+  capitan:  { who: '南蛮船の船長', where: 'dejima', port: 'nanban', when: ct => ct.harborLevel > 1, say: ['やあ、友よ！　三つの海をこえて来たぞ。', '嵐の夜、舵をにぎって何を考えていたと思う？　この町の灯のことさ。'], picks: [['葡萄酒で乾杯する', '船長は、とっておきの一樽をあけた。', { stock: ['budoshu', 1], bond: ['nanban', 16] }], ['時計を見せてもらう', '刻を打つ音に、町の子らが集まってきた。', { boon: ['nanban', 2], bond: ['nanban', 8] }]] },
   ryukyu:   { who: '琉球の使者', where: 'minato', port: 'ryukyu', when: ct => ct.harborLevel > 0, say: ['はいさい。南の風といっしょに参りました。', '黒砂糖をひとかけ、どうぞ。長い話には、甘いものがいります。'], picks: [['黒砂糖を町にくばる', '子どもらの声で、通りがにぎわった。', { growth: 10, bond: ['ryukyu', 14] }], ['三線を聞かせてもらう', '湊に、ゆるやかな音がながれた。', { bond: ['ryukyu', 22] }]] },
   kabuki:   { who: '旅の一座の座頭', where: 'otemichi', when: (ct, m) => m.built > 5, story: 1, say: ['一座そろって、旅から旅でございます。', '次の芝居の筋を、さがしておりましてね。'] },
-  daiku:    { who: '大工の棟梁', where: 'machi', when: (ct, m) => m.built > 3, say: ['いい町になってきやした。', '若いのを二十人ばかり連れてきたんですが、仕事はありますかい。'], picks: [['町家を建ててもらう', '槌の音がひびき、家なみがのびた。', { growth: 14 }], ['城の修繕をたのむ', '余った材木を売り、蔵がうるおった。', { gold: 120 }]] },
-  ishaku:   { who: '町医者', where: 'machi', when: (ct, m) => m.built > 7, say: ['風邪がはやる前に、井戸を増やしておきたいのです。', '人が多くなると、水がいちばんの薬でしてね。'], picks: [['井戸を掘る', '町の水がよくなり、移り住む人が増えた。', { growth: 13 }], ['薬草園をつくる', '薬草がよく売れ、病人もへった。', { gold: 80, growth: 5 }]] },
+  daiku:    { who: '大工の棟梁', where: 'machi', when: (ct, m) => m.built > 3, say: ['いい町になってきやした。', '若いのを二十人ばかり連れてきたんですが、仕事はありますかい。'], picks: [['町家を建ててもらう', '槌の音がひびき、家なみがのびた。', { growth: 14 }], ['城の修繕をたのむ', '石垣のゆるみが締まり、城の守りがかたくなった。', { boon: ['bu', 2] }]] },
+  ishaku:   { who: '町医者', where: 'machi', when: (ct, m) => m.built > 7, say: ['風邪がはやる前に、井戸を増やしておきたいのです。', '人が多くなると、水がいちばんの薬でしてね。'], picks: [['井戸を掘る', '町の水がよくなり、移り住む人が増えた。', { growth: 13 }], ['薬草園をつくる', '薬草がよく売れ、病人もへった。', { boon: ['akinai', 1], growth: 5 }]] },
   hinawa:   { who: '鍛冶の親方', where: 'otemichi', when: (ct, m) => (m.best.teppo || 0) > 1, story: 1, treasure: 'tatara', say: ['鉄はな、打つたびに強くなる。', '話もおんなじよ。百ぺん打った話は、刃こぼれしねえ。'] },
   jushoku:  { who: '寺の住職', where: 'tera', when: (ct, m) => (m.count.tera || 0) > 0, story: 1, treasure: 'sumi', say: ['ようお参りくださった。', '人の一生は、つまるところ、いくつかの話でできておりましてな。'] },
   kodomo:   { who: '町の子どもたち', where: 'machi', when: ct => ct.steps > 7, story: 1, say: ['ねえねえ、お殿さま。', 'きのうのお話のつづき、聞かせて！'] },
   matsumae: { who: '松前の船頭', where: 'minato', port: 'matsumae', when: ct => ct.harborLevel > 0, say: ['北の海は、いま凪いでおります。', '昆布は、だしの国の宝でさあ。'], picks: [['昆布を仕入れる', '京の料理人が、飛びあがって喜んだ。', { stock: ['konbu', 2], bond: ['matsumae', 12] }], ['冬の海の話を聞く', '船頭の話に、番屋がしんと静まった。', { bond: ['matsumae', 18] }]] },
-  eshi:     { who: '江戸の絵師', where: 'umi', port: 'edo', when: ct => ct.harborLevel > 0, say: ['この景色は、いけません。描かずには帰れない。', '波のむこうに城があって、そのむこうに富士がある。できすぎです。'], picks: [['一枚描いてもらう', '絵は江戸で評判になり、旅人が増えた。', { growth: 14, bond: ['edo', 10] }], ['版木をいっしょに彫る', '錦絵が飛ぶように売れた。', { gold: 140, bond: ['edo', 10] }]] },
-  hanami:   { who: '花見の人びと', where: 'kawa', when: ct => ct.steps % 12 < 3, say: ['殿さま、こちらへどうぞ。いちばんいい枝の下です。', '一年でいちばん、みんなの声が明るい日です。'], picks: [['いっしょに座る', '日が暮れるまで、笑い声がたえなかった。', { growth: 10 }], ['酒をさしいれる', '川ぞいは、夜まで花見客でうまった。', { gold: 60, growth: 6 }]] },
+  eshi:     { who: '江戸の絵師', where: 'umi', port: 'edo', when: ct => ct.harborLevel > 0, say: ['この景色は、いけません。描かずには帰れない。', '波のむこうに城があって、そのむこうに富士がある。できすぎです。'], picks: [['一枚描いてもらう', '絵は江戸で評判になり、旅人が増えた。', { growth: 14, bond: ['edo', 10] }], ['版木をいっしょに彫る', '錦絵が飛ぶように売れた。', { boon: ['bunka', 2], bond: ['edo', 10] }]] },
+  hanami:   { who: '花見の人びと', where: 'kawa', when: ct => ct.steps % 12 < 3, say: ['殿さま、こちらへどうぞ。いちばんいい枝の下です。', '一年でいちばん、みんなの声が明るい日です。'], picks: [['いっしょに座る', '日が暮れるまで、笑い声がたえなかった。', { growth: 10 }], ['酒をさしいれる', '川ぞいは、夜まで花見客でうまった。', { boon: ['meisei', 1], growth: 6 }]] },
   hoshi:    { who: '暦の学者', where: 'shiro', when: ct => ct.castleTier > 2, story: 1, treasure: 'chikyu', say: ['星は、毎晩おなじ話を、すこしずつ角度を変えて語ります。', 'くりかえしの中にしか、見えないものがあるのです。'] }
 };
 
@@ -552,11 +610,13 @@ function inviteCastleVisitor(ct, stories, mastery) {
   const fresh = pool.filter(id => !ct.met[id]), P = fresh.length ? fresh : pool, id = P[Math.floor(castleRand(ct.steps * 5.3 + ct.nextVisit) * P.length)], v = CASTLE_VISITORS[id]; let storyId = '', why = ''; if (v.story) { const weak = castleWeakSpots(stories, typeof state === 'object' && state.healthAudit).by, s = castleStoryToTell(ct, stories, mastery, '', weak); if (s) { storyId = s.id; why = weak[s.id] ? weak[s.id].why : ''; } else return null; }
   ct.visitor = { id, step: ct.steps, storyId, why }; castleNews(ct, 'visitor', { id }); return ct.visitor;
 }
+/** a point or two of strength that somebody leaves behind, and how that is said */
+function castleBoon(ct, k, n) { ct.boons[k] = (ct.boons[k] || 0) + n; return CASTLE_POWERS[k].ja + ' +' + n; }
 /** choice: index into picks, or 'promise' / 'later' for someone who asks for a story */
 function answerCastleVisitor(ct, choice) {
   const cur = ct.visitor, v = cur && CASTLE_VISITORS[cur.id]; if (!v) return { ok: false }; const m = computeCastleTownMetrics(ct), done = () => { ct.met[cur.id] = ct.steps; ct.visitor = null; ct.nextVisit = ct.steps + (m.best.yado ? 2 : 3); ct.updatedAt = Date.now(); };
   if (v.story) { if (choice === 'promise') { ct.wish = { storyId: cur.storyId, from: cur.id, step: ct.steps, why: cur.why || '', reward: Math.round((90 + Math.min(120, ct.steps * 2)) * (cur.why ? 1.3 : 1)), treasure: v.treasure && !ct.treasures[v.treasure] && ct.met[cur.id] === undefined ? v.treasure : '' }; done(); return { ok: true, promise: true, line: '楽しみにお待ちしております。' }; } done(); return { ok: true, line: 'では、またの折に。' }; }
-  const p = v.picks[choice]; if (!p) return { ok: false }; const e = p[2], got = []; if (e.gold) { castleEarn(ct, e.gold); got.push('金 +' + e.gold); } if (e.growth) { ct.growth += e.growth; got.push('家が増える'); } if (e.bond) { ct.bonds[e.bond[0]] = Math.min(100, (ct.bonds[e.bond[0]] || 0) + e.bond[1]); got.push(CASTLE_PORTS[e.bond[0]].ja + 'との縁 +' + e.bond[1]); } if (e.stock) { ct.stock[e.stock[0]] = (ct.stock[e.stock[0]] || 0) + e.stock[1]; got.push(CASTLE_IMPORTS[e.stock[0]].ja + ' ×' + e.stock[1]); } if (e.festival) { ct.festivalUntil = ct.steps + 1; ct.festivalCount++; got.push('祭り'); }
+  const p = v.picks[choice]; if (!p) return { ok: false }; const e = p[2], got = []; if (e.boon) got.push(castleBoon(ct, ...e.boon)); if (e.growth) { ct.growth += e.growth; got.push('家が増える'); } if (e.bond) { ct.bonds[e.bond[0]] = Math.min(100, (ct.bonds[e.bond[0]] || 0) + e.bond[1]); got.push(CASTLE_PORTS[e.bond[0]].ja + 'との縁 +' + e.bond[1]); } if (e.stock) { ct.stock[e.stock[0]] = (ct.stock[e.stock[0]] || 0) + e.stock[1]; got.push(CASTLE_IMPORTS[e.stock[0]].ja + ' ×' + e.stock[1]); } if (e.festival) { ct.festivalUntil = ct.steps + 1; ct.festivalCount++; got.push('祭り'); }
   if (e.discount) { ct.met['d_' + e.discount] = 1; got.push(CASTLE_CLANS[e.discount].ja + 'と縁ができた'); } castleNote(ct, 'visitor', v.who + 'が訪れた。' + p[1]); done(); return { ok: true, line: p[1], got };
 }
 
@@ -567,6 +627,7 @@ function castleWhy(why) { return !why ? '' : why === 'health' ? 'いちばん伸
 function castlePull(ct, stories) {
   if (!ct || !ct.introDone) return null; const L = [], title = id => { const s = (stories || []).find(q => q && q.id === id); return s ? s.title : ''; }, who = id => CASTLE_VISITORS[id] ? CASTLE_VISITORS[id].who : '客人', next = castleNextGold(ct)[0];
   if (ct.wish && title(ct.wish.storyId)) L.push({ k: 'wish', p: 9, t: who(ct.wish.from) + 'が「' + title(ct.wish.storyId) + '」を待っている', storyId: ct.wish.storyId }); else if (ct.visitor && title(ct.visitor.storyId)) L.push({ k: 'guest', p: 8, t: who(ct.visitor.id) + 'が「' + title(ct.visitor.storyId) + '」を聞きに来ている', storyId: ct.visitor.storyId });
+  { const e = castleErrand(ct); if (e && e.story && !e.done && title(e.story)) L.push({ k: 'tanomi', p: 7.5, t: e.name + 'に「' + title(e.story) + '」を語ると、「' + castleShinaJa(e) + '」が手に入る', storyId: e.story }); }
   const V = ct.voyages.slice().sort((a, b) => a.left - b.left)[0], ship = V && ct.ships.find(q => q.id === V.ship); if (V && V.left <= 2) L.push({ k: 'ship', p: V.left < 2 ? 7 : 3, t: 'あと' + V.left + '話で、' + (ship ? '「' + ship.name + '」' : '船') + 'が' + CASTLE_PORTS[V.port].ja + 'から戻る' });
   const w = Object.keys(CASTLE_WORKS).map(k => castleWorkState(ct, k)).filter(q => !q.done && q.open && !q.can && q.cost - ct.koku <= next).sort((a, b) => b.cost - a.cost)[0]; if (w) L.push({ k: 'save', p: 6, t: 'あと1話で、「' + w.step.ja + '」の普請にとりかかれる' });
   const { days, gold } = castleToday(ct); if (gold) L.push(days > 1 ? { k: 'streak', p: 5, t: '今日も語れば' + days + '日つづけて、金 +' + gold } : { k: 'streak', p: 2, t: '今日の一話めは、金 +' + gold });
@@ -575,12 +636,14 @@ function castlePull(ct, stories) {
 }
 /** what to look forward to, nearest first. go = what the button does */
 function castleGoals(ct, stories) {
-  const G = [], gold = castlePracticeGold(ct, CASTLE_DRILL[1]);
-  if (ct.wish) { const s = (stories || []).find(x => x && x.id === ct.wish.storyId), v = CASTLE_VISITORS[ct.wish.from]; if (s) G.push({ k: 'wish', who: v ? v.who : '客人', t: (v ? v.who : '客人') + 'に「' + s.title + '」を語る', sub: '語ると 金 +' + ct.wish.reward, why: castleWhy(ct.wish.why), left: 1, storyId: s.id }); }
+  const G = [], gold = castleUsualGold(ct);
+  if (ct.wish) { const s = (stories || []).find(x => x && x.id === ct.wish.storyId), v = CASTLE_VISITORS[ct.wish.from]; if (s) G.push({ k: 'wish', who: v ? v.who : '客人', t: (v ? v.who : '客人') + 'に「' + s.title + '」を語る', sub: '語ると 金 +' + castleWishGold(ct), why: castleWhy(ct.wish.why), left: 1, storyId: s.id }); }
+  { const e = castleErrand(ct), s = e && e.story && !e.done ? (stories || []).find(x => x && x.id === e.story) : null; if (e && (e.done || s)) G.push(e.done ? { k: 'tanomi', t: e.name + 'が「' + castleShinaJa(e) + '」を用意した', sub: '会いに行って、受けとる', left: .5, id: e.k } : { k: 'tanomi', who: e.name, t: e.name + 'に「' + s.title + '」を語る', sub: '語ると「' + castleShinaJa(e) + '」', left: 1, id: e.k, storyId: s.id }); else if (e) G.push({ k: 'tanomi', t: '「' + castleDoguJa(e.k) + '」　' + (e.here ? e.name + 'に会いに行く' : castleComes(e.who)), sub: castleLines('dogu.' + e.k)[1], left: 1.5, id: e.k }); }
   const V = ct.voyages.slice().sort((a, b) => a.left - b.left)[0]; if (V) G.push({ k: 'ship', t: CASTLE_PORTS[V.port].ja + 'からの船、あと' + V.left + '話で帰港', sub: '見込み 金 +' + V.est, left: V.left });
   const S = castleSuggestions(ct, 8), can = S.filter(x => x.can)[0], w = Object.keys(CASTLE_WORKS).map(k => castleWorkState(ct, k)).filter(q => !q.done && q.open && !q.can).sort((a, b) => a.cost - b.cost).map(q => ({ kind: 'work', id: q.key, ja: q.step.ja, cost: q.cost }))[0]; const nm = x => x.kind === 'work' ? x.ja : CASTLE_BUILDINGS[x.type].names[x.level - 1];
   if (can) G.push({ k: 'build', t: '「' + nm(can) + (can.kind === 'work' ? '」を築く' : '」を建てる'), sub: '金 ' + can.cost, left: 0, id: can.id, kind: can.kind });
   if (w) { const lack = w.cost - ct.koku; G.push({ k: 'save', t: '「' + nm(w) + '」まで、あと金 ' + lack, sub: 'あと' + Math.max(1, Math.ceil(lack / gold)) + '話ほど', left: Math.max(1, Math.ceil(lack / gold)), id: w.id, kind: 'work', pct: Math.round(ct.koku / w.cost * 100) }); }
+  const aim = castleAim(ct); if (aim) G.push({ k: 'aim', t: '「' + aim.ja + '」まで、' + CASTLE_POWERS[aim.k].ja + 'があと' + (aim.to - aim.has), sub: '施設を建てると上がる', left: Math.min(97, Math.ceil((aim.to - aim.has) / 4)), id: aim.k, pct: Math.round(aim.has / aim.to * 100) });
   if (ct.yashiroLevel && ct.totalPractices < CASTLE_GATES.row) { const left = CASTLE_GATES.row - ct.totalPractices; G.push({ k: 'gate', t: '鳥居の道が社に届くまで、あと' + left + '基', sub: '1話語るたびに、1基ふえる', left: Math.min(98, left) }); }
   const gap = castleWeakSpots(stories, typeof state === 'object' && state.healthAudit).gaps[0]; if (gap) G.push({ k: 'gap', t: '「' + gap + '」の話を書き足す', sub: 'どんな問いにも、答えられるように', left: 99 });
   return G.sort((a, b) => a.left - b.left);
@@ -589,31 +652,56 @@ function castleGoals(ct, stories) {
 // ==================== PRACTICE -> TOWN ====================
 const CASTLE_MILESTONES = [100, 300, 800, 1500, 3000, 5000, 8000, 12000];
 
-/** The one place where time and gold move. Called by the drill, the speech coach, the live mock and mastery updates. */
+/** An answer is paid by the seconds of voice in it (js/29), as soon as it has been spoken. Half a minute is a whole one. From ten seconds on it is a practice, for which time goes by and a gate is added; less brings its share of the gold and nothing else. Whoever scores it may be away, so a score only ever adds. turn: one answer inside a mock interview; mock: the seconds that make a whole interview */
+const CASTLE_SPOKEN = { gold: 120, turn: 60, full: 30, step: 10, mock: 60 };
+/** what the speaker's own rating adds to an answer that has been paid for: again, solid, locked */
+const CASTLE_RATED = [20, 30, 40];
+const castleSpokenPart = (secs, whole = CASTLE_SPOKEN.full) => Math.min(1, secs / whole), castleScoreGold = score => Math.round(score * score / 80);
+/** what a whole answer pays now, and the most its score can add to that */
+function castleSpokenGold(ct) { return [castlePracticeGold(ct, CASTLE_SPOKEN.gold), castleScorePay(ct, 100)]; }
+/** Work on the text of a story (js/33). word: gold for a word put in, taken out or replaced, up to most a day for one story. point and whole: for each point by which the check-up of a story, or the AI's of all of them, beats the best one so far */
+const CASTLE_TEXT = { word: 1, most: 90, point: 6, whole: 30 };
+/** the gold that the words of one story have brought today */
+function castleEdited(ct, id) { const [day, n] = String(ct.dailyRehearseMap['e_' + id] || '').split(':'); return day === castleDayKey() ? Number(n) || 0 : 0; }
+/** what such work brings. now, was: points by what was checked ('ai' for all stories together, 'ai:' and the story, or the story alone for the check-up on this device). What has no earlier points starts from these */
+function castleTextGold(ct, { storyId = '', words = 0, now = {}, was = {} }) {
+  const said = Math.min(words * CASTLE_TEXT.word, Math.max(0, CASTLE_TEXT.most - castleEdited(ct, storyId))); let points = 0, whole = 0;
+  for (const [k, v] of Object.entries(now)) { const old = Math.max(ct.health[k] ?? -1, was[k] ?? -1), up = old < 0 ? 0 : Math.max(0, v - old); if (k === 'ai') whole += up; else points += up; }
+  return { words: said, points, whole, gold: said + points * castleAsideGold(ct, CASTLE_TEXT.point) + whole * castleAsideGold(ct, CASTLE_TEXT.whole) };
+}
+/** the one place where gold is earned and time goes by. 'scored', 'turn', 'vr_scored', 'edited', 'audited', the rating of an answer that has been spoken (meta.spoken) and a few words only belong to a practice that is counted elsewhere or to none: they pay, and houses go up, but no day passes and no gate is added. quiet: tell nobody now; before: gold already earned quietly, told together with this */
 function awardCastlePractice(reason, meta = {}) {
-  const ct = ensureCastleTownState(), today = castleDayKey(), score = castleInt(meta.score, 0, 100, 72), lv = castleInt(meta.level, 0, 2, 1); let base = 60, xp = 55, legs = 1, label = '稽古';
+  const ct = ensureCastleTownState(), today = castleDayKey(), score = castleInt(meta.score, 0, 100, 72), lv = castleInt(meta.level, 0, 2, 1), secs = castleInt(meta.secs, 0, 900, 900), scored = reason === 'scored' || reason === 'vr_scored', brief = (reason === 'spoken' || reason === 'vr_mock') && secs < CASTLE_SPOKEN.step, rated = reason === 'drill' && Boolean(meta.spoken), text = reason === 'edited' || reason === 'audited' ? castleTextGold(ct, meta) : null, aside = scored || brief || rated || reason === 'turn' || Boolean(text); let base = 60, xp = 55, legs = 1, part = 1, label = '稽古';
   const once = key => { if (ct.dailyRehearseMap[key] === today) return false; ct.dailyRehearseMap[key] = today; return true; }, none = { totalGain: 0, kokuGain: 0, streakBonus: 0, xpGain: 0, koku: ct.koku, lines: [] };
-  if (reason === 'drill') { base = CASTLE_DRILL[lv]; xp = [60, 80, 110][lv]; label = '話の稽古'; }
-  else if (reason === 'speech_coach') { base = 120 + Math.round(score * .8); xp = 110 + Math.round(score * .5); label = '声の稽古（' + score + '点）'; }
-  else if (reason === 'vr_mock') { base = 260 + Math.round(score * 1.2); xp = 160; legs = 3; label = '通し稽古（' + score + '点）'; }
+  if (text) {
+    const id = meta.storyId || '', was = meta.was || {}; for (const [k, v] of Object.entries(meta.now || {})) ct.health[k] = Math.max(ct.health[k] ?? 0, was[k] ?? 0, v); if (text.words) ct.dailyRehearseMap['e_' + id] = today + ':' + String(castleEdited(ct, id) + text.words).padStart(3, '0');
+    if (!text.gold) { if (typeof savePersisted === 'function') savePersisted(); return none; } xp = Math.round(text.gold / 3); legs = 0; label = reason === 'edited' ? '原稿の手直し' : '話の診断';
+  }
+  else if (reason === 'drill') { base = (rated ? CASTLE_RATED : CASTLE_DRILL)[lv]; xp = rated ? 20 : [60, 80, 110][lv]; legs = rated ? 0 : 1; label = '話の稽古'; }
+  else if (reason === 'spoken') { base = CASTLE_SPOKEN.gold; part = castleSpokenPart(secs); xp = Math.round(110 * part); legs = brief ? 0 : 1; label = '声の稽古'; }
+  else if (reason === 'scored') { base = castleScoreGold(score); xp = Math.round(score * .5); legs = 0; label = '声の稽古（' + score + '点）'; }
+  else if (reason === 'turn') { base = CASTLE_SPOKEN.turn; part = castleSpokenPart(secs); xp = 0; legs = 0; label = '通し稽古の受け答え'; }
+  else if (reason === 'vr_mock') { base = 260; part = castleSpokenPart(secs, CASTLE_SPOKEN.mock); xp = Math.round(160 * part); legs = brief ? 0 : Math.ceil(3 * part); label = '通し稽古'; }
+  else if (reason === 'vr_scored') { base = Math.round(score * 1.2); xp = 0; legs = 0; label = '通し稽古（' + score + '点）'; }
   else if (reason === 'mastery_update') { if (!once('m_' + (meta.storyId || '_any'))) return none; base = [45, 65, 90][lv]; xp = 60; legs = 0; label = '話の見直し'; }
   else if (reason === 'quick_rehearsal') { if (!once(meta.storyId || '_any')) return none; base = 80; xp = 70; label = '音読'; }
-  const kokuGain = castlePracticeGold(ct, base); let streakBonus = 0;
-  if (ct.lastPracticeDay !== today) { const first = castleToday(ct); ct.practiceStreakDays = first.days; ct.lastPracticeDay = today; streakBonus = first.gold; }
+  const kokuGain = text ? text.gold : Math.round((scored ? castleAsideGold(ct, base, undefined, computeCastleTownMetrics(ct).does.meisei) : aside && !brief ? castleAsideGold(ct, base) : castlePracticeGold(ct, base)) * part); let streakBonus = 0;
+  if (!scored && !text && ct.lastPracticeDay !== today) { const first = castleToday(ct); ct.practiceStreakDays = first.days; ct.lastPracticeDay = today; streakBonus = first.gold; }
   const m = computeCastleTownMetrics(ct), lines = [], totalGain = castleEarn(ct, kokuGain + streakBonus), sid = typeof meta.storyId === 'string' ? meta.storyId : '';
-  ct.totalPractices++; ct.hono.push([ct.totalPractices, sid || (reason === 'vr_mock' ? '_vr' : reason === 'speech_coach' ? '_tmay' : ''), Number(today.replace(/-/g, ''))]); if (ct.hono.length > CASTLE_GATES.max) ct.hono.shift(); ct.steps += legs; ct.growth += [4, 6, 6, 12][legs] + (lv === 2 ? 1 : 0); if (legs) { ct.fuda = Math.min(CASTLE_FUDA.max, (ct.fuda || 0) + CASTLE_FUDA.practice); if (ct.asked) ct.asked.done = 1; } if (sid) { ct.storyXp[sid] = (ct.storyXp[sid] || 0) + xp; ct.lastStoryStep[sid] = ct.steps; }
+  if (!aside) { ct.totalPractices++; ct.hono.push([ct.totalPractices, sid || (reason === 'vr_mock' ? '_vr' : reason === 'spoken' ? '_tmay' : ''), Number(today.replace(/-/g, ''))]); if (ct.hono.length > CASTLE_GATES.max) ct.hono.shift(); } ct.steps += legs; ct.growth += aside ? 2 : [4, 6, 6, 12][legs] + (lv === 2 ? 1 : 0); if (legs) { ct.fuda = Math.min(CASTLE_FUDA.max, (ct.fuda || 0) + CASTLE_FUDA.practice); if (ct.asked) ct.asked.done = 1; const e = castleErrandTold(ct, sid); if (e) lines.push(e.name + 'が「' + castleShinaJa(e) + '」を用意した'); } if (sid) { ct.storyXp[sid] = (ct.storyXp[sid] || 0) + xp; if (!aside) ct.lastStoryStep[sid] = ct.steps; }
   for (let i = ct.trail.length; i <= Math.min(1199, ct.steps); i++) ct.trail[i] = ct.growth;
-  castleNews(ct, 'practice', { a: totalGain, t: String(meta.storyTitle || '').slice(0, 40) }); let best = null;
-  if (reason === 'speech_coach' || reason === 'vr_mock') { // a personal best is not the first score, it is the one that beats every earlier score
-    const key = reason === 'vr_mock' ? '_vr' : sid || '_tmay', old = Math.max(ct.best[key] ?? -1, Number.isFinite(meta.best) ? Math.round(meta.best) : -1); ct.best[key] = Math.max(old, score);
-    if (old >= 0 && score > old) { best = { from: old, to: score, gold: castleEarn(ct, 60 + Math.min(140, (score - old) * 7)) }; ct.growth += 8; const name = reason === 'vr_mock' ? '' : String(meta.storyTitle || 'TMAY').slice(0, 30); castleNews(ct, 'best', { a: best.gold, t: JSON.stringify([name, old, score]) }); castleNote(ct, 'best', (name ? '「' + name + '」の稽古' : '通し稽古') + 'が、いままででいちばんの出来になった'); lines.push('自己ベスト ' + old + ' → ' + score + '　+' + best.gold); }
+  castleNews(ct, aside ? 'extra' : 'practice', { id: scored ? String(score) : '', a: totalGain, t: String(meta.storyTitle || '').slice(0, 40) }); let best = null;
+  if (scored) { // a personal best is not the first score, it is the one that beats every earlier score
+    const key = reason === 'vr_scored' ? '_vr' : sid || '_tmay', old = Math.max(ct.best[key] ?? -1, Number.isFinite(meta.best) ? Math.round(meta.best) : -1); ct.best[key] = Math.max(old, score);
+    if (old >= 0 && score > old) { best = { from: old, to: score, gold: castleEarn(ct, 60 + Math.min(140, (score - old) * 7)) }; ct.growth += 8; const name = reason === 'vr_scored' ? '' : String(meta.storyTitle || 'TMAY').slice(0, 30); castleNews(ct, 'best', { a: best.gold, t: JSON.stringify([name, old, score]) }); castleNote(ct, 'best', (name ? '「' + name + '」の稽古' : '通し稽古') + 'が、いままででいちばんの出来になった'); lines.push('自己ベスト ' + old + ' → ' + score + '　+' + best.gold); }
   }
-  if (!ct.wish && ct.visitor && sid && ct.visitor.storyId === sid) answerCastleVisitor(ct, 'promise'); // told before being asked
-  if (ct.wish && sid && ct.wish.storyId === sid) { const w = ct.wish, v = CASTLE_VISITORS[w.from], g = castleEarn(ct, w.reward); ct.wish = null; ct.growth += 8; if (v && v.port) ct.bonds[v.port] = Math.min(100, (ct.bonds[v.port] || 0) + 18); const tr = w.treasure && castleTreasure(ct, w.treasure) ? w.treasure : ''; castleNews(ct, 'wish', { id: w.from, a: g, t: tr }); castleNote(ct, 'wish', (v ? v.who : '客人') + 'に「' + String(meta.storyTitle || '').slice(0, 30) + '」を語った'); lines.push((v ? v.who : '客人') + 'が喜んだ +' + g); }
-  const home = legs ? advanceCastleVoyages(ct, legs) : []; for (const h of home) lines.push(CASTLE_PORTS[h.port].ja + 'から船が戻った +' + h.gold); if (ct.yashiroLevel) lines.push('鳥居が1基ふえた（' + ct.totalPractices + '基め）'); if (!home.length && ct.voyages.length && legs) { const v = ct.voyages.slice().sort((a, b) => a.left - b.left)[0]; lines.push('あと' + v.left + '話で' + CASTLE_PORTS[v.port].ja + 'の船が着く'); }
+  if (!aside && !ct.wish && ct.visitor && sid && ct.visitor.storyId === sid) answerCastleVisitor(ct, 'promise'); // told before being asked
+  if (!aside && ct.wish && sid && ct.wish.storyId === sid) { const w = ct.wish, v = CASTLE_VISITORS[w.from], g = castleEarn(ct, castleWishGold(ct)); ct.wish = null; ct.growth += 8; castleBoon(ct, 'meisei', CASTLE_FAME.wish); if (v && v.port) ct.bonds[v.port] = Math.min(100, (ct.bonds[v.port] || 0) + 18); const tr = w.treasure && castleTreasure(ct, w.treasure) ? w.treasure : ''; castleNews(ct, 'wish', { id: w.from, a: g, t: tr }); castleNote(ct, 'wish', (v ? v.who : '客人') + 'に「' + String(meta.storyTitle || '').slice(0, 30) + '」を語った'); lines.push((v ? v.who : '客人') + 'が喜んだ +' + g); }
+  if (text) { const q = String(meta.storyTitle || '').slice(0, 24), id = meta.storyId, up = k => (meta.now || {})[k] > (meta.was || {})[k]; lines.push(reason === 'audited' ? (text.whole ? '総合の診断 ' + meta.was.ai + ' → ' + meta.now.ai : '話の診断が、あわせて' + text.points + '点上がった') : text.points && up(id) ? '「' + q + '」の診断 ' + meta.was[id] + ' → ' + meta.now[id] : '「' + q + '」の手直し'); }
+  const home = legs ? advanceCastleVoyages(ct, legs) : []; for (const h of home) lines.push(CASTLE_PORTS[h.port].ja + 'から船が戻った +' + h.gold); if (!aside && ct.yashiroLevel) lines.push('鳥居が1基ふえた（' + ct.totalPractices + '基め）'); if (!home.length && ct.voyages.length && legs) { const v = ct.voyages.slice().sort((a, b) => a.left - b.left)[0]; lines.push('あと' + v.left + '話で' + CASTLE_PORTS[v.port].ja + 'の船が着く'); }
   if (legs && inviteCastleVisitor(ct, state.stories, state.mastery)) lines.push(CASTLE_VISITORS[ct.visitor.id].who + 'が訪ねてきた');
-  if (!lines.length) lines.push('城下に新しい家が建つ'); ct.recentLog = [{ ts: Date.now(), label: label + (meta.storyTitle ? ' · ' + String(meta.storyTitle).slice(0, 26) : ''), delta: totalGain }, ...ct.recentLog].slice(0, 12); ct.updatedAt = Date.now();
-  if (typeof savePersisted === 'function') savePersisted(); if (typeof onCastlePracticed === 'function') onCastlePracticed({ totalGain, lines, home, best });
+  if (!lines.length) lines.push(brief ? CASTLE_SPOKEN.step + '秒話すと、稽古1回になる' : rated ? 'つぎに語る日が決まった' : !scored ? '城下に新しい家が建つ' : meta.late && meta.storyTitle ? '「' + String(meta.storyTitle).slice(0, 24) + '」の採点は' + score + '点' : score + '点の採点が届いた'); ct.recentLog = [{ ts: Date.now(), label: label + (meta.storyTitle ? ' · ' + String(meta.storyTitle).slice(0, 26) : ''), delta: totalGain }, ...ct.recentLog].slice(0, 12); ct.updatedAt = Date.now();
+  if (typeof savePersisted === 'function') savePersisted(); if (!meta.quiet && typeof onCastlePracticed === 'function') onCastlePracticed({ totalGain: totalGain + (meta.before || 0), lines, home, best, aside });
   return { best, totalGain, kokuGain, streakBonus, xpGain: xp, koku: ct.koku, lines, label };
 }
 

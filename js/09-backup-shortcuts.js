@@ -170,7 +170,7 @@ function sanitizeImportedBackup(rawData) {
   if (data.langMode === 'en' || data.langMode === 'bilingual') out.langMode = data.langMode;
   if (typeof data.ttsRate === 'number' && TTS_RATES.includes(data.ttsRate)) out.ttsRate = data.ttsRate;
   if (typeof data.ttsVoice === 'string' && TTS_VOICES.some(v => v.id === data.ttsVoice)) out.ttsVoice = data.ttsVoice;
-  if (data.ttsEngine === 'local' || data.ttsEngine === 'cloud') out.ttsEngine = data.ttsEngine;
+  if (typeof data.ttsEngine === 'string') out.ttsEngine = ttsEngineOf(data.ttsEngine);
   if (typeof data.rnnoiseOn === 'boolean') out.rnnoiseOn = data.rnnoiseOn;
   return out;
 }
@@ -282,6 +282,7 @@ document.addEventListener('keydown', (e) => {
         startMockRecording();
       }
     }
+    else if (e.key.toLowerCase() === 'h') toggleMockPeek();
     return;
   }
 
@@ -312,6 +313,7 @@ document.addEventListener('keydown', (e) => {
       if (isRecDrill) stopAndEvaluateRecording();
       else if (state.drillPhase !== 'reveal') handleDrillPrimaryAction();
     }
+    else if (state.drillPhase === 'speak' && prompterKey(e.key)) e.preventDefault();
     else if (isRecDrill) return;
     else if (e.key.toLowerCase() === 'h') { state.drillHintVisible = !state.drillHintVisible; renderDrill(); }
     else if (e.key.toLowerCase() === 'p' && state.drillPhase === 'speak') { if (state.pacerRunning) stopPacer(); else startPacer(); updatePacerUI(); }

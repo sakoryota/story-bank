@@ -1,0 +1,303 @@
+// Module 34: The lord's seven tools. Three people of the town give one thing each for a story told aloud; three things make a tool, and every tool opens something new to do.
+// An errand is always the same: go and see somebody, tell a story, take what they hold out, and hear who comes next. Nothing runs out and nothing can be lost.
+
+const CASTLE_DOGU_TEXT = `
+[dogu.waraji]
+韋駄天の草鞋 | Swift-Foot Sandals
+走ると、風のように速い | You run like the wind
+はく | Put on
+ぬぐ | Take off
+はいて、大手通を走る | Put them on and run down the main street
+[dogu.waraji.0]
+走っても切れねえ藁か。あるとも、ことしいちばんのが。代わりに、殿の話をひとつ聞かせてくれ。 | Straw that won’t tear when you run? I’ve got the best of this year’s harvest. In return, tell me one of your stories.
+いい話だった。ほれ、持っていきな。緒は、傘張りの浪右衛門に頼むといい。 | That was a good one. Here, take it. For the cord, ask Namiemon, the umbrella maker.
+[dogu.waraji.1]
+傘の骨をつなぐ糸を撚れば、切れぬ緒になる。金はいらぬ。話をひとつ、所望いたす。 | Twist the thread that binds umbrella ribs, and you get a cord that never breaks. I want no gold. I want a story.
+うむ、胸に残った。この緒を持ってゆけ。編むのは、長屋の仁助がいちばん早い。 | Yes, that one stays with me. Take this cord. Nobody weaves faster than Nisuke in the row house.
+[dogu.waraji.2]
+藁に、緒。へえ、草鞋ですね。話を聞きながらだと、手がよく動くんでさあ。 | Straw and cord. Sandals, is it? My hands work faster when I’m listening to a story.
+できました。はいてみてくだせえ。足が、勝手に前へ出ますぜ。 | There, finished. Try them on. Your feet will run ahead of you.
+[dogu.tomegane]
+千里鏡 | Thousand-Mile Glass
+遠くの山も船も、目の前に見える | Far mountains and ships stand right before your eyes
+のぞく | Look through
+おろす | Put down
+のぞいてみる | Look through it
+[dogu.tomegane.0]
+水晶でしたら、棚の奥にひとつ。帳面につけますね。お代の欄は「お話ひとつ」と。 | Rock crystal? There is one piece at the back of the shelf. I will write it in the book. Under price: one story.
+たしかに、お代をいただきました。磨くのでしたら、研ぎ師の兼光どのがよろしいかと。 | Paid in full. If you want it polished, I would go to Kanemitsu, the sword polisher.
+[dogu.tomegane.1]
+石を、刀のように磨けと言うか。おもしろい。研ぐあいだ、話を聞かせてくれ。 | You want a stone polished like a blade? Interesting. Tell me a story while I work.
+一点の曇りもない。筒は、桶の丸太郎に頼め。あの男の仕事は、髪の毛ひとすじの隙もない。 | Not one cloud in it. Ask Marutaro the cooper for the tube. His work has no gap, not even for a hair.
+[dogu.tomegane.2]
+この玉に、筒を一本だな。まかせな、すきまなしに組んでやらあ。そのあいだ、何か聞かせてくれよ。 | A tube for this lens? Leave it to me, I’ll make it tight. Tell me something while I work.
+のぞいてみな。山のてっぺんの松が、手でつかめるぜ。 | Take a look. You could reach out and grab the pine on top of that mountain.
+[dogu.gando]
+龕灯 | Gando Lantern
+夜の道も、向いた先が明るい | At night it lights whatever you face
+ともす | Light it
+消す | Put it out
+ともして、夜道を歩く | Light it and walk the night streets
+[dogu.gando.0]
+朝までもつ蝋燭なら、お客さまのために取ってございます。お礼は、お話をひとつだけ。 | I keep candles that last until morning for my guests. All I ask in return is one story.
+灯がともるようなお話でした。火の倒れない輪は、鍛冶の源蔵さんにご相談を。 | That story was like a lamp being lit. For a ring that keeps the flame upright, ask Genzo at the forge.
+[dogu.gando.1]
+振りまわしても、火がまっすぐ立つ輪だと？　作ってやる。鉄が赤いうちに、話せ。 | A ring that keeps the flame straight, however you swing it? I’ll make it. Talk while the iron is red.
+見ろ、逆さにしても火は上を向く。仕上げは番所だ。大森の旦那が、使い方を知ってる。 | Look, turn it upside down and the flame still points up. The guard post will finish it. Omori knows how it’s used.
+[dogu.gando.2]
+蝋燭と輪、そろいましたな。胴は、番所のものをお使いくだされ。組むあいだ、一話うかがいたい。 | The candle and the ring, both here. Please use a case from our post. While I put it together, I would like to hear a story.
+龕灯にござる。向けた先だけが、明るうなる。今夜の見まわり、殿におまかせいたそうか。 | A gando lantern, my lord. It lights only what it faces. Shall I leave tonight’s patrol to you?
+[dogu.dango]
+きびだんご | Millet Dumplings
+犬が一匹、どこまでもついてくる | A dog follows you wherever you go
+連れて歩く | Walk with the dog
+帰す | Send it home
+犬を連れて歩く | Go for a walk with the dog
+[dogu.dango.0]
+きびだんご？　いいねえ、犬がついてくるってやつだ。黍ならあるよ。話ひとつと取りかえだ。 | Millet dumplings? The kind that makes a dog follow you! I’ve got millet. One story and it’s yours.
+あいよ、黍ひと袋。粉にするなら、茶の宗円さんだ。あそこの石臼は、きめが違う。 | Here you go, a bag of millet. For flour, go to Soen the tea man. Nobody’s millstone grinds finer.
+[dogu.dango.1]
+臼は、ゆっくり回すほど、よい粉になります。回すあいだ、お話をひとつ。 | The slower the millstone turns, the finer the flour. One story while it turns, please.
+急がぬ話は、香りが立ちますな。さ、菓子屋のお福さんへ。あの手つきには、かないません。 | A story told without hurry has such fragrance. Now, take this to Ofuku at the sweet shop. No one has hands like hers.
+[dogu.dango.2]
+まあ、いい粉。すぐに丸めますね。犬にやるお団子には、いいお話も、ひとつまみ。 | Oh, what lovely flour. I’ll roll them right away. Dumplings for a dog need a pinch of a good story, too.
+はい、日本一のきびだんご。町の犬が、みんな殿を好きになりますよ。 | Here they are, the best millet dumplings in Japan. Every dog in town will love you.
+[dogu.hanabi]
+花火の大玉 | Grand Firework
+昼でも夜でも、好きなときに花火が上がる | Fireworks whenever you like, day or night
+打ち上げる | Set it off
+打ち上げる | Set it off
+打ち上げてみる | Set one off
+[dogu.hanabi.0]
+硝石は、薬にも花火にもなる。どちらに使うかは、話を聞いて決めようかの。 | Saltpeter can be medicine, and it can be fireworks. Let me hear a story first, and then decide.
+これは、空に上げるがよい薬じゃ。包む紙は、絵草紙の蔦吉に。あの紙は、濡れても破れん。 | This medicine belongs in the sky. For the wrapping, ask Tsutakichi at the print shop. His paper won’t tear, even wet.
+[dogu.hanabi.1]
+花火の玉に貼る紙か。十枚重ねでどうだい。うまい話が聞けりゃ、もう一枚おまけだ。 | Paper for a firework shell? How about ten layers? Give me a good story and I’ll add one more.
+十一枚だ、持ってきな。玉に仕込むのは、芝居小屋の文六さんだよ。音も光も、あの人の商売さ。 | Eleven layers, take it. Bunroku at the playhouse will load it. Noise and light are his trade.
+[dogu.hanabi.2]
+空いっぱいの大仕掛け！　やりましょう。その前に、客席をわかせる話をひとつ！ | A show that fills the whole sky! I’m in. But first, a story that brings the house down!
+できましたよ、花火の大玉だ！　殿の合図ひとつで、どーんと上げてごらんに入れます。 | Here it is, the great firework! Give the sign, and up it goes. Boom!
+[dogu.hai]
+花咲かの灰 | Blossom Ash
+どの季節でも、町じゅうの木に花が咲く | Every tree in town comes into flower, whatever the season
+まく | Scatter it
+もとの季節に戻す | Bring back the season
+まいて、花を咲かせる | Scatter it and make the trees bloom
+[dogu.hai.0]
+割れた臼を？　ああ、物置にある。花咲かじいさんでもあるめえし。まあ、話しだいだな。 | A cracked mortar? There’s one in the shed. What are you, the old man who made the trees bloom? Well, it depends on your story.
+ようし、持っていきなせえ。焚くなら、寺の円順さまのところで。よい灰は、よい火からだ。 | All right, take it. Burn it at Enjun’s temple. Good ash comes from a good fire.
+[dogu.hai.1]
+長くはたらいた臼ですな。ねんごろに焚きましょう。火のそばで、話をひとつ手向けてくだされ。 | This mortar worked for many years. I will burn it with care. Please offer it a story beside the fire.
+やさしい火でした。この灰を、社の守彦どのへ。祝詞をあげてもらうとよろしい。 | It was a gentle fire. Take these ashes to Morihiko at the shrine, and have him say a prayer over them.
+[dogu.hai.2]
+この灰、まだ温かいですね。言葉を添えると、花が目をさまします。どうぞ、一話。 | These ashes are still warm. Words will wake the flowers. Please, one story.
+御神木が、いま、つぼみをつけました。ひとつまみで、いつでも春にございます。 | The sacred tree has just put out buds. One pinch, and it is spring whenever you wish.
+[dogu.taka]
+鷹の千早 | Chihaya the Hawk
+鷹の目で、町の空を飛ぶ | Fly over the town with the eyes of a hawk
+飛ばす | Let her fly
+呼びもどす | Call her back
+鷹と飛ぶ | Fly with the hawk
+[dogu.taka.0]
+鷹を据えたいと仰せか。父ゆずりの手甲がござる。お渡しする前に、殿の胆力をうかがいたい。 | You wish to carry a hawk? I have my father’s glove. Before I hand it over, let me hear what you are made of.
+お見事。これを左の手に。鈴は、牧の駒吉が作ると聞きまする。 | Splendid. Wear this on your left hand. I hear Komakichi at the ranch makes the bells.
+[dogu.taka.1]
+鷹の鈴か。馬の鈴より、うんと小せえ。作るあいだ、馬どもに話を聞かせてやってくれ。 | A hawk’s bell? Much smaller than a horse’s. While I make it, tell the horses a story.
+ほら、いい音だろ。鷹は高いとこが好きだ。天守のてっぺんの、小源太のところへ行きな。 | There, hear that? Hawks like high places. Go and see Kogenta at the very top of the keep.
+[dogu.taka.2]
+殿、あの影、見えますか。三日前から、ずっと上を回ってるんです。話を聞かせたら、降りてくるかも。 | My lord, do you see that shadow? It’s been circling up there for three days. It might come down if you tell it a story.
+来た……！　殿の腕に、まっすぐ。名は千早。今日から、殿の目です。 | It’s coming! Straight to your arm. Her name is Chihaya. From today she is your eyes.
+[shina.wara]
+藁ひと束 | A Bundle of Straw
+[shina.himo]
+切れない緒 | An Unbreakable Cord
+[shina.suisho]
+水晶のかけら | A Piece of Rock Crystal
+[shina.tama]
+曇りのない玉 | A Flawless Lens
+[shina.rosoku]
+朝までもつ蝋燭 | A Candle That Lasts till Morning
+[shina.wakka]
+倒れない輪 | A Ring That Never Tips
+[shina.kibi]
+黍ひと袋 | A Bag of Millet
+[shina.kona]
+挽きたての粉 | Freshly Ground Flour
+[shina.shoseki]
+硝石ひと包み | A Packet of Saltpeter
+[shina.kami]
+十一枚重ねの紙 | Eleven-Layer Paper
+[shina.usu]
+割れた臼 | A Cracked Mortar
+[shina.moe]
+臼を焚いた灰 | The Ashes of the Mortar
+[shina.tekko]
+鷹匠の手甲 | A Falconer’s Glove
+[shina.suzu]
+鷹の鈴 | A Hawk’s Bell
+`;
+CASTLE_BOOKS.push(CASTLE_DOGU_TEXT);
+
+// ==================== THE RULES ====================
+/** from: who gives something, in this order, and what. The third hands over the tool itself. boon: the power it adds to the town. kind: worn (it goes along until it is put away), held (up and down again), once (used, and over) */
+const CASTLE_DOGU = {
+  waraji:   { from: [['minka', 'wara'], ['kasa', 'himo'], ['nagaya', '']], boon: ['akinai', 3], kind: 'worn' },
+  tomegane: { from: [['kura', 'suisho'], ['katana', 'tama'], ['oke', '']], boon: ['nanban', 3], kind: 'held' },
+  gando:    { from: [['yado', 'rosoku'], ['kaji', 'wakka'], ['bansho', '']], boon: ['waza', 3], kind: 'worn' },
+  dango:    { from: [['niuri', 'kibi'], ['cha', 'kona'], ['kashi', '']], boon: ['meisei', 3], kind: 'worn' },
+  hanabi:   { from: [['kusuri', 'shoseki'], ['ezoshi', 'kami'], ['shibai', '']], boon: ['meisei', 3], kind: 'once' },
+  hai:      { from: [['sakagura', 'usu'], ['tera', 'moe'], ['jinja', '']], boon: ['bunka', 3], kind: 'worn' },
+  taka:     { from: [['buke', 'tekko'], ['maki', 'suzu'], ['yagura', '']], boon: ['bu', 3], kind: 'held' }
+};
+/** who is not in town on the first day, and the building (with its stage) that brings them. Whoever is not named here comes by himself as the town grows */
+const CASTLE_BRINGS = { yado: ['yado', 1], kaji: ['teppo', 1], bansho: ['ishigaki', 1], kashi: ['shonin', 1], shibai: ['shibai', 1], sakagura: ['sake', 1], tera: ['tera', 1], jinja: ['jinja', 2], maki: ['maki', 1] };
+const castleDoguJa = k => castleLines('dogu.' + k)[0], castleDoguHave = (ct, k) => (ct.dogu[k] || 0) >= CASTLE_DOGU[k].from.length, castleDoguAll = ct => Object.keys(CASTLE_DOGU).every(k => castleDoguHave(ct, k));
+/** what an errand brings: the thing by its name, or the tool itself */
+const castleShinaJa = e => e.gift ? castleLines('shina.' + e.gift)[0] : castleDoguJa(e.k);
+/** the house where somebody is to be found. The look-out has none of his own: he is at the top of the keep */
+const castleErrandHouse = who => castleView.world ? castleBestHouse(who === 'yagura' ? 'tenshu' : who) : '';
+/** is that person in town? As long as there is no town to look at, yes */
+const castleLives = who => !castleView.world || Boolean(castleErrandHouse(who));
+/** the next errand for every tool that is not whole yet. story, ask: what has been promised for it; done: it has been told, and the thing is waiting */
+function castleErrands(ct) {
+  return Object.entries(CASTLE_DOGU).filter(([k]) => !castleDoguHave(ct, k)).map(([k, d]) => { const n = ct.dogu[k] || 0, [who, gift] = d.from[n], t = ct.tanomi[k]; return { k, n, who, gift, name: CASTLE_CAST[who][0], here: castleLives(who), story: t ? t.story : '', ask: t ? t.ask : '', done: Boolean(t && t.done) }; });
+}
+/** the one to speak of: what is waiting to be fetched, then what has been promised, then the tool that was begun or chosen last, then the first whose keeper is in town */
+function castleErrand(ct) { const L = castleErrands(ct), H = L.filter(e => e.here); return H.find(e => e.done) || H.find(e => e.story) || H.find(e => e.k === ct.oi) || H[0] || L.find(e => e.k === ct.oi) || L[0] || null; }
+/** a story is about to be told for somebody */
+function castleErrandPromise(ct, k, q) { ct.tanomi[k] = { n: ct.dogu[k] || 0, story: q.storyId, ask: q.id, done: 0 }; ct.oi = k; }
+/** A story has been told aloud. The one that was asked for settles the errand wherever it was told; any story does that was begun before their eyes. Answers the errand it settled */
+function castleErrandTold(ct, sid) { const L = castleErrands(ct).filter(e => e.story && !e.done), e = L.find(q => ct.asked && ct.asked.id === '@' + q.who) || L.find(q => sid && q.story === sid); if (e) ct.tanomi[e.k].done = 1; return e || null; }
+/** the story that has been promised for an errand, while it has not been told yet; and the question it answers */
+function castleErrandStory(ct) { const e = castleErrand(ct); return e && e.story && !e.done && (state.stories || []).find(s => s && s.id === e.story) || null; }
+function castleErrandAsked(ct, s) { const e = castleErrand(ct); return s && e && !e.done && e.story === s.id ? e.ask : ''; }
+/** down in the streets or up with the hawk: news waits until one is back */
+const castleAway = () => Boolean(castleView.world && (castleView.world.walk || castleView.world.hawk.on));
+/** take what they hold out */
+function castleErrandTake(ct, k) {
+  const t = ct.tanomi[k], d = CASTLE_DOGU[k]; if (!t || !t.done || castleDoguHave(ct, k)) return null; const n = ct.dogu[k] = (ct.dogu[k] || 0) + 1, whole = n >= d.from.length; delete ct.tanomi[k]; ct.oi = whole ? '' : k; let got = '';
+  if (whole) { got = CASTLE_POWERS[d.boon[0]].ja + ' +' + d.boon[1]; castleNote(ct, 'dogu', '「' + castleDoguJa(k) + '」を手に入れた'); if (castleDoguAll(ct)) { ct.festivalUntil = Math.max(ct.festivalUntil, ct.steps + 1); castleNote(ct, 'dogu', '殿の七つ道具が、すべてそろった'); } } ct.updatedAt = Date.now(); return { n, whole, got, all: whole && castleDoguAll(ct) };
+}
+/** the ash works for the day it is scattered: until the next story */
+const castleBlooms = ct => ct.hana === ct.steps && castleDoguHave(ct, 'hai');
+/** is a tool in use at this moment? */
+function castleDoguOn(ct, k) { const w = castleView.world; return castleDoguHave(ct, k) && (k === 'hai' ? castleBlooms(ct) : k === 'tomegane' ? Boolean(w && w.walk && w.walk.glass) : k === 'taka' ? Boolean(w && w.hawk.on) : CASTLE_DOGU[k].kind === 'worn' && !ct.off[k]); }
+
+// ==================== FACE TO FACE ====================
+/** what the person before us has to do with it, if it is their turn */
+const castleErrandWith = who => who.id[0] === '@' && castleErrands(ensureCastleTownState()).find(e => '@' + e.who === who.id) || null;
+/** the matter as one brings it up oneself */
+const castleErrandTopic = e => e.done ? ['uketoru', '「' + castleShinaJa(e) + '」を受けとる', 'is-main'] : ['tanomi', '「' + castleShinaJa(e) + '」を' + (e.gift ? 'ゆずってもらう' : '仕上げてもらう'), 'is-main'];
+const castlePic = (id, cls = '') => `<img class="ct-e${cls ? ' ' + cls : ''}" src="./assets/castle/dogu/${id}.webp" alt="" width="256" height="256" draggable="false">`;
+/** they say what they have, and what they would like for it: a story, in answer to a question of theirs. It stays the same question until it has been answered */
+function castleErrandAsk() {
+  const T = castleView.talk, ct = ensureCastleTownState(), e = castleErrandWith(T.who); if (!e) { castleChat('', castleTopics()); return; } if (e.done) { castleErrandHand(); return; }
+  const P = typeof BLIND_PROMPTS === 'undefined' ? [] : BLIND_PROMPTS, had = P.find(p => p.id === e.ask), s = had && (state.stories || []).find(q => q && q.id === e.story), q = T.ask = s ? { id: had.id, q: had.q, lp: had.lp, storyId: s.id, title: s.title } : castleQuestionFrom(T.who, ct, P, state.stories, state.mastery);
+  const line = castleLines('dogu.' + e.k + '.' + e.n)[0], gift = `<p class="ct-rei">${castlePic(e.gift || e.k)}<span><small>語る礼に</small><b>${escapeHtml(castleShinaJa(e))}</b></span></p>`; if (!q) { castleChat(line, castleTopics().filter(p => p[0] !== 'tanomi'), gift + '<p class="ct-chat-ja">語る話を、まずひとつ書きとめる。</p>'); return; }
+  castleChat(line, [['tell', 'いま語る', 'is-main'], ['hint', '合う話を教えてもらう'], ['top', 'またの機会に']], `${gift}<blockquote class="ct-chat-q" lang="en" data-raw>${escapeHtml(q.q)}</blockquote>`); castleSpeakEnglish(q.q, T.q.m, T.q.seed);
+}
+/** they hold it out, and one takes it. Then comes the next name, or the first use of a tool that is whole */
+function castleErrandHand() {
+  const T = castleView.talk, ct = ensureCastleTownState(), e = castleErrandWith(T.who), r = e && castleErrandTake(ct, e.k); if (!r) { castleChat('', castleTopics()); return; }
+  castleKnow(ct, T.who, 1); castlePlaySound(r.whole ? 'sazukari' : 'koto'); castleSave(); renderCastleHud(); castleGear(); const next = castleErrand(ct), on = next && next.here && !next.done ? [['next', next.name + 'に会いに行く', r.whole ? '' : 'is-main']] : [], use = r.whole ? [['dogu:' + e.k, castleLines('dogu.' + e.k)[4], 'is-main']] : [];
+  castleChat(castleLines('dogu.' + e.k + '.' + e.n)[1], [...use, ...on, ['bye', 'またの機会に', use.length || on.length ? '' : 'is-main']], castleGotHtml(ct, e, r)); requestAnimationFrame(() => { const i = castleEl('castle-chat').querySelector('.ct-got-it img'), b = i && i.getBoundingClientRect(); if (b && b.width) for (let j = 0; j < (r.whole ? 3 : 1); j++) setTimeout(() => castleRing(b.left + b.width / 2, b.top + b.height / 2, 1.7 + j, '#dcbd84'), 120 + j * 190); });
+}
+/** the thing itself, large, with what it is a part of or what it lets one do */
+function castleGotHtml(ct, e, r) {
+  const next = r.whole ? null : castleErrands(ct).find(q => q.k === e.k), small = [r.got, r.all ? '殿の七つ道具が、すべてそろった' : '', next && !next.here ? castleComes(next.who) : ''].filter(Boolean).map(t => `<small>${escapeHtml(t)}</small>`).join('');
+  return `<figure class="ct-got-it${r.whole ? ' is-whole' : ''}">${castlePic(e.gift || e.k)}<figcaption><b>${escapeHtml(castleShinaJa(e))}</b>${r.whole ? `<span>${escapeHtml(castleLines('dogu.' + e.k)[1])}</span>` : `<span>「${escapeHtml(castleDoguJa(e.k))}」まで、あと${CASTLE_DOGU[e.k].from.length - r.n}人</span>${castleShirushi(r.n, CASTLE_DOGU[e.k].from.length)}`}${small}</figcaption></figure>`;
+}
+/** one mark for each of the people, filled once they have been seen */
+const castleShirushi = (n, max) => `<span class="ct-pips" aria-label="${max}人のうち${n}人">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'is-on' : ''}"></i>`).join('')}</span>`;
+/** what brings somebody to town */
+function castleComes(who) { const b = CASTLE_BRINGS[who], name = CASTLE_CAST[who][0]; return b ? '「' + CASTLE_BUILDINGS[b[0]].names[b[1] - 1] + '」が建つと、' + name + 'が来る' : '家が増えると、' + name + 'が来る'; }
+/** go to somebody, wherever in town they live, and stand before them. step: the matter one has come about; '' only goes there */
+async function castleMeet(who, step = 'tanomi') {
+  const V = castleView, w = V.world, f = castleEl('castle-fade'), top = who === 'yagura', it = w && w.town.items.get(castleErrandHouse(who)); if (!it || V.fading || V.replay) return false;
+  V.fading = true; f.classList.add('is-on'); castlePlaySound('tobu'); const h = castleHouse(it.k, top ? 'tenshu' : who); castleName(top ? CASTLE_CAST.yagura[2] : h.name ? h.name + '　' + h.kind : h.kind, true); let ok = false;
+  try { await Promise.all([w.rooms.load(), castleWait(260)]); castleMapClose(true); castleLetGo(); ok = castleWalk([it.x, it.z]); if (ok) { w.mix = null; w.enter(it, { top }); castleRoomTone(); } } catch (e) { console.warn('castle meet:', e); ok = false; }
+  await castleWait(200); f.classList.remove('is-on'); V.fading = false; castleNameOpen(w); V.metAt = performance.now() + 9000; w.touch.now = null; if (!ok || !step) return ok; await castleWait(420); const p = w.walk && w.room && !V.talk && w.room.folk.find(q => castleWho(q).id === '@' + who); if (p) castleTalkTo(p, step); return true;
+}
+/** the button that leads on: to them, to what brings them to town, or, where there is no town to walk in, straight to the story */
+function castleErrandGo(k) {
+  const V = castleView, ct = ensureCastleTownState(), e = castleErrands(ct).find(q => q.k === k) || castleErrand(ct); if (!e) return; ct.oi = e.k; if (V.world) { if (e.here) castleMeet(e.who, e.done ? 'uketoru' : 'tanomi'); else castleBringThem(e.who); return; }
+  if (e.done) { const r = castleErrandTake(ct, e.k); castleSave(); renderCastleHud(); renderCastlePanel(); castlePlaySound('koto'); if (r) castleSay('「' + castleShinaJa(e) + '」を受けとった'); return; } const q = castleQuestionFrom({ id: '@' + e.who, lp: CASTLE_CAST[e.who][1] }, ct, typeof BLIND_PROMPTS === 'undefined' ? [] : BLIND_PROMPTS, state.stories, state.mastery); if (!q) return; castleErrandPromise(ct, e.k, q); castleSave(); startCastlePractice(q.storyId, q.id);
+}
+/** open the page of the building that would bring somebody here */
+function castleBringThem(who) { const V = castleView, b = CASTLE_BRINGS[who]; if (V.panel !== 'fushin') castleOpenPanel('fushin'); V.page = b ? 'kinds' : 'build'; V.by = ''; if (b) V.stage = b[1]; V.pick = b ? b[0] : ''; renderCastlePanel(); const row = castleEl('castle-panel').querySelector('.is-open'); if (row) row.scrollIntoView({ block: 'center' }); }
+
+// ==================== THE PAGE ====================
+/** one tool, the three people it takes, and what each of them gives */
+function castleTabiHtml(ct, e) {
+  const s = e.story && !e.done && (state.stories || []).find(q => q && q.id === e.story), b = e.here ? null : CASTLE_BRINGS[e.who], say = e.here ? s ? e.name + 'に「' + s.title + '」を語る' : '' : castleComes(e.who);
+  return `<section class="ct-tabi"><div class="ct-tabi-h">${castlePic(e.k, 'is-kage')}<div><b class="ct-su">${escapeHtml(castleDoguJa(e.k))}</b><p>${escapeHtml(castleLines('dogu.' + e.k)[1])}</p></div></div><ol>${CASTLE_DOGU[e.k].from.map(([who, gift], i) => `<li class="${i < e.n ? 'is-done' : i === e.n ? 'is-next' : ''}">${castlePic(gift || e.k, i < e.n || i === e.n && e.done ? '' : 'is-kage')}<em>${escapeHtml(castleShinaJa({ k: e.k, gift }))}</em><b>${escapeHtml(CASTLE_CAST[who][0])}</b><small>${escapeHtml(CASTLE_CAST[who][2])}</small></li>`).join('')}</ol>${say ? `<p class="ct-note">${escapeHtml(say)}</p>` : ''}<button type="button" class="ct-do is-wide is-now" data-act="errand" data-id="${e.k}" ${!e.here && !b ? 'disabled' : ''}>${b ? '「' + CASTLE_BUILDINGS[b[0]].ja + '」を建てる' : escapeHtml(e.name) + (!e.here ? 'を待つ' : e.done ? 'から受けとる' : 'に会いに行く')}</button></section>`;
+}
+function castleDoguHtml(ct) {
+  const now = castleErrands(ct).find(e => e.k === castleView.tabi) || castleErrand(ct), K = Object.keys(CASTLE_DOGU), n = K.filter(k => castleDoguHave(ct, k)).length;
+  const row = (k, i) => { const have = castleDoguHave(ct, k), L = castleLines('dogu.' + k), here = now && now.k === k; return `<button type="button" class="ct-row ct-dogu${have ? ' is-have' : ''}${here ? ' is-oi' : ''}" data-act="${have ? 'dogu' : 'oi'}" data-id="${k}">${castlePic(k, have ? '' : 'is-kage')}<span><b>${escapeHtml(L[0])}</b><small>${escapeHtml(L[1])}</small></span>${have ? `<i class="ct-press">${escapeHtml(castleDoguDo(ct, k))}</i><kbd data-raw>${i + 1}</kbd>` : castleShirushi(ct.dogu[k] || 0, CASTLE_DOGU[k].from.length)}</button>`; };
+  return castlePage('七つ道具', '話をひとつ語ると、町の人が品をひとつくれる', (now ? castleTabiHtml(ct, now) : '<section><p class="ct-note">殿の七つ道具が、すべてそろった</p></section>') + `<section><h3>殿の道具<small data-raw>${n} / ${K.length}</small></h3><div class="ct-list">${K.map(row).join('')}</div></section>`);
+}
+/** what a press on it does now */
+const castleDoguDo = (ct, k) => castleLines('dogu.' + k)[castleDoguOn(ct, k) ? 3 : 2];
+
+// ==================== WHAT THEY LET ONE DO ====================
+/** hand the town what goes along on foot, and show what is carried */
+function castleGear() { const w = castleView.world, ct = ensureCastleTownState(); if (!w) return; w.swift = castleDoguOn(ct, 'waraji') ? 1.5 : 1; w.lamp.on = castleDoguOn(ct, 'gando'); w.shows.keep(castleDoguOn(ct, 'dango')); castleShelf(); }
+/** the tools down the side of the picture while one is on foot */
+function castleShelf() {
+  const el = castleEl('castle-tana'), ct = ensureCastleTownState(), w = castleView.world, K = Object.keys(CASTLE_DOGU), L = K.filter(k => castleDoguHave(ct, k)); el.hidden = !L.length || !w || !w.walk; if (el.hidden) return; const t = L.map(k => k + castleDoguOn(ct, k)).join(); if (el.dataset.t === t) return; el.dataset.t = t;
+  el.innerHTML = L.map(k => { const on = castleDoguOn(ct, k); return `<button type="button" data-act="dogu" data-id="${k}" class="${on ? 'is-on' : ''}" aria-pressed="${on}">${castlePic(k)}<kbd data-raw>${K.indexOf(k) + 1}</kbd><span><b>${escapeHtml(castleDoguJa(k))}</b><small>${escapeHtml(castleDoguDo(ct, k))}</small></span></button>`; }).join('');
+}
+/** Use one of them, or put it away. first: it has only just been received, and one goes where it shows best */
+async function castleDogu(k, first = false) {
+  const V = castleView, w = V.world, ct = ensureCastleTownState(); if (!CASTLE_DOGU[k] || !castleDoguHave(ct, k) || V.fading || V.replay || w && w.play) return; if (!w) { castleRefuse('絵が動く端末で使える'); return; } if (V.talk) castleTalkEnd();
+  if (k === 'hanabi') { castleFireworks(); return; } if (k === 'hai') { castleBloom(first || !castleDoguOn(ct, k)); return; } if (k === 'taka') { castleHawk(!w.hawk.on); return; }
+  if (k === 'tomegane') { if (first || !w.walk) { if (!await castleMeet('yagura', '')) return; castleWindow(); await castleWait(500); if (w.walk) castleGlass(true); } else castleGlass(!w.walk.glass); return; }
+  const on = first || !castleDoguOn(ct, k); if (on) delete ct.off[k]; else ct.off[k] = 1; castleSave(); if (first && !await castleJump('ote')) return; castleGear(); castlePlaySound({ waraji: 'fumi', gando: 'kachi', dango: 'inu' }[k]); if (V.panel === 'dogu') renderCastlePanel();
+  if (k === 'gando' && on && w.walk && w.E.night < .5 && first) { V.minute = Infinity; w.setHour(21, false, 4); castleWhen(ct); castleCaption('いまだけ、夜の城下', '空へ戻ると、もとの時刻', 5200, 'high'); } else if (on && w.walk) castleCaption(castleLines('dogu.' + k)[1], k === 'waraji' ? 'Shift で走る' : '', 4200, 'high');
+}
+/** at the top of the keep one steps up to the open window, and looks down the main street */
+function castleWindow() { const w = castleView.world, s = w.walk, N = w.room, q = N && N.R.spots.use_nagame && N.R.spots.use_nagame[0]; if (!s || !q) return; const p = N.at(q[0], q[1], q[2]); Object.assign(s, { x: p[0], z: p[2], y: p[1], h: p[1], goal: null, v: [0, 0] }); s.turnTo(20, 620, -7); s.yaw = s.gy; s.pitch = s.gp; w.poke(3); }
+/** the glass goes to the eye, and all but one round piece of the world is dark */
+function castleGlass(on) { const V = castleView, w = V.world, s = w && w.walk; if (!s || Boolean(s.glass) === on) return; if (on && (s.boat || s.horse)) { castleRefuse('馬や舟の上では、像がゆれる'); return; } s.peer(on); if (on && !w.room && s.gp < -4) s.gp = 1; castlePlaySound(on ? 'kachi' : 'fumi'); if (on) { castleReach(null); castleCaption(castleSlim() ? 'なぞると、向きが変わる' : 'ホイールで、もっと遠くまで', '', 3600, 'low'); } }
+/** Fireworks at any hour. By day the sky goes dark for them, and it is light again afterwards */
+async function castleFireworks() {
+  const V = castleView, w = V.world, ct = ensureCastleTownState(); if (V.volleyT) return; const me = V.volleyT = {}, day = w.E.night < .5; castleClosePanel(true); castleMapClose(true); if (w.hawk.on) castleHawk(false); if (w.room && !(w.room.tag && w.room.tag.top)) castleWalkEnd(); V.minute = Infinity; if (day) { w.setHour(20.4, false, 2.6); castleWhen(ct); }
+  if (w.walk) { if (w.walk.glass) castleGlass(false); w.walk.turnTo(40, 1120, 13); } else { castleLead(); w.view('hanabi', 3); } const far = Math.abs((w.hourGoal - w.hour + 36) % 24 - 12); await castleWait(700 + (day ? far / 2.6 * 1000 : 0)); if (V.on && V.world === w && V.volleyT === me) { w.fire.show(30); castlePlaySound('hanabi', { n: 30 }); castleCaption('大輪の花が、夜空にひらく', '', 5200, 'high'); await castleWait((w.fire.until - w.E.time) * 1000 - 1500); }
+  if (V.volleyT !== me) return; V.volleyT = null; castleOwnHour(3);
+}
+/** the clock of the town is its own again, after a night that was only borrowed */
+function castleOwnHour(pace) { const V = castleView, w = V.world; if (V.minute !== Infinity || V.skip || V.volleyT) return; V.minute = performance.now(); if (V.on && w && !V.replay) { const ct = ensureCastleTownState(); w.setHour(castleHour(ct), false, pace); castleWhen(ct); } }
+/** a pinch of ash on the wind: spring in the whole town until the next story */
+function castleBloom(on) {
+  const V = castleView, w = V.world, ct = ensureCastleTownState(); ct.hana = on ? ct.steps : -1; castleSave(); castlePlaySound(on ? 'koto' : 'fumi'); if (V.panel) castleClosePanel(true); if (w.inner) castleWalkEnd(); if (!w.walk && !w.hawk.on) { castleLead(); w.view('kawa', 2.6); } { const st = castleWorldState(ct); w.setStage(st.stage, st.hana); } w.poke(4); castleShelf(); castleCaption(on ? '町じゅうの木に、花が咲いた' : 'もとの季節に戻った', on ? '次に話を語るまで' : '', 4600, 'high');
+}
+/** up from the arm and over the roofs, or down to the ground below */
+function castleHawk(on) {
+  const V = castleView, w = V.world; if (!on) { const at = w.hawk.on && w.hawk.land(); if (at) { castlePlaySound('fumi'); castleWalk([at[0], at[1]], at[2]); } return; }
+  castleClosePanel(true); castleMapClose(true); castleLetGo(); const s = w.walk, from = s && [s.x, s.y, s.z, s.yaw]; if (s) castleWalkEnd(); castleLead(); w.hawk.fly(from); castleHeld('taka'); castlePlaySound('taka'); V.whereAt = performance.now() + 5400; V.place = null; castleCaption(castleDoguJa('taka'), castleSlim() ? 'なぞると、向きが変わる' : 'W A S D で向きを変える　Shift で急ぐ', 5200, 'high');
+}
+/** the one word at the foot of the picture that puts away what is in one's hand: down to the ground with the hawk, or the glass down from the eye */
+function castleHeld(k) { const C = castleEl('view-castle').classList, b = castleEl('castle-oriru'); C.toggle('has-taka', k === 'taka'); C.toggle('has-tsutsu', k === 'tomegane'); if (k) { b.dataset.id = k; b.textContent = k === 'taka' ? '地上に降りる' : '千里鏡をおろす'; } }
+/** the flight is over, whoever ended it */
+function castlePerch() { castleHeld(''); castleNameOff(); castleShelf(); if (castleView.on) renderCastleHud(); }
+/** every picture: the screen follows what the town is doing, whoever began or ended it */
+function castleDoguFrame(w) { const C = castleEl('view-castle').classList, glass = Boolean(w.walk && w.walk.glass); if (C.contains('has-tsutsu') !== glass) { castleHeld(glass ? 'tomegane' : w.hawk.on ? 'taka' : ''); castleShelf(); } if (w.hawk.on) castleSoar(w); castleSaki(w); }
+/** every frame of a flight: the name of what lies below */
+function castleSoar(w) { const V = castleView, now = performance.now(); if (now - (V.whereAt || 0) < 500) return; V.whereAt = now; const t = castleWhere(w.hawk.x, w.hawk.z, ensureCastleTownState()); if (!t || t === V.place) return; V.place = t; if (now - ((V.named ||= {})[t] ?? -1e9) > 9e4) castleName(t); }
+/** keys for what is carried; true when one was used */
+function castleDoguKey(e) {
+  const V = castleView, w = V.world, k = e.key.toLowerCase(), use = () => { e.preventDefault(); e.stopPropagation(); return true; }; if (!w || /^(input|textarea|select)$/i.test(e.target.tagName)) return false;
+  if (w.hawk.on) { if (/^(escape|e|enter|7)$/.test(k)) { if (!e.repeat) castleHawk(false); return use(); } return /^[a-z]$/.test(k) && !/^[wasdmhl]$/.test(k) || k === ' ' ? use() : false; } if (!w.walk || V.talk || w.play) return false; if (w.walk.glass && /^(escape|e|enter)$/.test(k)) { castleGlass(false); return use(); }
+  const id = Object.keys(CASTLE_DOGU)[Number(k) - 1]; if (!id || !castleDoguHave(ensureCastleTownState(), id)) return false; if (!e.repeat) { castleKeyed(castleEl('castle-tana').querySelector(`[data-id="${id}"]`)); castleDogu(id); } return use();
+}
+
+// ==================== WHERE THEY ARE ====================
+/** the house of whoever comes next, looked up twice a second */
+function castleErrandPlace() { const V = castleView, w = V.world, now = performance.now(); if (now < (V.sakiAt || 0) && V.sakiOf === w.town.now) return V.saki; V.sakiAt = now + 500; V.sakiOf = w.town.now; const e = castleErrand(ensureCastleTownState()), it = e && e.here ? w.town.items.get(castleErrandHouse(e.who)) : null; return V.saki = it ? { ...e, it, x: it.x, z: it.z, y: it.y + w.L.man.models[it.m].max[1] * (it.s || 1) } : null; }
+/** a name over their roof from the sky, and over the door on foot. It is pressed to go there */
+function castleSaki(w) {
+  const V = castleView, el = castleEl('castle-saki'), s = w.walk, off = V.talk || V.fading || V.replay || V.skip || V.panel || V.flags || V.bare || V.map && V.map.on || w.play || w.inner || w.hawk.on || s && (s.glass || s.boat) || castleEl('view-castle').classList.contains('is-story'), q = off ? null : castleErrandPlace(); if (!q) { el.hidden = true; return; }
+  const far = s ? Math.hypot(q.x - s.x, q.z - s.z) : 0, p = w.project(q.x, s ? Math.min(q.y, q.it.y + 4.4) + .6 : q.y + 1.5, q.z), on = p.ok && (s ? far > 5 && far < 260 && p.y > -260 : p.d < 2600 && p.y > 150 && !(p.y > w.h - 150 && (p.x < 540 || p.x > w.w - 380))); el.hidden = !on; if (!on) return;
+  const t = q.name + (q.done ? '1' : ''); if (el.dataset.t !== t) { el.dataset.t = t; el.dataset.id = q.k; el.innerHTML = `<b>${escapeHtml(q.name)}</b>${q.done ? '<small>待っている</small>' : ''}`; } const half = el.offsetWidth / 2 + 8; el.style.transform = `translate(${Math.max(half, Math.min(w.w - half, p.x)).toFixed(1)}px, ${(s ? Math.max(p.y, el.offsetHeight + (castleSlim() ? 204 : p.x - half < 330 ? castleLang() === 'both' ? 194 : 148 : 98)) : p.y).toFixed(1)}px)`;
+}

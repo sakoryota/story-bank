@@ -3,7 +3,7 @@ q is the level of detail: 0 close, 1 street, 2 far."""
 import numpy as np, ctypes, os
 TILE = dict(hongawara=2.4, sangawara=2.24, noshi=1., itabuki=3., thatch=2., shikkui=3., tsuchikabe=3., shitami=1.8, planks=2., beam=1.5,
             koshi=1.8, shoji=1.8, ishigaki=3.2, kiriishi=1.9, namako=1.2, cloth=1., metal=1., paint=1.5, bamboo=2., straw=1., face_m=1., face_f=1., face_o=1., face_k=1.,
-            tatami=.909, doma=2.4, itanoma=1.82, kin_a=2.4, kin_b=2.4, sumi=2.4, karakami=1.2, tenjo=3.636, gaku=1.5, moji=1., shiraki=1.82, nobori=1., face_a=1., face_b=1., face_c=1., kariha=1.2, ha=1., ishi=2.)
+            tatami=.909, doma=2.4, itanoma=1.82, kin_a=2.4, kin_b=2.4, sumi=2.4, karakami=1.2, tenjo=3.636, gaku=1.5, moji=1., shiraki=1.82, nobori=1., face_a=1., face_b=1., face_c=1., kariha=1.2, ha=1., ishi=2., face_n=1., face_g=1., face_h=1., mayu=1., hada=1., hige=1.)
 LAYER = {k: i for i, k in enumerate(TILE)}
 # sRGB tints. 'accent' and 'accent2' are replaced per instance (shop curtains, sails, kimono).
 PAL = dict(none=(255,255,255), accent=(255,255,255), accent2=(255,255,255), dark=(120,104,92), black=(44,41,40), soot=(74,66,60), red=(178,58,38), deepred=(122,40,32),

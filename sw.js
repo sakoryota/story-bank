@@ -1,6 +1,6 @@
-const CACHE_NAME = 'story-bank-pwa-v29';
+const CACHE_NAME = 'story-bank-pwa-v30';
 // The castle town's models, textures and sound are large and change rarely: fetched when that view opens, then served from here.
-const CASTLE_CACHE = 'story-bank-castle-2';
+const CASTLE_CACHE = 'story-bank-castle-3';
 const ASSETS = [
   './',
   './index.html',
@@ -37,6 +37,14 @@ const ASSETS = [
   './js/25-castle-play.js',
   './js/26-castle-map.js',
   './js/27-castle-feel.js',
+  './js/28-ai-patience.js',
+  './js/29-voice.js',
+  './js/30-voice-player.js',
+  './js/31-castle-powers.js',
+  './js/32-prompter.js',
+  './js/33-text-work.js',
+  './js/34-castle-dogu.js',
+  './js/35-demo.js',
   './js/workers/kokoro-tts.worker.js'
 ];
 const ALLOWED_EXTERNAL_HOSTS = new Set([

@@ -1,4 +1,4 @@
-# Builds assets/castle/sound/ : three sound banks and their index, from CC0 recordings only.
+# Builds the sounds of the town in assets/castle/sound/ : three sound banks and their index, from CC0 recordings only. The music has its own script, music.py.
 #   python sound.py fetch <work dir>            download the recordings listed below
 #   python sound.py build <work dir> <out dir>  cut, tune, level and pack them (needs macOS afconvert)
 # Every note is cut from a real recording. The black kite's call and the firework's whistle are the only two sounds drawn by hand.
@@ -21,16 +21,14 @@ VCSL = {  # name here: path in github.com/sgossner/VCSL (Versilian Community Sam
     'rin1': 'Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_1.wav',
     'chin': 'Idiophones/Struck Idiophones/Finger Cymbals/Fing_Cymb.wav', 'suzu': 'Idiophones/Struck Idiophones/Sleigh Bells/sleighbell2_shake1.wav', 'suzu1': 'Idiophones/Struck Idiophones/Sleigh Bells/sleighbell2_hit_loud.wav',
     'wood1': 'Idiophones/Struck Idiophones/Woodblock/wood_click_f_rr1.wav', 'wood2': 'Idiophones/Struck Idiophones/Woodblock/wood_click_f_rr2.wav', 'clave1': 'Idiophones/Struck Idiophones/Claves/Claves1_Hit_v3_rr1_Mid.wav', 'clave2': 'Idiophones/Struck Idiophones/Claves/Claves2_Hit_v3_rr1_Mid.wav',
-    'don1': 'Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v7_rr1_Sum.wav', 'don2': 'Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v7_rr2_Sum.wav', 'don3': 'Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v3_rr1_Sum.wav',
-    'dodo': 'Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_f.wav', 'shime1': 'Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v3_rr1_Sum.wav', 'shime2': 'Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v3_rr2_Sum.wav', 'oke1': 'Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav', 'oke2': 'Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr2_Sum.wav',
+    'don1': 'Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v7_rr1_Sum.wav', 'don2': 'Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v7_rr2_Sum.wav',
+    'shime1': 'Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v3_rr1_Sum.wav', 'shime2': 'Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v3_rr2_Sum.wav', 'oke1': 'Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav', 'oke2': 'Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr2_Sum.wav',
 }
 STRINGS = [('B1', 47), ('C#2', 49), ('D#2', 51), ('F#2', 54), ('G#2', 56), ('B2', 59), ('C#3', 61), ('D#3', 63), ('F#3', 66), ('G#3', 68), ('B3', 71), ('C#4', 73), ('D#4', 75), ('F#4', 78), ('G#4', 80), ('B4', 83)]
 for n, m in STRINGS:
     z = 'Chordophones/Zithers/Dan Tranh/'
     VCSL[f'koto_f{m}'] = z + f'Normal/{n}_ff_1.wav'
     VCSL[f'koto_m{m}'] = z + f'Normal/{"b2" if n == "B2" else n}_mf_1.wav'
-SHO = [('G3', 67), ('C4', 72), ('E4', 76), ('G4', 79), ('C5', 84), ('E5', 88)]
-for n, m in SHO: VCSL[f'sho{m}'] = f'Aerophones/Free Aerophones/Harmonica-Hohner-Super64/Sustains/Normal/Hohner-Super64_Normal _{n}.wav'
 REC = [('TenRecorder', 'C3', 60), ('TenRecorder', 'E3', 64), ('TenRecorder', 'G#3', 68), ('AltRecorder', 'C4', 72), ('AltRecorder', 'E4', 76), ('AltRecorder', 'G#4', 80), ('AltRecorder', 'C5', 84)]
 for a, n, m in REC: VCSL[f'fue{m}'] = f'Aerophones/Edge-blown Aerophones/Baroque {"Tenor" if a[0] == "T" else "Alto"} Recorder/Sustain/{a}_Sus_{n}_rr1_Main.wav'
 
@@ -161,16 +159,10 @@ def instruments(work):
     for _, m in STRINGS:
         put(f'kf{m}', pluck(shelf(load(work, f'koto_f{m}'), 1800, 2.5), m, 3.1)); put(f'km{m}', pluck(shelf(load(work, f'koto_m{m}'), 1300, 5), m, 3.1))
     put('ko60', pluck(low(load(work, 223958), 420, 7), 60, 3.6)); put('ko67', pluck(low(load(work, 223956), 420, 4), 67, 3.6)); put('kb45', pluck(low(load(work, 24551), 160, 5), 45, 5.2, -21))
-    for m, t0, t1 in ((56, .0, 8.8), (61, 8.95, 15.6), (65, 17.84, 27.0), (73, 33.5, 39.6), (77, 39.77, 45.8), (80, 52.04, 57.9), (83, 65.7, 72.6), (87, 80.88, 92.0)):
-        x = load(work, 159550, t0, t1); put(f'sk{m}', held(x[onset(x, .03):], m, 1.0 if m < 87 else .9, 2.6))
-    x = load(work, 268183); put('sk69', held(x[onset(x, .03):], 69, 1.0, 2.6))
-    for m, t0, t1 in ((55, 106.7, 118.6), (60, 10.6, 18.6), (75, 55.6, 61.6), (74, 38.7, 46.9)):  # whole breaths by a player, left as they are
-        x = hp(load(work, 470651, t0, t1), 140); x = x[onset(x, .03):]; m1 = tune(x, m, 1.5, 4.5); put(f'ro{m}', (fade(level(x, -21), .01, .5), dict(m=round(m1, 3))))
-    for _, m in SHO: x = load(work, f'sho{m}', .45); put(f'sh{m}', held(lp(shelf(x, 2500, -5), 5200), m, .5, 2.2, -22))
     for _, _, m in REC: x = load(work, f'fue{m}'); x = x[onset(x, .03):]; put(f'fu{m}', held(hp(x, 180), m, .8, 2.0))
     cut = lambda k, s, f=1.: (lambda x: x[onset(x):][:int(s * SR)])(load(work, k)); drum = lambda k, s, db, eq=lambda x: x: (fade(level(eq(cut(k, s)), db, .25), .0008, s * .35), {})
-    for n, k, s, db in (('don3', 'don3', 1.1, -24), ('dodo', 'dodo', 4., -27), ('shime1', 'shime1', .9, -20), ('shime2', 'shime2', .9, -20), ('oke1', 'oke1', 1.3, -22), ('oke2', 'oke2', 1.3, -22), ('wood1', 'wood1', .45, -20), ('wood2', 'wood2', .45, -20), ('hyo1', 'clave1', .5, -20), ('hyo2', 'clave2', .5, -20)):
-        put(n, drum(k, s, db, (lambda x: shelf(hp(x, 38), 1500, 5)) if n[:3] in ('don', 'dod', 'oke') else (lambda x: shelf(hp(x, 90), 2000, 4))))
+    for n, k, s, db in (('shime1', 'shime1', .9, -20), ('shime2', 'shime2', .9, -20), ('oke1', 'oke1', 1.3, -22), ('oke2', 'oke2', 1.3, -22), ('wood1', 'wood1', .45, -20), ('wood2', 'wood2', .45, -20), ('hyo1', 'clave1', .5, -20), ('hyo2', 'clave2', .5, -20)):
+        put(n, drum(k, s, db, (lambda x: shelf(hp(x, 38), 1500, 5)) if n[:3] == 'oke' else (lambda x: shelf(hp(x, 90), 2000, 4))))
     put('chin', (fade(level(hp(cut('chin', 3.6), 60), -24, .6), .001, 1.8), {})); put('kane', (fade(level(hp(load(work, 397352)[int(.32 * SR):][:int(13 * SR)], 45), -21, 2.), .002, 6.), {}))
     return B
 

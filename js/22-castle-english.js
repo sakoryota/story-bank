@@ -1,6 +1,6 @@
 // Module 22: The castle town in English. A phrase book, a reader that sets the English beside (or in place of) the Japanese on screen, and a voice.
 // The other castle modules write Japanese only. Each line of the book is "Japanese | English", with holes for what changes:
-//   {0} a name found in this same book, {_0} that name in the middle of a sentence, {#0} a number, {#0|story|stories} a number of things,
+//   {0} a name found in this same book, {_0} that name in the middle of a sentence, {a0} one of them (a tea garden, warehouses), {#0} a number, {#0|story|stories} a number of things,
 //   {%0} a number in kanji, {=0} words kept exactly as they are (the titles of your own stories),
 //   {~0} somebody or something: a person or a house by name (Raita), anything else with its article (the bathhouse).
 const CASTLE_PHRASES = `
@@ -9,7 +9,7 @@ const CASTLE_PHRASES = `
 露店の市 | Open-air Stalls
 楽市楽座 | Free Guild Market
 大店の通り | Street of Great Shops
-市が立つと人が集まる。周りに家が建ちやすくなる。 | A market draws people in. Houses go up faster around it.
+市が立てば銭がまわる。町の稼ぎのかなめ。 | On market days money goes round. The heart of the town’s earnings.
 酒蔵 | Sake Brewery
 小さな酒蔵 | Small Sake Brewery
 銘酒の蔵元 | Famous Sake House
@@ -21,26 +21,26 @@ const CASTLE_PHRASES = `
 芝居町 | Theater District
 芝居小屋 | Playhouse
 大芝居 | Grand Theater
-町いちばんの賑わい。祭りの実入りが増える。 | The liveliest place in town. Festivals bring in more.
+町いちばんの賑わい。祭りには、遠くの村からも人が来る。 | The liveliest place in town. On festival days people come from far-off villages.
 鍛冶町 | Smiths’ Quarter
 鍛冶場 | Forge
 鍛冶屋 | Blacksmith
 名工の町 | Master Smiths’ Quarter
-刀は海の向こうで喜ばれる。 | Swords are prized across the sea.
+一日じゅう槌の音がする。技のかなめ。普請も安くあがる。 | Hammers ring all day long. The heart of the town’s craft, and building costs less for it.
 武家屋敷 | Samurai Residence
 侍屋敷 | Samurai House
 武家町 | Samurai Quarter
 家老屋敷 | Chief Retainer’s Mansion
-侍が暮らし、城下が落ちつく。 | Samurai move in, and the town feels secure.
+侍が暮らし、朝は槍の稽古の声がする。武のかなめ。 | Samurai live here, and you can hear them drilling with spears in the morning. The heart of the town’s arms.
 道場 | Dojo
 町道場 | Town Dojo
 藩校と道場 | Clan School and Dojo
-稽古の実入りがさらに増える。 | You earn even more from every practice.
+竹刀の音が絶えない。語る稽古にも、身が入る。 | The clack of bamboo swords never stops. It puts heart into your own practice too.
 櫓 | Watchtower
 見張り櫓 | Lookout Tower
 石垣と櫓 | Stone Walls and Tower
 三重櫓 | Three-story Tower
-城下を見わたす櫓と石垣。 | A tower and stone walls that look out over the town.
+城下を見わたす櫓と石垣。石を積む職人の腕も上がる。 | A tower and stone walls that look out over the town. The masons get better with every stone.
 神社 | Shrine
 鎮守の社 | Guardian Shrine
 大社 | Grand Shrine
@@ -48,7 +48,7 @@ const CASTLE_PHRASES = `
 寺 | Temple
 山寺 | Mountain Temple
 五重塔の大寺 | Great Temple with a Pagoda
-寺の紙と屏風は遠い国で珍重される。 | Temple paper and folding screens are treasured in faraway lands.
+学びと書の場。寺の紙と屏風は、遠い国で珍重される。 | A place of learning and letters. Its paper and folding screens are treasured in faraway lands.
 庭園 | Garden
 茶庭 | Tea Garden
 池の庭 | Pond Garden
@@ -58,15 +58,15 @@ const CASTLE_PHRASES = `
 新田 | New Paddies
 水車の田 | Watermill Paddies
 黄金の田 | Golden Paddies
-米は城下のいのち。どこの港でも売れる。 | Rice is the town’s lifeblood. It sells in every port.
+米は城下のいのち。兵糧が、侍たちを支える。 | Rice is the town’s lifeblood, and it keeps the samurai fed.
 蔵屋敷 | Warehouses
 荷揚げ場 | Landing Dock
 船大工町 | Shipwrights’ Quarter
-積荷がひとつ多く売れるようになる。 | You can sell one more kind of cargo.
+白壁の蔵に、積荷が濡れずにならぶ。船のもうけが増える。 | Cargo stays dry in the white-walled storehouses, and ships earn more.
 南蛮町 | European Quarter
 南蛮商館 | European Trading House
 南蛮寺のある町 | Quarter with a Church
-赤い屋根の商館。南蛮船がよく寄るようになる。 | A trading house with a red roof. European ships will call more often.
+赤い屋根の商館。南蛮船が湊に錨をおろし、見知らぬ技を伝える。 | A trading house with a red roof. European ships drop anchor here and bring skills nobody has seen before.
 唐人町 | Chinatown
 唐人屋敷 | Chinese Residence
 牌楼の町 | Quarter of the Painted Gate
@@ -495,7 +495,7 @@ const CASTLE_PHRASES = `
 窯の場所をゆずる | Give them the land
 登り窯に火が入った。煙が町の名物になる。 | They lit the kiln, and its smoke became a local landmark.
 器を買いあげる | Buy their bowls
-親子は深く頭をさげた。器は堺で高く売れた。 | They bowed deeply. The bowls sold for a high price in Sakai.
+親子は深く頭をさげた。その手つきを、町の職人たちも見て覚えた。 | They bowed deeply. The town’s craftsmen watched their hands and learned.
 あんたが、この浜の主か。 | So you’re the one who runs this shore.
 潮の流れは銭では動かん。だが、男の約束なら、わしらは動く。 | Money can’t move the tide. But give us your word, and we’ll move for you.
 盟約の話をする | Discuss an alliance
@@ -561,7 +561,7 @@ const CASTLE_PHRASES = `
 町家を建ててもらう | Have them build townhouses
 槌の音がひびき、家なみがのびた。 | Hammers rang out, and the rows of houses grew longer.
 城の修繕をたのむ | Ask them to repair the castle
-余った材木を売り、蔵がうるおった。 | You sold the leftover timber and filled the storehouse.
+石垣のゆるみが締まり、城の守りがかたくなった。 | The loose stones were set tight again, and the castle is safer for it.
 町医者 | Town Doctor
 風邪がはやる前に、井戸を増やしておきたいのです。 | I’d like to dig more wells before the cold season starts.
 人が多くなると、水がいちばんの薬でしてね。 | When a town gets crowded, clean water is the best medicine.
@@ -605,7 +605,7 @@ const CASTLE_PHRASES = `
 楽しみにお待ちしております。 | I look forward to it.
 では、またの折に。 | Another time, then.
 金 +{#0} | +{#0} gold
-金 +{#0}〜{#1} | +{#0}–{#1} gold
+{#0}秒で　金 +{#1}〜{#2} | {#0} s: +{#1}–{#2} gold
 金 {#0} | {#0} gold
 金{#0} | {#0} gold
 家が増える | more houses
@@ -615,22 +615,34 @@ const CASTLE_PHRASES = `
 {0}と縁ができた | You now know the {0}
 {0}が訪れた。{1} | A visit from the {_0}. {1}
 客人 | Guests
-{0}に「{=1}」を語る | Tell the {_0} “{=1}”
+{0}に「{=1}」を語る | Tell {~0} “{=1}”
 語ると 金 +{#0} | +{#0} gold when you tell it
+{#0}秒話すと、稽古1回になる | Speak for {#0} seconds and it counts as a practice
+つぎに語る日が決まった | The day to tell it again is set
 {0}からの船、あと1話で帰港 | The ship from {0} is one story from home
 {1}からの船、あと{#0}話で帰港 | The ship from {1} is {#0|story|stories} from home
 見込み 金 +{#0} | about +{#0} gold
 「{0}」を建てる | Build this: {0}
 「{0}」を築く | Build this: {0}
 「{0}」まで、あと金 {#1} | {#1} more gold for: {0}
-{0}と約束した話 | The story you promised the {_0}
+{0}と約束した話 | The story you promised {~0}
 {#0}話ほど | about {#0|story|stories}
 # rewards
 稽古 | Practice
 話の稽古 | Story practice
+声の稽古 | Speaking practice
 声の稽古（{#0}点） | Speaking practice ({#0} points)
+通し稽古の受け答え | An answer in the rehearsal
+{#0}点の採点が届いた | The score is in: {#0} points
+「{=0}」の採点は{#1}点 | “{=0}” scored {#1} points
 通し稽古（{#0}点） | Full rehearsal ({#0} points)
 話の見直し | Story review
+原稿の手直し | Work on a script
+話の診断 | Story check-up
+「{=0}」の手直し | “{=0}” reads better now
+「{=0}」の診断 {#1} → {#2} | Check-up of “{=0}”: {#1} → {#2}
+総合の診断 {#0} → {#1} | Overall check-up {#0} → {#1}
+話の診断が、あわせて{#0}点上がった | The stories’ check-ups rose by {#0|point|points} in all
 音読 | Reading aloud
 {0}「{=1}」 | {0}: “{=1}”
 「{=0}」を語った | You told “{=0}”
@@ -949,18 +961,24 @@ Story Bank へ | Back to Story Bank
 回る | Turn
 見回す | Look around
 旗をおろす | Take the flags down
+千里鏡をおろす | Put the glass down
 旗を押して、建てる物をえらぶ | Press a flag to choose what to build there
 {#0}か所の空き地 | {#0|empty plot|empty plots}
 指で動かす・二本の指で回す、近づく | Move with one finger. Turn and zoom with two.
 音をとめる | Turn sound off
 音をだす | Turn sound on
-大きさ | Volume
+全体 | Everything
+音楽 | Music
+町の音 | The town
+音量 | Volume
 Esc で戻る | Press Esc to come back
 とじる | Close
 描画が止まった | The picture stopped
 絵が止まった。画面を開きなおすと、元に戻る。 | The picture stopped. Open this screen again to bring it back.
 # language
 日本語 | Japanese
+オフライン。声は届かない | You're offline. No voice can come
+声が届かない。少し待って、もう一度 | No voice came. Wait a little and try again
 声で聞く | Listen
 # buildings seen from outside
 町家 | Townhouse
@@ -1076,7 +1094,7 @@ M でひらく・とじる | M to open or close
 まだ見ぬ名所 | Not found yet
 {0}と{1}を隣どうしに | {0} and {1}, side by side
 {0}＋{1} | {0} + {1}
-となりに{0}ができると、名所になる | A {_0} next door would make a famous place
+となりに{0}ができると、名所になる | {a0} next door would make a famous place
 名所「{0}」が生まれた | A famous place was born: {0}
 
 # what happens
@@ -1123,7 +1141,7 @@ M でひらく・とじる | M to open or close
 通信使の行列 | The envoys’ parade
 ここまで、{#0}話 | {#0|story|stories} so far
 # building
-建てるほど、稽古の実入りが増える | The more you build, the more each practice earns
+施設ごとに、伸びる力がちがう | Every building makes the town strong in its own way
 おすすめの普請 | Good things to build now
 {%0}の段へ | to level {%0}
 {%0}の段 | Level {%0}
@@ -1140,13 +1158,86 @@ M でひらく・とじる | M to open or close
 祭りをひらく　金 {#0} | Hold a festival, {#0} gold
 建てる　金 {#0} | Build, {#0} gold
 建て増す　金 {#0} | Upgrade, {#0} gold
-稽古ごとに 金 +{#0} | +{#0} gold per practice
+技の力で、値が{#0}%引き | Craft takes {#0}% off the price
 {0}を船に積める | ships can carry {_0}
 これ以上ない、立派な普請。 | It could not be finer.
 更地に戻す（使った金はすべて戻る） | Clear this land (you get all your gold back)
 よく合う | Good match
 この土地に建つもの | What you can build here
 あと{#0}話 | {#0|more story|more stories}
+# the six powers of the town
+町の力 | Strengths
+施設 | Buildings
+どの施設が、どの力を伸ばすか | What each building makes the town strong in
+力が伸びるほど、できることが増える | The stronger the town, the more you can do
+施設を建てると上がる | Buildings raise it
+稽古ごとの金 | Gold for every practice
+その日はじめの稽古の金 | Gold for the first practice of the day
+客の頼みの礼 | Thanks from guests for a story
+普請と船の値 | Price of buildings and ships
+船のもうけ | Profit from ships
+採点でもらう金 | Gold for scores
+内訳 | Comes from
+上がる施設 | Raised by
+ひらく物 | Opens
+まだない | nothing yet
+値 | Price
+よく合う土地 | Good land for it
+の段 | level
+一 | 1
+二 | 2
+三 | 3
+施設 {#0} | buildings {#0}
+名所 {#0} | famous places {#0}
+大普請 {#0} | great works {#0}
+宝物 {#0} | treasures {#0}
+話の出来 {#0} | how well you tell stories {#0}
+なじみの店 {#0} | shops that know you {#0}
+人の縁 {#0} | friends {#0}
+{0}への船 | Ships to {0}
+「{0}」まで | Next: {0}
+「{0}」まで、あと{#1} | {#1} more until {0}
+空き地「{0}」へ | See the empty plot: {0}
+いまは、建てられる空き地がない。 | There is no empty plot for it now.
+客が1話早く訪れる | Guests come one story sooner
+祭りで、家がさらに増える | Festivals bring even more houses
+稽古の金 +{#0}%／段 | +{#0}% practice gold per level
+祭りをひらける | You can hold festivals
+船のもうけ +{#0}%／段 | +{#0}% ship profit per level
+船をもう1隻泊められる | Room for one more ship
+南蛮船が湊に泊まる | A European ship stays in the harbor
+唐船が湊に泊まる | A Chinese ship stays in the harbor
+高麗船が湊に泊まる | A Korean ship stays in the harbor
+丁半で遊べる | You can play dice here
+自分の馬をえらべる | You can choose your own horse
+商い | Trade
+武 | Arms
+文化 | Culture
+技 | Craft
+名声 | Fame
+商い +{#0} | Trade +{#0}
+商いがあと{#0} | {#0} more Trade needed
+「{0}」まで、商いがあと{#1} | {#1} more Trade until {0}
+商いの上がる施設をくらべる | Compare the buildings that raise Trade
+武 +{#0} | Arms +{#0}
+武があと{#0} | {#0} more Arms needed
+「{0}」まで、武があと{#1} | {#1} more Arms until {0}
+武の上がる施設をくらべる | Compare the buildings that raise Arms
+文化 +{#0} | Culture +{#0}
+文化があと{#0} | {#0} more Culture needed
+「{0}」まで、文化があと{#1} | {#1} more Culture until {0}
+文化の上がる施設をくらべる | Compare the buildings that raise Culture
+技 +{#0} | Craft +{#0}
+技があと{#0} | {#0} more Craft needed
+「{0}」まで、技があと{#1} | {#1} more Craft until {0}
+技の上がる施設をくらべる | Compare the buildings that raise Craft
+南蛮 +{#0} | Overseas +{#0}
+南蛮があと{#0} | {#0} more Overseas needed
+「{0}」まで、南蛮があと{#1} | {#1} more Overseas until {0}
+名声 +{#0} | Fame +{#0}
+名声があと{#0} | {#0} more Fame needed
+「{0}」まで、名声があと{#1} | {#1} more Fame until {0}
+名声の上がる施設をくらべる | Compare the buildings that raise Fame
 # the harbor
 航路 | Routes
 船 | Ships
@@ -1159,8 +1250,8 @@ M でひらく・とじる | M to open or close
 持ち帰る品 | You bring back
 {0}◎ | {0} ◎
 {0}○ | {0} ○
-「{0}」ができると、船を出せる。 | You can sail here once you build this: {0}
-「{0}」と「{1}」ができると、船を出せる。 | You can sail here once you build these: {0} and {1}
+南蛮の上がる施設をくらべる | Compare the buildings that raise Overseas
+まだ船を出せない | No ships there yet
 帆をあげて、沖へ出たところ。 | Sails up, and heading out to sea.
 「{0}」が航海中 | The {0} is at sea
 帰港まで | Time to return
@@ -1298,12 +1389,16 @@ M でひらく・とじる | M to open or close
 川舟 | Riverboat
 かもめ | Gulls
 漁の舟 | Fishing boat
+見本の町　語った話 | Demo town. Stories told:
+1話、語ったことにする | Pretend I told one
 いまの曲 | Now playing
 次の曲へ | Next piece
 伝わる唄 | Traditional tune
 祭りのお囃子 | Festival Flutes and Drums
 朝の庭 | Morning Garden
-城下のにぎわい | A Busy Day in Town
+町づくり | The Town Builders
+市のにぎわい | Market Day
+里の風 | Wind over the Fields
 夕映え | Evening Glow
 月の庭 | Moonlit Garden
 さくらさくら | Sakura, Sakura
@@ -1556,6 +1651,50 @@ J で呼ぶと、どこへでも来る | Press J, and it comes to you anywhere
 まだ、自分の馬がいない。厩か牧で、仔馬をえらべる | You don’t have a horse yet. You can choose a foal at a stable or at the ranch
 ここへは、馬が来られない | A horse can’t come here
 「{0}」を呼んだ | You called {0}
+# the seven tools of the lord, and the people who help with them
+頼み | Errands
+七つ道具 | Seven tools
+受取可能 | Ready to collect
+持ち物 | What you carry
+殿の道具 | Your tools
+話をひとつ語ると、町の人が品をひとつくれる | Tell a story, and somebody in town gives you something
+{#0}人のうち{#1}人 | {#1} of {#0} people
+{0}が「{1}」を用意した | {0} has it ready: {_1}
+会いに行って、受けとる | Go and collect it
+{0}に「{=1}」を語ると、「{2}」が手に入る | Tell {0} “{=1}” and receive: {_2}
+語ると「{0}」 | You receive: {_0}
+「{0}」　{1}に会いに行く | {0}: go and see {1}
+「{0}」　「{1}」が建つと、{2}が来る | {0}: build {a1}, and {2} comes to town
+「{0}」　家が増えると、{1}が来る | {0}: {1} comes as the town grows
+「{0}」が建つと、{1}が来る | Build {a0}, and {1} comes to town
+家が増えると、{0}が来る | {0} comes as the town grows
+{0}に会いに行く | Go and see {0}
+{0}から受けとる | Collect it from {0}
+{0}を待つ | Wait for {0}
+「{0}」を受けとる | Receive: {_0}
+「{0}」をゆずってもらう | Ask for {_0}
+「{0}」を仕上げてもらう | Have it finished: {_0}
+「{0}」を受けとった | You received: {_0}
+「{0}」を手に入れた | You now have: {_0}
+語る礼に | In return for a story
+語る話を、まずひとつ書きとめる。 | First, write down a story to tell.
+殿の七つ道具が、すべてそろった | All of the lord’s seven tools are complete
+待っている | Waiting for you
+道具を使う | Use a tool
+地上に降りる | Come down to the ground
+絵が動く端末で使える | This needs a device that can show the moving town
+いまだけ、夜の城下 | Night over the town, just for now
+空へ戻ると、もとの時刻 | Go back up to the sky, and the clock is right again
+Shift で走る | Hold Shift to run
+馬や舟の上では、像がゆれる | On a horse or in a boat, the picture shakes too much
+なぞると、向きが変わる | Drag to turn
+ホイールで、もっと遠くまで | Scroll to see farther still
+大輪の花が、夜空にひらく | Great flowers open in the night sky
+町じゅうの木に、花が咲いた | Every tree in town is in flower
+「{0}」まで、あと{1}人 | {#1|more person|more people} until you have {_0}
+次に話を語るまで | Until you tell your next story
+もとの季節に戻った | The season is its own again
+W A S D で向きを変える　Shift で急ぐ | Steer with W A S D, hold Shift to go faster
 芝居が、はねた | The play is over
 満場の喝采 | The whole house is cheering
 「{=0}」が、城下の語り草になった | “{=0}” is the talk of the town
@@ -1566,7 +1705,7 @@ J で呼ぶと、どこへでも来る | Press J, and it comes to you anywhere
 const CASTLE_LANGS = { ja: '日本語', both: '日本語と英語', en: 'English' };
 const CASTLE_JA = /[\u3040-\u30ff\u3400-\u9fff]/;
 /** names that keep their capital in the middle of a sentence */
-const CASTLE_PROPER = new Set('Sakai Osaka Kyoto Hakata Edo Nagasaki Sakata Matsumae Ryukyu Korea Korean Ming China Chinese Chinatown Luzon Siam Europe European Japan Japanese Murakami Kuki Matsura Tsushima Hirado Naha Nara Ezo Bingata Fuji Dejima Noh Hakutaku'.split(' '));
+const CASTLE_PROPER = new Set('Sakai Osaka Kyoto Hakata Edo Nagasaki Sakata Matsumae Ryukyu Korea Korean Ming China Chinese Chinatown Luzon Siam Europe European Japan Japanese Murakami Kuki Matsura Tsushima Hirado Naha Nara Ezo Bingata Fuji Dejima Noh Hakutaku Chihaya'.split(' '));
 const castleReader = { mode: 'ja', book: null, watch: null, from: new WeakMap(), miss: new Set() };
 
 function castlePhraseBook() {
@@ -1586,6 +1725,7 @@ function castlePhraseBook() {
 }
 function castleKanjiValue(s) { if (s === '元') return 1; const d = c => '一二三四五六七八九'.indexOf(c) + 1, i = s.indexOf('十'); return i < 0 ? d(s) : (i ? d(s[0]) : 1) * 10 + (s[i + 1] ? d(s[i + 1]) : 0); }
 function castleListEn(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1); }
+const castleOneOf = s => (/[^s]s$/.test(s) ? '' : /^(?!eu|uni|one)[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
 const castleMidSentence = s => s.replace(/[A-Za-z]+/g, w => CASTLE_PROPER.has(w) ? w : w.toLowerCase());
 
 /** the English for a line of the town's Japanese, or '' when the book does not have it */
@@ -1595,7 +1735,8 @@ function castleEn(text) {
   for (const f of forms) {
     const m = f.re.exec(ja); if (!m) continue;
     const got = {}, raw = {}; f.holes.forEach((h, i) => { raw[h.n] = m[i + 1]; got[h.n] = h.kind === '' ? castleEn(m[i + 1]) : h.kind === '%' ? String(castleKanjiValue(m[i + 1])) : m[i + 1]; }); if (Object.values(got).some(v => !v)) continue;
-    return f.en.replace(/\{([_#%=~]?)(\d)(?:\|([^|}]*)\|([^}]*))?\}/g, (_, kind, n, one, many) => many !== undefined ? got[n] + ' ' + (got[n] === '1' ? one : many) : kind === '_' ? castleMidSentence(got[n]) : kind === '~' && !names.has(raw[n]) ? 'the ' + castleMidSentence(got[n]) : got[n]);
+    const said = f.en.replace(/\{([_#%=~a]?)(\d)(?:\|([^|}]*)\|([^}]*))?\}/g, (_, kind, n, one, many) => many !== undefined ? got[n] + ' ' + (got[n] === '1' ? one : many) : kind === '_' ? castleMidSentence(got[n]) : kind === 'a' ? castleOneOf(castleMidSentence(got[n])) : kind === '~' && !names.has(raw[n]) ? 'the ' + castleMidSentence(got[n]) : got[n]);
+    return f.en.startsWith('{a') ? said[0].toUpperCase() + said.slice(1) : said;
   }
   for (const [mark, join] of [['　', a => a.join(', ')], ['、', castleListEn], ['・', castleListEn], ['と', castleListEn]]) { const a = ja.split(mark).filter(Boolean); if (a.length < 2) continue; const e = a.map(castleEn); if (e.every(Boolean)) return join(e); }
   return '';
@@ -1626,13 +1767,23 @@ function castleReadIn(root, follow) {
   const R = castleReader; if (R.watch && follow) { R.watch.disconnect(); R.watch = null; } castleUnread(root); R.mode = castleLang(); root.dataset.lang = R.mode; root.lang = R.mode === 'en' ? 'en' : 'ja'; const b = castleEl('castle-lang'); if (b) b.innerHTML = R.mode === 'en' ? '日本語' : R.mode === 'both' ? '英語<span class="ct-en">English</span>' : '英語'; if (R.mode === 'ja') return; castleReadAll(root); if (!follow) return;
   R.watch = new MutationObserver(list => { for (const m of list) { if (m.type === 'characterData') castleReadNode(m.target); else for (const n of m.addedNodes) { if (n.nodeType === 3) castleReadNode(n); else if (n.nodeType === 1 && !n.classList.contains('ct-en')) castleReadAll(n); } } }); R.watch.observe(root, { subtree: true, childList: true, characterData: true });
 }
-function setCastleLang(lang) { const ct = ensureCastleTownState(); if (!Object.hasOwn(CASTLE_LANGS, lang)) return; ct.lang = lang; ct.updatedAt = Date.now(); castleSave(); castleHush(); castleReadIn(castleEl('view-castle'), true); if (castleView.panel === 'minato') renderCastleSea(); }
+function setCastleLang(lang) { const ct = ensureCastleTownState(); if (!Object.hasOwn(CASTLE_LANGS, lang)) return; ct.lang = lang; ct.updatedAt = Date.now(); castleSave(); castleHush(); if (window.SB_DEMO) demoSpeak(lang); castleReadIn(castleEl('view-castle'), true); if (castleView.panel === 'minato') renderCastleSea(); }
 
 // ==================== OUT LOUD ====================
-const CASTLE_VOICES = { woman: ['Ava', 'Zoe', 'Allison', 'Joelle', 'Samantha', 'Susan', 'Aria', 'Jenny', 'Google US English', 'Karen', 'Moira'], man: ['Evan', 'Nathan', 'Tom', 'Aaron', 'Guy', 'Google UK English Male', 'Daniel', 'Alex', 'Rishi'] };
-/** say a line in English with the computer's own voice; the same person always sounds the same. force: English to be answered is heard in every language setting */
-function castleAloud(lines, model = '', seed = 0, force = false) {
-  if (!('speechSynthesis' in window) || castleLang() === 'ja' && !force || !ensureCastleTownState().soundOn) return; const en = [].concat(lines).map(castleEn).filter(Boolean).join(' '); if (!en) return; const all = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)), her = /onna|kasa|kodomo|hime/.test(model), names = CASTLE_VOICES[her ? 'woman' : 'man'], L = names.map(n => all.find(v => v.name.startsWith(n) && /premium|enhanced|natural/i.test(v.name)) || all.find(v => v.name.startsWith(n))).filter(Boolean).slice(0, 4);
-  castleHush(); const u = new SpeechSynthesisUtterance(en); u.lang = 'en-US'; u.voice = L[Math.floor(seed * 97) % (L.length || 1)] || getBestEnglishVoice(); u.rate = .94; u.pitch = model === 'p_kodomo' ? 1.45 : 1; const quiet = on => { if (typeof castleDuck === 'function') castleDuck(on); }; u.onstart = () => quiet(true); u.onend = u.onerror = () => quiet(false); speechSynthesis.speak(u);
+const CASTLE_VOICES = { woman: ['Kore', 'Aoede', 'Zephyr'], man: ['Puck', 'Orus', 'Umbriel', 'Fenrir', 'Charon'] };
+const castleSpeaks = { ctrl: null, until: 0 };
+/** a line in English and who says it. The same person always has the same voice */
+function castleVoiceOf(lines, model = '', seed = 0) { const L = CASTLE_VOICES[/onna|kasa|kodomo|hime/.test(model) ? 'woman' : 'man']; return { en: [].concat(lines).map(castleEn).filter(Boolean).join(' '), voice: L[Math.floor(seed * 97) % L.length] }; }
+const castleHears = force => (force || castleLang() !== 'ja') && ensureCastleTownState().soundOn;
+/** Say a line in English with a natural voice, from its first sound on, and keep it: the next time it is there at once. Gives the seconds still to go when all of it is here, 0 when nothing is heard: the line is on the screen in any case. force: English to be answered is heard in every language setting */
+async function castleAloud(lines, model = '', seed = 0, force = false) {
+  castleHush(); const S = castleSpeaks, V = castleView, { en, voice } = castleVoiceOf(lines, model, seed), child = model === 'p_kodomo'; if (!en || !castleHears(force)) return 0; const { signal } = S.ctrl = new AbortController(); let P = null;
+  try {
+    if (isLocalNeuralTtsPreferred() || await hasCachedNeuralTts(en, voice)) { const wav = (await fetchNeuralTtsBuffer(en, voice, signal)).buffer, { sampleRate, dataOffset, dataLength } = parseWavInfo(wav); if (signal.aborted) return 0; P = castleVoice(sampleRate, child); P.push(floatsOfPcm(new Uint8Array(wav, dataOffset, dataLength))); }
+    else { const wav = await fetchVoice({ text: en, voice, model: TTS_QUICK_MODEL, signal, tries: 2, onSamples: (x, rate) => { if (!signal.aborted) (P ||= castleVoice(rate, child)).push(x); } }); persistTtsBufferToCache(en, voice, wav); }
+    if (signal.aborted) return 0; P.end(); const secs = P.left(); S.until = performance.now() + secs * 1000; if (V.talk && V.world) V.world.speak(S.until); return secs;
+  } catch (e) { if (P && !signal.aborted) castleQuiet(); return 0; }
 }
-function castleHush() { if ('speechSynthesis' in window && speechSynthesis.speaking) speechSynthesis.cancel(); if (typeof castleDuck === 'function') castleDuck(false); }
+/** fetch a line before it is needed */
+function castleAhead(lines, model, seed) { const { en, voice } = castleVoiceOf(lines, model, seed); if (en && castleHears()) fetchNeuralTtsBuffer(en, voice).catch(() => {}); }
+function castleHush() { const S = castleSpeaks; if (S.ctrl) S.ctrl.abort(); S.ctrl = null; S.until = 0; if (typeof castleQuiet === 'function') castleQuiet(); }

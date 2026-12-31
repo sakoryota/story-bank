@@ -1,13 +1,15 @@
-// Module 13: Zero-Cost On-Device Neural TTS Controller (Kokoro-82M C++/ONNX/WASM via Dedicated Worker).
-// Eliminates Gemini TTS API cost ($0) & cloud I/O latency while streaming PCM chunks into Web Audio + 60fps Lip-Sync.
+// Module 13: The offline voice (Kokoro-82M, compressed to 86 MB, in a worker of its own). It is plainer than the natural voice of
+// module 03 and speaks only for somebody who chose it (state.ttsEngine 'offline'), on a plane for instance.
 
 const KOKORO_VOICE_MAP = {
   Charon: 'am_michael', // Male · Calm Executive
   Puck: 'am_puck',      // Male · Warm Natural
   Orus: 'am_adam',      // Male · Crisp Analytical
   Fenrir: 'am_fenrir',  // Male · Confident Bar Raiser
+  Umbriel: 'am_michael',
   Kore: 'af_kore',      // Female · Clear Executive
-  Aoede: 'af_heart'     // Female · Grade-A Natural
+  Aoede: 'af_heart',    // Female · Grade-A Natural
+  Zephyr: 'af_bella'
 };
 
 const localNeuralTts = {
@@ -24,10 +26,11 @@ function mapVoiceIdToKokoro(voiceId) {
   return KOKORO_VOICE_MAP[voiceId] || 'am_michael';
 }
 
+/** 'offline' is what somebody chose. 'local', which older versions stored for everybody without asking, means the natural voice now */
+const ttsEngineOf = saved => saved === 'offline' ? 'offline' : 'cloud';
+
 function isLocalNeuralTtsPreferred() {
-  if (state.ttsVoice === 'device') return false;
-  if (state.ttsEngine === 'cloud') return false;
-  return typeof Worker !== 'undefined';
+  return state.ttsEngine === 'offline' && typeof Worker !== 'undefined';
 }
 
 function float32ToInt16Bytes(float32) {
@@ -44,31 +47,18 @@ function renderLocalTtsStatusUi() {
   const modalStatus = document.getElementById('local-tts-status-text');
   const modalBtn = document.getElementById('local-tts-preload-btn');
   const engineBtn = document.getElementById('tts-engine-toggle-btn');
-  const isLocal = state.ttsEngine !== 'cloud';
+  const chosen = isLocalNeuralTtsPreferred(), { status, progressPct, lastError } = localNeuralTts;
 
-  if (engineBtn) {
-    engineBtn.textContent = isLocal
-      ? (localNeuralTts.status === 'ready' ? 'Engine: Local WASM ($0)' : localNeuralTts.status === 'loading' ? ('Engine: Loading ' + localNeuralTts.progressPct + '%') : 'Engine: Local WASM ($0)')
-      : 'Engine: Cloud Gemini HD';
-  }
+  if (engineBtn) engineBtn.textContent = 'Voice: ' + (chosen ? 'Offline' : 'Natural');
   if (modalStatus) {
-    if (localNeuralTts.status === 'ready') {
-      modalStatus.textContent = 'Ready · Kokoro-82M C++/WASM active ($0 · 0ms network I/O · offline capable)';
-    } else if (localNeuralTts.status === 'loading') {
-      modalStatus.textContent = 'Caching local neural voice engine: ' + localNeuralTts.progressPct + '% (one-time ~86MB download)…';
-    } else if (localNeuralTts.status === 'error') {
-      modalStatus.textContent = 'Local engine error: ' + (localNeuralTts.lastError || 'retry');
-    } else {
-      modalStatus.textContent = 'On-device Kokoro-82M neural voice ($0). Auto-downloads once (~86MB) on first Play or tap Preload.';
-    }
+    modalStatus.textContent = status === 'loading' ? 'Downloading the offline voice: ' + progressPct + '%'
+      : status === 'error' ? 'The offline voice did not load: ' + (lastError || 'try again')
+        : chosen ? 'The offline voice works without a connection, but sounds plainer than the natural one.'
+          : 'A natural American voice by Gemini. Each text is made once and then stays on this device.';
   }
   if (modalBtn) {
-    modalBtn.disabled = localNeuralTts.status === 'loading' || localNeuralTts.status === 'ready';
-    modalBtn.textContent = localNeuralTts.status === 'ready'
-      ? 'Cached & Ready ($0)'
-      : localNeuralTts.status === 'loading'
-        ? ('Downloading ' + localNeuralTts.progressPct + '%…')
-        : 'Preload Local Voice ($0)';
+    modalBtn.disabled = status === 'loading' || status === 'ready';
+    modalBtn.textContent = status === 'ready' ? 'Offline voice ready' : status === 'loading' ? 'Downloading ' + progressPct + '%' : 'Get offline voice (86 MB)';
   }
 
   // Also reflect loading % inside any visible script TTS button or VR room state while caching model
@@ -76,11 +66,11 @@ function renderLocalTtsStatusUi() {
     if (scriptTts && scriptTts.loading && scriptTts.containerId) {
       const c = document.getElementById(scriptTts.containerId);
       const playBtn = c && c.querySelector('[data-script-tts-toggle]');
-      if (playBtn) playBtn.textContent = 'Voice AI ' + localNeuralTts.progressPct + '%…';
+      if (playBtn) playBtn.textContent = 'Voice ' + localNeuralTts.progressPct + '%…';
     }
     const vrStateTxt = document.getElementById('vr-state-text');
     if (vrStateTxt && typeof mockSession !== 'undefined' && mockSession.vrState === 'interviewer_speaking') {
-      vrStateTxt.textContent = 'Caching Local Voice AI ' + localNeuralTts.progressPct + '% ($0)…';
+      vrStateTxt.textContent = 'Downloading the offline voice ' + localNeuralTts.progressPct + '%…';
     }
   }
 }
@@ -224,30 +214,11 @@ async function streamLocalNeuralTts(opts) {
 
   const kokoroVoice = mapVoiceIdToKokoro(voiceId);
   const jobId = localNeuralTts.nextJobId++;
-  const outputNode = (typeof getTtsOutputNode === 'function') ? getTtsOutputNode(ctx) : ctx.destination;
 
   const allPcmParts = [];
   let totalPcmBytes = 0;
   let detectedSampleRate = 24000;
-  let startedPlayback = false;
-  let nextCtxTime = 0;
-  let streamDone = false;
-  let lastScheduledNode = null;
-  let activePlaybackRate = state.ttsRate || 0.95;
-
-  scriptTts.streamApplyRate = (newRate) => {
-    if (scriptTts.runId !== runId || !newRate) return;
-    const now = ctx.currentTime;
-    if (startedPlayback) {
-      scriptTts.webAudioOffsetAtMark += (now - scriptTts.webAudioStartCtxTime) * scriptTts.webAudioRateAtMark;
-      scriptTts.webAudioStartCtxTime = now;
-      scriptTts.webAudioRateAtMark = newRate;
-    }
-    activePlaybackRate = newRate;
-    scriptTts.streamNodes.forEach(node => {
-      try { node.playbackRate.setValueAtTime(newRate, now); } catch (e) {}
-    });
-  };
+  let player = null;
 
   const cleanupSignal = () => {
     if (signal) signal.removeEventListener('abort', onAbort);
@@ -274,51 +245,12 @@ async function streamLocalNeuralTts(opts) {
       allPcmParts.push(pcmBytes);
       totalPcmBytes += pcmBytes.byteLength;
 
-      const audioBuf = ctx.createBuffer(1, float32.length, detectedSampleRate);
-      audioBuf.getChannelData(0).set(float32);
-      const src = ctx.createBufferSource();
-      src.buffer = audioBuf;
-      src.playbackRate.value = activePlaybackRate;
-      src.connect(outputNode);
-
-      const now = ctx.currentTime;
-      if (!startedPlayback) {
-        startedPlayback = true;
-        nextCtxTime = now + 0.03;
-        scriptTts.webAudioStartCtxTime = nextCtxTime;
-        scriptTts.webAudioOffsetAtMark = 0;
-        scriptTts.webAudioRateAtMark = activePlaybackRate;
-        if (onFirstAudio) onFirstAudio();
-        if (onProgress) {
-          scriptTts.webAudioTimer = setInterval(() => {
-            if (scriptTts.runId !== runId) { stopWebAudioPlayback(); return; }
-            const elapsed = Math.max(0, scriptTts.webAudioOffsetAtMark + (ctx.currentTime - scriptTts.webAudioStartCtxTime) * scriptTts.webAudioRateAtMark);
-            onProgress(elapsed);
-          }, 120);
-        }
-      } else if (nextCtxTime < now + 0.015) {
-        const stallDelta = (now + 0.02) - nextCtxTime;
-        scriptTts.webAudioStartCtxTime += stallDelta;
-        nextCtxTime = now + 0.02;
-      }
-
-      src.start(nextCtxTime);
-      nextCtxTime += audioBuf.duration / activePlaybackRate;
-      scriptTts.streamNodes.push(src);
-      lastScheduledNode = src;
-      src.onended = () => {
-        const idx = scriptTts.streamNodes.indexOf(src);
-        if (idx !== -1) scriptTts.streamNodes.splice(idx, 1);
-        if (streamDone && src === lastScheduledNode && scriptTts.runId === runId) {
-          stopWebAudioPlayback();
-          if (onComplete) onComplete();
-        }
-      };
+      player ||= scriptPlayer(ctx, detectedSampleRate, runId, { onFirstAudio, onProgress, onComplete });
+      player.push(float32);
     },
     onDone: () => {
       cleanupSignal();
       if (scriptTts.runId !== runId || (signal && signal.aborted)) return;
-      streamDone = true;
       if (totalPcmBytes >= 1600) {
         const merged = new Uint8Array(totalPcmBytes);
         let off = 0;
@@ -329,10 +261,7 @@ async function streamLocalNeuralTts(opts) {
         if (onError) onError(new Error('Local voice produced empty audio'));
         return;
       }
-      if (!scriptTts.streamNodes.length && scriptTts.runId === runId) {
-        stopWebAudioPlayback();
-        if (onComplete) onComplete();
-      }
+      player.end();
     },
     onError: (err) => {
       cleanupSignal();
@@ -346,7 +275,7 @@ async function streamLocalNeuralTts(opts) {
   worker.postMessage({
     type: 'synthesize_stream',
     jobId,
-    text: cleanText.slice(0, 4000),
+    text: sayable(cleanText).slice(0, 4000),
     voice: kokoroVoice,
     speed: 1.0
   });
@@ -411,7 +340,7 @@ function fetchLocalNeuralTtsBuffer(rawText, voiceId, signal) {
     worker.postMessage({
       type: 'synthesize_stream',
       jobId,
-      text: cleanText.slice(0, 4000),
+      text: sayable(cleanText).slice(0, 4000),
       voice: mapVoiceIdToKokoro(voiceId),
       speed: 1.0
     });

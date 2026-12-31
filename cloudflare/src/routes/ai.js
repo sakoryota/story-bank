@@ -1,7 +1,9 @@
 // Gemini AI routes: /chat (incl. SSE), /transcribe, /evaluate-speech, /mock-interview, /health-audit.
 
 import {
-  GEMINI_MODEL,
+  GEMINI_MODELS,
+  GEMINI_BUSY,
+  MIN_TRY_MS,
   MAX_TEXT_CHARS,
   MAX_MESSAGES,
   UPSTREAM_TIMEOUT_MS,
@@ -30,24 +32,45 @@ import {
   normalizeHealthAudit
 } from '../schemas.js';
 
+// Ask the models in turn until one is not too busy to answer. Gives the first answer that is not about being busy; when all of them are, the first one's, which is the one the page is meant to use.
+async function fetchGemini(action, geminiRequestBody, env, { controller = new AbortController(), timeoutMs }) {
+  const body = JSON.stringify(geminiRequestBody);
+  const until = Date.now() + timeoutMs;
+  let first = null;
+  for (const model of GEMINI_MODELS) {
+    const left = until - Date.now();
+    if (first && left < MIN_TRY_MS) break;
+    let res;
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${action}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': env.GEMINI_API_KEY
+        },
+        body,
+        signal: makeAbortSignalWithTimeout(controller, left)
+      });
+    } catch (error) {
+      if (first) break;
+      throw error;
+    }
+    if (res.ok) return res;
+    if (!GEMINI_BUSY.has(res.status)) return first || res;
+    first ||= new Response(await res.text(), { status: res.status });
+  }
+  return first;
+}
+
+function geminiErrorResponse(message, status, corsHeaders) {
+  const busy = GEMINI_BUSY.has(status);
+  return messageResponse(message, status === 429 ? 429 : busy ? 503 : 502, corsHeaders, busy);
+}
+
 async function callGeminiGenerateContent(geminiRequestBody, env, corsHeaders, { stripFences = false, timeoutMs = UPSTREAM_TIMEOUT_MS } = {}) {
   let upstream;
   try {
-    const fetchOpts = {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': env.GEMINI_API_KEY
-      },
-      body: JSON.stringify(geminiRequestBody)
-    };
-    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-      fetchOpts.signal = AbortSignal.timeout(timeoutMs);
-    }
-    upstream = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-      fetchOpts
-    );
+    upstream = await fetchGemini('generateContent', geminiRequestBody, env, { timeoutMs });
   } catch (error) {
     if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
       return { error: messageResponse('Gemini API timed out. Try a shorter recording or retry.', 504, corsHeaders) };
@@ -68,16 +91,16 @@ async function callGeminiGenerateContent(geminiRequestBody, env, corsHeaders, { 
     const message = result.error && result.error.message
       ? result.error.message
       : `Gemini API returned HTTP ${upstream.status}.`;
-    return { error: messageResponse(message, upstream.status === 429 ? 429 : 502, corsHeaders) };
+    return { error: geminiErrorResponse(message, upstream.status, corsHeaders) };
   }
 
   const candidate = result.candidates?.[0];
   const finishReason = candidate?.finishReason;
   if (finishReason === 'MAX_TOKENS') {
-    return { error: messageResponse('Gemini output was truncated (MAX_TOKENS). Please try again with a slightly shorter input.', 502, corsHeaders) };
+    return { error: messageResponse('Gemini output was truncated (MAX_TOKENS). Please try again with a slightly shorter input.', 502, corsHeaders, false) };
   }
   if (finishReason === 'SAFETY' || finishReason === 'RECITATION') {
-    return { error: messageResponse(`Gemini blocked the response (${finishReason}).`, 502, corsHeaders) };
+    return { error: messageResponse(`Gemini blocked the response (${finishReason}).`, 502, corsHeaders, false) };
   }
 
   const parts = candidate?.content?.parts;
@@ -478,18 +501,7 @@ export async function handleChat(payload, env, corsHeaders) {
     const upstreamAbort = new AbortController();
     let streamUpstream;
     try {
-      streamUpstream = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': env.GEMINI_API_KEY
-          },
-          body: JSON.stringify(geminiRequestBody),
-          signal: makeAbortSignalWithTimeout(upstreamAbort, 55000)
-        }
-      );
+      streamUpstream = await fetchGemini('streamGenerateContent?alt=sse', geminiRequestBody, env, { controller: upstreamAbort, timeoutMs: 55000 });
     } catch (error) {
       if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
         return messageResponse('Gemini API timed out. Please retry.', 504, corsHeaders);
@@ -503,7 +515,7 @@ export async function handleChat(payload, env, corsHeaders) {
         const errJson = await streamUpstream.json();
         if (errJson?.error?.message) errMsg = errJson.error.message;
       } catch (e) {}
-      return messageResponse(errMsg, streamUpstream.status === 429 ? 429 : 502, corsHeaders);
+      return geminiErrorResponse(errMsg, streamUpstream.status, corsHeaders);
     }
 
     const encoder = new TextEncoder();

@@ -172,7 +172,6 @@ const vrPresenceAnim = {
 let vrHistory = []; // persisted max 15 summaries (zero audio blobs!)
 let vrLeaveArmed = false;
 let vrLeaveTimer = null;
-let vrPeekTimer = null;
 let vrRoomClockTimer = null;
 let vrJoinTimer = null;
 
@@ -192,9 +191,15 @@ const mockSession = {
   interviewerMood: 'attentive',
   roomStartedAt: 0,
   peekCount: 0,
+  peekAt: 0,
   rematchQuestion: '',
   history: [], // { role: 'interviewer'|'candidate', text, durationSec?, probeFocus?, stageLabel?, mood?, audioUrl? }
   deliveryNotes: [],
+  unsent: null, // an answer the AI was too busy to take
+  unheard: false, // the last recording had nobody's voice in it
+  voice: 0, // seconds of speech in this interview, by which the whole of it is paid
+  gold: 0, // what this interview has brought the castle town so far
+  counted: false,
   debrief: null,
   lastPbDelta: null,
   lastWasNewPb: false,
@@ -270,7 +275,7 @@ function recordVrHistoryEntry(debrief) {
     nextAction: String(debrief.nextAction || '').slice(0, 220)
   });
   saveVrHistory();
-  if (typeof awardCastlePractice === 'function') awardCastlePractice('vr_mock', { score, storyTitle: mockSession.targetLp || 'Live Mock', best: prevBest === null ? undefined : prevBest });
+  payForMock('vr_scored', { score, best: prevBest === null ? undefined : prevBest });
 }
 
 function getPersonaBestScore(personaId) {
@@ -278,7 +283,21 @@ function getPersonaBestScore(personaId) {
   return matching.length ? Math.max(...matching.map(h => h.totalScore)) : null;
 }
 
+/** An interview is paid for as it is spoken: every answer, then the whole of it. The verdict only adds to that, so a busy AI costs nothing */
+function payForMock(reason, meta) {
+  if (typeof awardCastlePractice !== 'function') return;
+  const r = awardCastlePractice(reason, { storyTitle: mockSession.targetLp || 'Live Mock', before: mockSession.gold, ...meta });
+  mockSession.gold += r.totalGain;
+}
+
+/** an answer that waited to be sent is no longer needed: a new one is being spoken, or the interview is over */
+function dropUnsentTurn() {
+  if (mockSession.unsent && mockSession.unsent.turnAudioUrl) { try { URL.revokeObjectURL(mockSession.unsent.turnAudioUrl); } catch (e) {} }
+  mockSession.unsent = null;
+}
+
 function revokeMockAudioUrls() {
+  dropUnsentTurn();
   if (!Array.isArray(mockSession.history)) return;
   mockSession.history.forEach(item => {
     if (item && item.audioUrl) {
@@ -761,11 +780,6 @@ function speakInterviewerLine(text, onDone, overrideVoiceId = null) {
     if (scriptTts.runId === runId) doneOnce();
   }, watchdogMs);
 
-  const canRunOfflineLocal = typeof isLocalNeuralTtsPreferred === 'function' && isLocalNeuralTtsPreferred() && typeof localNeuralTts !== 'undefined' && localNeuralTts.status === 'ready';
-  if (state.ttsVoice === 'device' || (typeof navigator !== 'undefined' && navigator.onLine === false && !canRunOfflineLocal)) {
-    speakWithDeviceFallback(clean, doneOnce, doneOnce);
-    return;
-  }
   const voiceId = overrideVoiceId || getVrPersona(mockSession.persona).voice || getTtsVoiceMeta(state.ttsVoice).id;
   const cacheKey = (typeof getEffectiveTtsCacheVoice === 'function' ? getEffectiveTtsCacheVoice(voiceId) : voiceId) + '::' + hashTtsKey(clean);
   if (ttsBufferCache.has(cacheKey)) {
@@ -783,6 +797,7 @@ function speakInterviewerLine(text, onDone, overrideVoiceId = null) {
     voiceId,
     runId,
     signal: ctrl.signal,
+    tries: 2,
     onFirstAudio: () => {
       if (scriptTts.runId !== runId) return;
       if (watchdogId) clearTimeout(watchdogId);
@@ -863,7 +878,6 @@ function closeVrTheater({ abortSession = false, keepCamera = false } = {}) {
   vrLeaveArmed = false;
   if (vrJoinTimer) { clearTimeout(vrJoinTimer); vrJoinTimer = null; }
   if (vrLeaveTimer) { clearTimeout(vrLeaveTimer); vrLeaveTimer = null; }
-  if (vrPeekTimer) { clearTimeout(vrPeekTimer); vrPeekTimer = null; }
   if (vrRoomClockTimer) { clearInterval(vrRoomClockTimer); vrRoomClockTimer = null; }
   stopVrPresenceLoop();
   stopVrRoomAmbience();
@@ -1146,11 +1160,11 @@ function renderMockInterviewUi() {
   const stateVisual = {
     joining: { dot: 'bg-emerald-400 animate-pulse', txt: 'Joining room…' },
     interviewer_speaking: { dot: 'bg-indigo-400 animate-pulse', txt: 'Speaking…' },
-    candidate_ready: { dot: 'bg-emerald-400', txt: 'Listening · Your turn' },
+    candidate_ready: mockSession.unsent ? { dot: 'bg-amber-300', txt: aiSays('The AI is busy. Your answer is kept', 'AIが混雑中。答えは残っている') } : mockSession.unheard ? { dot: 'bg-amber-300', txt: aiSays('No voice was heard. Please say it once more', '声が入っていない。もう一度どうぞ') } : { dot: 'bg-emerald-400', txt: 'Listening · Your turn' },
     recording: { dot: 'bg-rose-500 animate-pulse', txt: 'Listening carefully (no cutoff)' },
     interviewer_noting: { dot: 'bg-amber-300 animate-pulse', txt: 'Taking notes…' },
     debriefing: { dot: 'bg-teal-400 animate-pulse', txt: 'Preparing Hiring Committee Debrief…' },
-    debrief_done: { dot: 'bg-emerald-400', txt: 'Interview Complete' }
+    debrief_done: { dot: 'bg-emerald-400', txt: mockSession.counted && !mockSession.debrief ? aiSays(`Interview complete, +${mockSession.gold} gold. The verdict is still to come`, `面接おわり、金 +${mockSession.gold}。講評はまだ届いていない`) : 'Interview Complete' }
   }[mockSession.vrState] || { dot: 'bg-white/40', txt: 'Ready' };
   if (stateDot) stateDot.className = 'h-2 w-2 rounded-full ' + stateVisual.dot;
   if (stateTxt) stateTxt.textContent = stateVisual.txt;
@@ -1246,10 +1260,11 @@ function renderMockInterviewUi() {
     } else if (mockSession.vrState === 'candidate_ready') {
       centerHtml = `
         <div class="flex items-center gap-2">
-          <button type="button" id="mock-type-toggle-btn" class="vr-glass-light flex h-12 w-12 items-center justify-center rounded-full text-xs font-semibold text-white" title="Quiet mode: type answer" aria-label="Type answer">⌨</button>
-          <button type="button" id="mock-answer-btn" class="flex h-12 items-center gap-2 rounded-full bg-indigo-500 px-6 text-xs font-bold text-white shadow-lg transition hover:bg-indigo-400" ${mockSession.starting ? 'disabled' : ''}>
+          <button type="button" id="mock-type-toggle-btn" class="vr-glass-light ${mockSession.unsent ? 'hidden sm:flex' : 'flex'} h-12 w-12 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white" title="Quiet mode: type answer" aria-label="Type answer">⌨</button>
+          ${mockSession.unsent ? `<button type="button" id="mock-resend-btn" class="h-12 whitespace-nowrap rounded-full bg-emerald-500 px-4 text-xs font-bold text-slate-950 hover:bg-emerald-400 sm:px-5">${aiSays('Send again', 'もう一度送る')}</button>` : ''}
+          <button type="button" id="mock-answer-btn" class="flex h-12 items-center gap-2 rounded-full bg-indigo-500 ${mockSession.unsent ? 'px-4 sm:px-6' : 'px-6'} text-xs font-bold text-white shadow-lg transition hover:bg-indigo-400" ${mockSession.starting ? 'disabled' : ''}>
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-            <span>${mockSession.starting ? 'Opening Mic…' : 'Start Answering'}</span>
+            <span class="whitespace-nowrap">${mockSession.starting ? 'Opening Mic…' : mockSession.unsent ? aiSays('Speak anew', '話し直す') : 'Start Answering'}</span>
           </button>
           ${candidateTurnsDone >= 1 ? '<button type="button" id="mock-debrief-btn" class="vr-glass-light h-11 rounded-full px-3.5 text-xs font-semibold text-white/90">End &amp; Debrief</button>' : ''}
         </div>`;
@@ -1495,8 +1510,14 @@ function startMockInterview(opts = {}) {
   mockSession.interviewerMood = 'attentive';
   mockSession.roomStartedAt = Date.now();
   mockSession.peekCount = 0;
+  mockSession.peekAt = 0;
   mockSession.history = [{ role: 'interviewer', text: opening.q, probeFocus: opening.stageLabel }];
   mockSession.deliveryNotes = [];
+  dropUnsentTurn();
+  mockSession.unheard = false;
+  mockSession.voice = 0;
+  mockSession.gold = 0;
+  mockSession.counted = false;
   if (typeof deliveryCoach !== 'undefined' && typeof deliveryCoach.resetSessionTelemetry === 'function') {
     deliveryCoach.resetSessionTelemetry();
   }
@@ -1595,6 +1616,8 @@ async function startMockRecording() {
     mockSession.stream = stream;
     mockSession.recorder = rec;
     mockSession.chunks = [];
+    dropUnsentTurn();
+    mockSession.unheard = false;
     mockSession.recStartedAt = Date.now();
     if (typeof deliveryCoach !== 'undefined') {
       deliveryCoach.dspMode = micHandle ? micHandle.dspMode : 'native';
@@ -1657,6 +1680,16 @@ function finishMockRecording() {
       showToast('Recording was too short — try again');
       return;
     }
+    const heard = await hearRecording(blob) || { voice: durationSec, sound: durationSec };
+    if (mockSession.runId !== runId) return;
+    if (heard.voice < 0.4 && heard.sound < 0.8) {
+      mockSession.unheard = true;
+      setVrPhase('candidate_ready');
+      renderMockInterviewUi();
+      return;
+    }
+    mockSession.voice += heard.voice;
+    if (heard.voice >= VOICE.counts) payForMock('turn', { secs: heard.voice, quiet: true });
     if (blob.size > 3300000) {
       setVrPhase('candidate_ready');
       renderMockInterviewUi();
@@ -1670,13 +1703,10 @@ function finishMockRecording() {
         try { URL.revokeObjectURL(turnAudioUrl); } catch (e) {}
         return;
       }
-      await submitMockTurn({ audioBase64, mimeType: normalizeRecordedMime(blob.type || mimeHint), durationSec, turnAudioUrl }, runId);
+      await submitMockTurn({ audioBase64, mimeType: normalizeRecordedMime(blob.type || mimeHint), durationSec, turnAudioUrl, whisper: heard.voice < VOICE.counts ? heard.sound : 0 }, runId);
     } catch (err) {
-      try { URL.revokeObjectURL(turnAudioUrl); } catch (e) {}
-      if (mockSession.runId !== runId) return;
-      setVrPhase('candidate_ready');
-      renderMockInterviewUi();
-      showToast('Error: ' + (err && err.message ? err.message : 'Try again'));
+      if (mockSession.runId !== runId) { try { URL.revokeObjectURL(turnAudioUrl); } catch (e) {} return; }
+      mockTurnFailed(err, runId);
     }
   };
   try {
@@ -1688,20 +1718,37 @@ function finishMockRecording() {
   }
 }
 
+/** the line under the interviewer's name while the AI is busy */
+function sayMockWait(seconds, n, tries) {
+  const el = document.getElementById('vr-state-text');
+  if (el) el.textContent = aiWaitLine(seconds, n, tries);
+}
+
+/** the turn could not be sent: keep what was said, and offer to send the same answer once more */
+function mockTurnFailed(err, runId) {
+  if (mockSession.runId !== runId) return;
+  setVrPhase('candidate_ready');
+  renderMockInterviewUi();
+  if (err && err.busy === false) showToast('Error: ' + err.message); // that the AI is busy stands on the stage
+}
+
+async function resendMockTurn() {
+  const turn = mockSession.unsent, runId = mockSession.runId;
+  if (!turn || !setVrPhase('interviewer_noting')) return;
+  renderMockInterviewUi();
+  try { await submitMockTurn(turn, runId); } catch (err) { mockTurnFailed(err, runId); }
+}
+
 async function submitMockTurn(turnPayload, runId) {
   const nextTurnNum = mockSession.turnNumber + 1;
   if (mockSession.abortCtrl) { try { mockSession.abortCtrl.abort(); } catch (e) {} }
   const ctrl = new AbortController();
   mockSession.abortCtrl = ctrl;
-  const timeoutId = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 45000);
-  const { turnAudioUrl, ...wirePayload } = turnPayload;
+  const { turnAudioUrl, whisper, ...wirePayload } = turnPayload;
+  mockSession.unsent = turnPayload; // until it has been answered, so that a busy AI never costs an answer
   let res;
   try {
-    res = await fetch(getWorkerUrlOrDefault() + '/mock-interview', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: ctrl.signal,
-      body: JSON.stringify({
+    res = await askAi('/mock-interview', {
         action: 'turn',
         persona: mockSession.persona,
         format: mockSession.format,
@@ -1712,10 +1759,8 @@ async function submitMockTurn(turnPayload, runId) {
         maxTurns: mockSession.maxTurns,
         history: mockSession.history.map(h => ({ role: h.role, text: h.text, durationSec: h.durationSec })),
         ...wirePayload
-      })
-    });
+    }, { signal: ctrl.signal, tries: 5, onWait: sayMockWait });
   } finally {
-    clearTimeout(timeoutId);
     if (mockSession.abortCtrl === ctrl) mockSession.abortCtrl = null;
   }
   const data = await res.json().catch(() => null);
@@ -1724,9 +1769,13 @@ async function submitMockTurn(turnPayload, runId) {
     return;
   }
   if (!res.ok || !data || !data.text) {
-    throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
+    throw Object.assign(new Error((data && data.error && data.error.message) || ('HTTP ' + res.status)), { busy: res.ok || isAiBusy(res.status, data && data.error) });
   }
   const parsed = JSON.parse(data.text);
+  mockSession.unsent = null;
+  const spokenIn = words => String(words || '').split(/\s+/).filter(Boolean).length / 2.2; // seconds it takes to say them
+  if (wirePayload.candidateText) mockSession.voice += spokenIn(wirePayload.candidateText);
+  else if (whisper) mockSession.voice += Math.min(whisper, spokenIn(parsed.candidateTranscript));
   mockSession.turnNumber = nextTurnNum;
   mockSession.history.push({
     role: 'candidate',
@@ -1783,17 +1832,13 @@ async function requestMockDebrief() {
   const runId = mockSession.runId;
   mockSession.completed = true;
   if (!setVrPhase('debriefing')) return;
+  if (!mockSession.counted) { mockSession.counted = true; payForMock('vr_mock', { quiet: true, secs: mockSession.voice }); }
   renderMockInterviewUi();
   if (mockSession.abortCtrl) { try { mockSession.abortCtrl.abort(); } catch (e) {} }
   const ctrl = new AbortController();
   mockSession.abortCtrl = ctrl;
-  const timeoutId = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 45000);
   try {
-    const res = await fetch(getWorkerUrlOrDefault() + '/mock-interview', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: ctrl.signal,
-      body: JSON.stringify({
+    const res = await askAi('/mock-interview', {
         action: 'debrief',
         persona: mockSession.persona,
         format: mockSession.format,
@@ -1804,12 +1849,11 @@ async function requestMockDebrief() {
         langMode: state.langMode,
         history: mockSession.history.map(h => ({ role: h.role, text: h.text, durationSec: h.durationSec })),
         deliveryNotes: mockSession.deliveryNotes
-      })
-    });
+    }, { signal: ctrl.signal, tries: 6, onWait: sayMockWait });
     const data = await res.json().catch(() => null);
     if (mockSession.runId !== runId) return;
     if (!res.ok || !data || !data.text) {
-      throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
+      throw Object.assign(new Error((data && data.error && data.error.message) || ('HTTP ' + res.status)), { busy: res.ok || isAiBusy(res.status, data && data.error) });
     }
     mockSession.debrief = JSON.parse(data.text);
     recordVrHistoryEntry(mockSession.debrief);
@@ -1822,33 +1866,35 @@ async function requestMockDebrief() {
     if (mockSession.runId !== runId) return;
     setVrPhase('debrief_done');
     renderMockInterviewUi();
-    showToast('Debrief failed: ' + (err && err.message ? err.message : 'retry'));
+    if (err && err.busy === false) showToast('Debrief failed: ' + err.message);
   } finally {
-    clearTimeout(timeoutId);
     if (mockSession.abortCtrl === ctrl) mockSession.abortCtrl = null;
   }
 }
 
-function triggerEmergencySpinePeek() {
+/** The bones of a story that suits this interview, and its script. They stay until Peek is pressed again. another: turn to the next story that suits it */
+function toggleMockPeek(another = false) {
   const box = document.getElementById('vr-spine-peek-box');
-  if (!box) return;
-  const lp = mockSession.targetLp || '';
-  const story = state.stories.find(s => (s.lps || []).some(x => x.lp === lp && x.role === 'Primary'))
-    || state.stories.find(s => (s.lps || []).some(x => x.lp === lp))
-    || state.stories[0];
-  if (!story) { showToast('No stories loaded'); return; }
-  mockSession.peekCount = (mockSession.peekCount || 0) + 1;
+  if (!another && !box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+  const role = s => ((s.lps || []).find(x => x.lp === mockSession.targetLp) || {}).role;
+  const suits = [...state.stories.filter(s => role(s) === 'Primary'), ...state.stories.filter(s => role(s) && role(s) !== 'Primary')];
+  const list = suits.length ? suits : state.stories;
+  if (!list.length) { showToast('No stories loaded'); return; }
+  if (another) mockSession.peekAt += 1; else mockSession.peekCount += 1;
+  const story = list[mockSession.peekAt % list.length];
+  const key = (act, label) => `<button type="button" data-mock-peek="${act}" class="vr-glass-light h-8 rounded-full px-3 text-[11px] font-semibold text-white">${escapeHtml(label)}</button>`;
   box.innerHTML = `
-    <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-      <span class="font-bold text-indigo-300">⚡ Emergency Spine Glance · ${escapeHtml(story.num)} ${escapeHtml(story.title)}</span>
-      <span class="text-[10px] text-white/50">Auto-hides in 3s</span>
+    <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+      <span class="min-w-0 truncate text-sm font-bold text-indigo-200">${escapeHtml(story.num)}　${escapeHtml(story.title)}</span>
+      <span class="flex shrink-0 gap-1.5">${list.length > 1 ? key('another', aiSays('Another story', '別の話')) : ''}${key('hide', aiSays('Hide', 'しまう'))}</span>
     </div>
-    <div class="mt-2 font-semibold text-emerald-300">${escapeHtml(story.metric)}</div>
-    <ol class="mt-1.5 space-y-1 text-white/90">${(story.beats || []).map((b, i) => `<li>${i + 1}. ${escapeHtml(b)}</li>`).join('')}</ol>
+    <div class="vr-peek-page">
+      <p class="font-semibold text-emerald-300">${escapeHtml(story.metric || '')}</p>
+      <ol>${(story.beats || []).map((b, i) => `<li>${i + 1}. ${escapeHtml(b)}</li>`).join('')}</ol>
+      ${hasScript(story) ? prompterLines(story).map(l => `<p>${escapeHtml(l.text)}</p>`).join('') : ''}
+    </div>
   `;
   box.classList.remove('hidden');
-  if (vrPeekTimer) clearTimeout(vrPeekTimer);
-  vrPeekTimer = setTimeout(() => { box.classList.add('hidden'); }, 3000);
 }
 
 // ---- VR INTERVIEW STUDIO EVENT WIRING ----
@@ -1891,7 +1937,11 @@ document.getElementById('mock-restart-btn').addEventListener('click', () => {
 });
 
 document.getElementById('vr-btn-cc').addEventListener('click', () => { vrPrefs.ccOn = !vrPrefs.ccOn; renderMockInterviewUi(); });
-document.getElementById('vr-btn-peek').addEventListener('click', triggerEmergencySpinePeek);
+document.getElementById('vr-btn-peek').addEventListener('click', () => toggleMockPeek());
+document.getElementById('vr-spine-peek-box').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-mock-peek]');
+  if (btn) toggleMockPeek(btn.dataset.mockPeek === 'another');
+});
 document.getElementById('vr-btn-feed').addEventListener('click', () => { vrPrefs.feedOpen = !vrPrefs.feedOpen; renderMockInterviewUi(); });
 document.getElementById('vr-transcript-close').addEventListener('click', () => { vrPrefs.feedOpen = false; renderMockInterviewUi(); });
 document.getElementById('vr-btn-hud').addEventListener('click', () => { vrPrefs.hudHidden = !vrPrefs.hudHidden; renderMockInterviewUi(); });
@@ -1947,6 +1997,7 @@ document.getElementById('mock-turn-controls').addEventListener('click', (e) => {
     else { setVrPhase('candidate_ready'); startMockRecording(); }
     return;
   }
+  if (e.target.closest('#mock-resend-btn')) { resendMockTurn(); return; }
   if (e.target.closest('#mock-answer-btn')) { startMockRecording(); return; }
   if (e.target.closest('#mock-done-speaking-btn')) { finishMockRecording(); return; }
   if (e.target.closest('#mock-cancel-rec-btn')) { cancelMockRecording(false); return; }
@@ -2008,9 +2059,6 @@ document.getElementById('mock-text-form').addEventListener('submit', async (e) =
   try {
     await submitMockTurn({ candidateText: txt, durationSec: 0 }, runId);
   } catch (err) {
-    if (mockSession.runId !== runId) return;
-    setVrPhase('candidate_ready');
-    renderMockInterviewUi();
-    showToast('Error: ' + (err && err.message ? err.message : 'retry'));
+    mockTurnFailed(err, runId);
   }
 });

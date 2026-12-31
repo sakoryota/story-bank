@@ -1,14 +1,17 @@
-// Somebody plays the castle town, and nothing is drawn: the page's own code (js/17 … js/27) in front of the page's own 3D town (js/castle), with a hand that walks, presses E and answers.
+// Somebody plays the castle town, and nothing is drawn: the page's own code (js/17 … js/34) in front of the page's own 3D town (js/castle), with a hand that walks, presses E and answers.
 //   node tests/castle-play.mjs             the short visit that is part of npm test
 //   node tests/castle-play.mjs doors map   only these parts of the long inspection (npm test -- --long runs them all, several at a time)
+import fs from 'node:fs';
+import path from 'node:path';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
-import { CODE, JA, loadCastle, paperPage, tally } from './castle-load.mjs';
+import { CODE, JA, REPO, loadCastle, paperPage, read, tally } from './castle-load.mjs';
 import { openWorld } from './castle-world.mjs';
 import { DOORS, OPENS, doorNear, unitsOf } from '../js/castle/insides.js';
 import { SHOWS } from '../js/castle/shows.js';
-import { CELL, LAY } from '../js/castle/walk.js';
+import { CELL, LAY, Feet } from '../js/castle/walk.js';
+import { OTE, warp } from '../js/castle/plan.js';
 
 const DEG = 180 / Math.PI, FPS = 20, round = v => Math.round(v * 10) / 10, near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), soon = () => new Promise(r => setTimeout(r, 1));
 
@@ -99,6 +102,16 @@ export class Plan {
 
 // ==================== WHAT IS LOOKED AT ====================
 const list = (L, n = 6) => L.slice(0, n).join('\n') + (L.length > n ? `\n… and ${L.length - n} more` : ''), none = (L, what, n) => assert(!L.length, `${what}: ${L.length}\n${list(L, n)}`), spread = (L, n) => L.length <= n ? L : Array.from({ length: n }, (_, i) => L[Math.floor((i + .5) / n * L.length)]), by = (L, f) => { const m = new Map(); for (const v of L) { const k = f(v); (m.get(k) || m.set(k, []).get(k)).push(v); } return m; };
+/** the page that shows the town to strangers (castle/index.html): what it points to is there, every line is there in both languages, and its numbers are the game's own */
+function shown(p) {
+  const html = read('castle/index.html'), site = 'https://sakoryota.github.io/story-bank/', files = [...html.matchAll(/\b(src|srcset|poster|href|content|url)(?:="|\(")([^"]+)"/g)].filter(([, at, f]) => f.startsWith(site) || at !== 'content' && /^[.\w-]+(\/|\.\w+$)/.test(f)).map(([, , f]) => f.startsWith(site) ? f.slice(site.length) : path.posix.normalize('castle/' + f)).map(f => f.replace(/[?#].*/, ''));
+  none([...new Set(files)].filter(f => !fs.existsSync(path.join(REPO, f || '.'))), 'The page points to what is not there'); assert(files.length > 15, `Only ${files.length} files were found on the page`);
+  const pairs = [...html.matchAll(/<span lang="en">(.*?)<\/span><span lang="ja">(.*?)<\/span>/g)]; assert.equal(pairs.length, html.split('<span lang="').slice(1).length / 2, 'A line of the page is there in one language only'); none(pairs.filter(([, en, ja]) => JA.test(en) || !JA.test(ja)).map(m => m[1]), 'A line of the page in the wrong language');
+  for (const t of JSON.parse(/id="towns">(.*?)<\/script>/.exec(html)[1])) { p.town(t.told); assert.deepEqual({ told: t.told, houses: p.count.houses, people: p.count.pop }, t, `The page has another town after ${t.told} answers than the game`); }
+  const { X } = p, quiet = +/quiet: (\d+)/.exec(read('js/32-prompter.js'))[1]; assert.deepEqual([X.CASTLE_SPOKEN.step, quiet, Object.keys(X.CASTLE_SCORES).length], [10, 4, 17], 'The page still says ten seconds, four seconds and seventeen pieces');
+  return `${pairs.length} lines in two languages, ${new Set(files).size} files and five towns are as the game has them`;
+}
+
 /** half the width of a body */
 const girth = m => /^q_tori/.test(m) ? .12 : /^q_/.test(m) ? .17 : /kodomo/.test(m) ? .19 : .23;
 
@@ -113,7 +126,7 @@ function stands(p) {
 /** feet that walk, run, turn and stop when they are told to */
 function strolls(p) {
   const { w } = p; assert(p.down('ote'), 'Nobody can be set down in the main street'); const s = p.me, a = { x: s.x, z: s.z }; p.press('w', 2); const b = { x: s.x, z: s.z }, walked = near(a, b); assert(walked > 5 && walked < 8, `W for two seconds takes one ${walked.toFixed(1)} m`); assert(b.z < a.z - 4, 'From the main street the way ahead leads to the castle');
-  p.press('w shift', 2); const run = near(b, s); assert(run > 13, `Running for two seconds takes one ${run.toFixed(1)} m`); p.wait(.8); const c = { x: s.x, z: s.z }; p.wait(.5); assert(near(c, s) < .02, 'The feet go on after the keys are let go'); p.press('arrowleft', .5); assert(Math.abs(s.gy - 46) < 6, `Half a second of ← turns one ${Math.round(s.gy)}°`); p.press('s', 1); assert(near(c, s) > 1.5 && near(c, s) < 5, 'S steps back'); assert(!w.room, 'Still in the street'); return `One walks ${walked.toFixed(1)} m and runs ${run.toFixed(1)} m in two seconds, turns, steps back and stops`;
+  p.press('w shift', 2); const run = near(b, s); assert(run > 13, `Running for two seconds takes one ${run.toFixed(1)} m`); p.wait(.8); const c = { x: s.x, z: s.z }; p.wait(.5); assert(near(c, s) < .02, 'The feet go on after the keys are let go'); p.press('arrowleft', .5); assert(Math.abs(s.gy - 46) < 6, `Half a second of ← turns one ${Math.round(s.gy)}°`); let back = 0; for (let i = 0; i < 4 && back < 1.5; i++) { if (i) p.press('arrowleft', 1); const d = { x: s.x, z: s.z }; p.press('s', 1); back = near(d, s); } /* somebody may be standing behind one's back */ assert(back > 1.5 && back < 5, `S for a second steps back ${back.toFixed(1)} m`); assert(!w.room, 'Still in the street'); return `One walks ${walked.toFixed(1)} m and runs ${run.toFixed(1)} m in two seconds, turns, steps back and stops`;
 }
 
 /** One picture is laid over the last, so it has to know where whoever is led stood in it (People.stir in js/castle/life.js). When that was guessed from pace and heading, the face of whoever walked came out smeared */
@@ -182,6 +195,15 @@ function wayTo(p, P, it, from = [20, 640]) {
 function castleWays(p) {
   const goals = p.items.filter(i => /^(tenshu|goten)$/.test(i.k)), bad = []; assert(goals.some(i => i.k === 'tenshu'), 'There is no keep'); for (const it of goals) { const P = new Plan(p, -420, -300, 420, 700), why = wayTo(p, P, it); P.free(); if (why) bad.push(why); } none(bad, 'One cannot walk up from the main street'); return `${p.n} practices: one can walk from the main street up to the door of ${goals.map(i => i.k === 'tenshu' ? 'the keep' : 'the palace').join(' and ')}`;
 }
+/** the rider with good news (js/castle/courier.js): on the road, through nobody and nothing, up towards the castle, and in sight of whoever watches */
+function courier(p) {
+  const { w } = p; if (w.walk) p.X.castleWalkEnd(); const secs = w.herald(), C = w.courier, F = new Feet(w); assert(secs > 5, 'No horse gets through the main street'); F.loose = F.big = true; const me = C.me, z0 = me.z; let seen = 0, all = 0, turn = 0, yaw = me.yaw;
+  for (let t = 0; t < secs + 1.8; t += 1 / FPS) {
+    p.wait(1 / FPS); const by = me.yaw - yaw; turn = Math.max(turn, Math.abs(Math.atan2(Math.sin(by), Math.cos(by))) * DEG * FPS); yaw = me.yaw; F.square(me.x, me.z); assert(!F.probe(me.x, me.z, me.y + .1)[1], `He rides into something at ${round(me.x)}, ${round(me.z)}`); let off = 99; for (let z = me.z - 6; z < me.z + 6; z += .5) { const [X, Z] = warp(OTE, z); off = Math.min(off, Math.hypot(X - me.x, Z - me.z)); } assert(off < 5.5, `He has left the road at ${round(me.x)}, ${round(me.z)}`);
+    for (const q of w.people.list) { const a = w.people.at(q); assert(Math.hypot(a[0] - me.x, a[2] - me.z) > .9, `He rides somebody down at ${round(me.x)}, ${round(me.z)}`); } if (!C.film || C.behind) continue; const c = w.E.cam.position; all++; F.take(Math.min(c.x, me.x) - 4, Math.min(c.z, me.z) - 2, Math.max(c.x, me.x) + 4, Math.max(c.z, me.z) + 2); F.at = [1e9, 1e9]; if (F.clear(c.x, c.z, me.x, me.z, me.y + 2)) seen++;
+  }
+  assert(z0 - me.z > 70 && !C.film, 'He gets nowhere'); assert(turn < 20, `At a gallop he turns ${Math.round(turn)}° in a second`); assert(seen > all * .8, 'Something stands between him and whoever watches'); const way = round(z0 - me.z); C.end(); assert(!w.people.list.some(q => q.tag === 'haya') && !w.people.who, 'The street does not go back to its business'); return `he gallops ${way} m up the road to the castle, and nobody and nothing is in his way`;
+}
 /** over the great river on the planks of the long bridge, at a run */
 function bridge(p) { const s = p.me; p.stand(532, 322, -90); const t = p.press('w shift', 16, () => s.x > 634 || s.y < 11); assert(s.x > 634, `The long bridge ends for one's feet at ${round(s.x)}, ${round(s.z)}, at a height of ${round(s.y)} m`); return `The long bridge carries one over the river in ${t.toFixed(0)} seconds`; }
 /** down every flight of steps to the boats, up again, and along the path above the water */
@@ -209,6 +231,28 @@ function mapDrops(p, part = 0, of = 1) {
 }
 
 // ==================== THE PARTS OF THE INSPECTION ====================
+/** Every one of the twenty-one people one may be sent to: the page takes us before them, they speak of the errand first, and once a story has been told they hold out what they promised */
+async function asked(p) {
+  const { X, w, V, ct } = p, all = Object.entries(X.CASTLE_DOGU).flatMap(([k, d]) => d.from.map(([who], n) => [k, n, who])), bad = [], P = p.ctx.BLIND_PROMPTS, story = p.ctx.state.stories[0].id; let met = 0; const beat = setInterval(() => p.wait(.25), 1);
+  try {
+    for (const [k, n, who] of all) {
+      ct.dogu = n ? { [k]: n } : {}; ct.tanomi = {}; ct.oi = k; const e = X.castleErrands(ct).find(q => q.k === k), name = `${e.name} (${who})`; if (!e.here) { bad.push(`${name} does not live in a town of ${p.n} practices`); continue; }
+      const ok = await X.castleMeet(who), t = V.talk; if (!ok || !t || t.who.id !== '@' + who) { bad.push(`${name}: ${t ? t.who.id + ' stands there instead' : 'nobody begins to talk'}`); if (t) X.castleTalkEnd(); continue; }
+      if (!/^tell/.test(p.talk.picks[0]?.[0] || '')) bad.push(`${name} offers ${p.talk.picks.map(q => q[1]).join(', ')}`); X.castleErrandPromise(ct, k, { id: P[0].id, storyId: story }); ct.tanomi[k].done = 1; X.castleErrandHand(); const L = p.talk; if ((ct.dogu[k] || 0) !== n + 1) bad.push(`${name} keeps what was promised`); if (!L.line || !L.picks.length) bad.push(`${name} has nothing to say with it`); met++; X.castleTalkEnd(); while (V.talk || V.fading) await soon();
+    }
+  } finally { clearInterval(beat); ct.dogu = {}; ct.tanomi = {}; ct.oi = ''; }
+  none(bad, 'The people one is sent to'); assert.equal(met, 21); return `All ${met} people one is sent to can be found, speak of it first and give what they promised`;
+}
+
+/** the hawk: she clears every roof, turns back at the edge of the world, and wherever she comes down one can walk away */
+function flight(p) {
+  const { w, X, ct } = p, H = w.hawk, bad = []; ct.dogu = { taka: 3 }; let low = 99, far = 0, downs = 0; const fly = (keys, secs) => p.press(keys, secs, () => { if (H.t > 3) { const r = H.y - H.roof(H.x, H.z); if (r < low) low = r; } far = Math.max(far, Math.abs(H.x), Math.abs(H.z)); return false; });
+  for (const [x, z, yaw, keys] of [[20, 700, 0, 'w'], [20, 700, 180, 'w shift'], [-300, 520, 90, 'w a'], [300, 520, -90, 'd shift'], [20, 100, 0, 's'], [40, 860, 180, 'shift']]) {
+    p.down([x, z, yaw]); X.castleHawk(true); assert(H.on && !w.walk, 'She does not leave the arm'); fly(keys, 9); fly('w', 3); X.castleHawk(false); p.wait(.3); if (H.on || !w.walk) { bad.push(`from ${x}, ${z} one does not come down again`); continue; } downs++; const s = p.me, a = [s.x, s.z]; let free = 0; for (let k = 0; k < 8 && free < 3; k++) { const y = p.room(s.x, s.z); p.stand(a[0], a[1], k * 45, y ?? undefined); p.press('w', 1.4); free = Math.max(free, Math.hypot(s.x - a[0], s.z - a[1])); } if (free < 3) bad.push(`down at ${round(a[0])}, ${round(a[1])} one cannot walk away`);
+  }
+  ct.dogu = {}; assert(low > 1, `She grazes a roof by ${round(low)} m`); assert(far < 2400, `She leaves the world at ${round(far)}`); none(bad, 'Flying'); return `The hawk clears every roof by ${round(low)} m, and from ${downs} flights one comes down where one can walk away`;
+}
+
 const PARTS = {
   /** the short visit that is part of npm test */
   async quick(p, T) {
@@ -231,9 +275,13 @@ const PARTS = {
       const { w, X, V } = p, a = p.items.find(i => i.g === 1 && OPENS.has(i.m)) && w.people.list.find(q => q.sells && !q.held); assert(a, 'Nobody sells anything'); const at = p.at(a); for (let k = 0; k < 12 && !V.reach; k++) { const x = at.x + 1.6 * Math.sin(k * Math.PI / 6), z = at.z + 1.6 * Math.cos(k * Math.PI / 6), y = p.room(x, z); if (y === null) continue; p.stand(x, z, 0, y); p.face(at.x, at.z); p.wait(.2); } assert(V.reach && p.label, 'Nothing to press beside somebody who sells');
       await X.castleJump([560, 846, -60]); p.wait(.5); assert.equal(p.label, '', 'On an empty beach E still speaks of whoever was there before'); assert(!V.reach, 'Something is within reach on an empty beach'); const x = p.me.x, z = p.me.z; w.start = () => { w.running = true; }; w.running = true; X.castleRest(); assert(V.resting && !w.running && w.walk, 'The town does not rest while another tab is in front'); X.castleWake(); assert(w.running && w.walk && w.walk.x === x && w.walk.z === z, 'Back from another tab one does not stand where one stood'); w.running = false; return 'E falls silent where nobody is, and one comes back from another tab to the same step';
     });
+    p.town(60); await T.check('The people one is sent to', () => asked(p)); await T.check('Flying with the hawk', () => flight(p));
+    p.town(12); await T.check('The rider with good news', () => courier(p));
+    await T.check('The page for strangers', () => shown(p));
   },
   /** the great gates, bridges, steps and ways */
   async paths(p, T) {
+    for (const n of [0, 12, 60, 160]) { p.town(n); await T.check(`The rider with good news after ${n} practices`, () => courier(p)); }
     for (const n of [0, 6, 24, 60, 210]) { p.town(n); p.down('ote'); await T.check(`The castle after ${n} practices`, () => castleWays(p)); if (n > 50) await T.check(`Gates after ${n} practices`, () => gates(p)); await T.check(`Behind the houses after ${n} practices`, () => behind(p)); if (n === 60) { await T.check('The view of the gates', () => row(p)); await T.check('Pointing at the great works', () => pointing(p)); p.town(n); p.down('ote'); await T.check('The long bridge', () => bridge(p)); await T.check('The river', () => quays(p)); } }
   },
   /** the whole map, pressed every nine metres */
@@ -244,5 +292,5 @@ const PARTS = {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const want = process.argv.slice(2), names = want.length ? want : ['quick'], wrong = names.filter(n => !PARTS[n]); if (wrong.length) { console.log(`No part called ${wrong.join(', ')}. There are: ${Object.keys(PARTS).join(', ')}`); process.exit(2); }
-  const T = tally(), p = await Player.open(); for (const n of names) await PARTS[n](p, T); process.exit(T.bad.length ? 1 : 0);
+  const T = tally(), p = await Player.open(); for (const n of names) try { await PARTS[n](p, T); } catch (e) { T.bad.push(n); console.log(`FAIL: ${n} broke off\n   ${String(e && e.stack || e).split('\n').filter(l => l.trim() && l.length < 400).join('\n   ')}`); } process.exit(T.bad.length ? 1 : 0);
 }

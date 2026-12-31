@@ -1,10 +1,10 @@
-# Where the castle town's sounds and materials come from
+# Where the castle town's sounds, faces and materials come from
 
 Everything here is in the public domain through Creative Commons Zero (CC0 1.0). No credit is required. It is given with thanks.
 
 ## Sound
 
-Built by `tools/castle/sound.py` into `assets/castle/sound/`. Each license page was read on 2026-12-29.
+Built by `tools/castle/sound.py` and `tools/castle/music.py` into `assets/castle/sound/`. Each license page was read on 2026-12-29, that of VSCO 2 on 2026-12-31.
 
 | Freesound | Title | By |
 |---|---|---|
@@ -40,9 +40,19 @@ Built by `tools/castle/sound.py` into `assets/castle/sound/`. Each license page 
 | [113362](https://freesound.org/s/113362/) | shipcreaks2.wav | deleted_user_1371021 |
 | [811941](https://freesound.org/s/811941/) | Hammering | DigPro120 |
 
-[Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios (CC0 1.0): Dan Tranh, bass drums, frame drums, woodblock, claves, hand bells, sleigh bells, finger cymbals, harmonica and Baroque recorders.
+[Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios (CC0 1.0): Dan Tranh, a bass drum, frame drums, woodblock, claves, hand bells, sleigh bells, finger cymbals and Baroque recorders.
 
 The koto of this town is played on two recorded koto strings, one gayageum string, and the strings of a dan tranh, its Vietnamese sister, tuned and voiced to match. The kite's cry and the whistle of a rising firework are drawn by the build script.
+
+The orchestra is [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios (CC0 1.0), recorded by Sam Gossner and Simon Dalzell, its samples cut by Elan Hickler of Soundemote: strings, woodwinds, brass, harp, glockenspiel, timpani, drums and cymbals. The koto, shakuhachi and bamboo flute that play with it are the recordings listed above.
+
+## Faces
+
+The heads are shaped from the base mesh and the shape targets of [MakeHuman](https://github.com/makehumancommunity/makehuman), and their skins, brows and lashes are painted from its asset pack "MakeHuman system assets". Copyright (C) 2020 Data Collection AB, Joel Palmius and Jonas Hauquier, who released all of these as CC0 1.0 in September 2020. Only the faces of the skins are used. The people themselves, the beards, the grain of the skin and all hair are made by the scripts of this town. No face is that of a real person.
+
+## Pictures of the tools
+
+The twenty-one pictures in `assets/castle/dogu/` are drawn from solid models that `tools/castle/dogu.py` builds in Blender. Nothing in them comes from anywhere else.
 
 ## Tunes
 

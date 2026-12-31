@@ -179,7 +179,7 @@ assert(!/AQ\.Ab8RN6/.test(allRepoText), 'API key leakage detected');
 assert(!/\bBOLDLY\b/.test(allRepoText), 'Plaintext personal story leakage detected');
 assert(!/iZFQfpnpi9o61Ykp/.test(allRepoText), 'Passphrase leakage detected');
 assert(!/\.hidden\s*\{\s*display:\s*none\s*!important/i.test(cssSrc + html), 'NEVER put !important on .hidden');
-assert(/CACHE_NAME\s*=\s*['"]story-bank-pwa-v29['"]/.test(swSrc), 'sw.js CACHE_NAME should be v29');
+assert(/CACHE_NAME\s*=\s*['"]story-bank-pwa-v30['"]/.test(swSrc), 'sw.js CACHE_NAME should be v30');
 assert(jsByFile['13-local-neural-tts.js'].includes('worker.terminate()') && jsByFile['13-local-neural-tts.js'].includes('localNeuralTts.worker = null'), 'Local TTS worker.onerror MUST terminate & reset dead worker handle for clean retries');
 assert(swSrc.includes('./js/workers/kokoro-tts.worker.js'), 'sw.js ASSETS must cache kokoro-tts.worker.js');
 assert(swSrc.includes('transformers-cache') && swSrc.includes('kokoro-voices'), 'sw.js activate MUST preserve transformers-cache & kokoro-voices across app updates');
@@ -534,7 +534,19 @@ assert.equal(normHealth.storyCards[0].imageryScore, 100);
 assert.equal(normHealth.storyCards[0].iOwnershipScore, 0);
 console.log('PASS: All modular Worker unit tests passed!');
 
-console.log('\n=== 5. Castle Town ===');
+console.log('\n=== 5. A Busy AI ===');
+{
+  const { default: busy } = await import('./busy.mjs');
+  assert.deepEqual(await busy(), [], 'Answers spoken while the AI is busy');
+}
+
+console.log('\n=== 5b. What Is Spoken And What Is Heard ===');
+{
+  const { default: practice } = await import('./practice.mjs'), { speechTests } = await import('./speech.mjs');
+  assert.deepEqual([...await practice(), ...(await speechTests()).bad], [], 'Speech paid for by the second, and the voice that reads aloud');
+}
+
+console.log('\n=== 6. Castle Town ===');
 {
   // Its rules, words, music and files, and a visit on foot. With --long every way and the whole map are walked as well
   const { default: castle } = await import('./castle.mjs'), bad = await castle(), play = part => new Promise(done => spawn(process.execPath, [path.join(REPO, 'tests/castle-play.mjs'), part], { stdio: 'inherit' }).on('close', code => done(code && bad.push(part))));
@@ -542,3 +554,4 @@ console.log('\n=== 5. Castle Town ===');
 }
 
 console.log('\nALL STORY BANK REGRESSION & SECURITY TESTS PASSED 100%!');
+process.exit(0); // rooms of the tests above may still be asking

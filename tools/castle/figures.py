@@ -4,26 +4,11 @@ from forms import *
 from hair import *
 import functools, arms, faces as Fa, feet as Ft, robe as Ro, lap as La
 LL, RL, LA, RA, HELD = 101, 102, 103, 104, 105
-HEAD = 113; STYLE = 130
+HEAD, NECKS = 113, 229                                         # goes wholly with the head; from here on: a bare neck (229), a head near its neck (230 to 249), lashes 252, teeth 253, the eyes 254 and 255
 # ---------------------------------------------------------------- heads
-def head(m, who='m', skin='skin', neck=None, hs=1., shorn=False):
-    """a sculpted head with its painted face; the eyes and the opening of the mouth are drawn by the shader. neck: the skin it stands on (bust), which at the back it runs into: near it both are lit as one"""
-    P, N, U = Fa.mesh({**Fa.WHO[who], 'shorn': 1}, nc=(28, 10, 32), rows=((-1.52, -1.02, 6), (-1.02, .36, 50), (.36, 1.5700, 28))) if shorn else Fa.mesh(Fa.WHO[who]); k = sst(-.006, -.040, P[..., 2]) * sst(.028, -.014, P[..., 1]); N = unit(N * np.stack([1 + 0 * k, 1 - .97 * k * (N[..., 1] < 0), 1 + 0 * k], -1))      # behind the ears the skull runs into the neck: no shelf of shadow there
-    if neck: Q = (HC + P) * hs + V(0, 1.44 * (1 - hs) + UP, 0); top = neck.y[-1]; e = top + .038 if hs < 1.2 else top; d, M = neck.over(np.minimum(Q, V(9, top - .004, 9))); N = unit(N + (M - N) * (sst(.022, .001, d) * sst(e, e - .040, Q[..., 1]) * sst(-.004, -.034, P[..., 2]))[..., None])
-    grid(m, HC + P, N, U, 'face_' + who, skin); x = beside(who, -.0085, -.0110) + .0022; [ear(m, s, skin, 1. if who in 'moab' else .90, x) for s in (-1, 1)]
-def beside(who, y, z):
-    """how far out the side of the head lies there"""
-    a, b = .04, .11
-    for _ in range(26): c = (a + b) / 2; a, b = (c, b) if Fa.solid(V(c, y, z)[None], Fa.WHO[who])[0] < 0 else (a, c)
-    return a
-def ear(m, s, pal, k=1., x0=.0722):
-    """an ear: the rolled rim, the fold inside it, the bowl with its lip in front, and the lobe. Local axes: x forward, y up, h out from the head; it stands off behind by a quarter turn of the clock's hour"""
-    O = np.array([(.0120, -.0060), (.0122, .0060), (.0108, .0190), (.0040, .0292), (-.0070, .0296), (-.0150, .0220), (-.0186, .0100), (-.0172, -.0030), (-.0124, -.0150), (-.0066, -.0240), (.0010, -.0292), (.0082, -.0268), (.0106, -.0170)]); c0 = V(.0020, -.0020); q = O - c0; al = np.unwrap(np.arctan2(q[:, 1], q[:, 0])); rh = np.hypot(q[:, 0], q[:, 1]); A = np.linspace(0, TAU, 45); per = lambda v: Fa.spline(np.concatenate([al - TAU, al, al + TAU]), np.concatenate([v] * 3), A + (TAU if al[0] > 0 else 0) - (TAU if al[0] > 0 else 0)); rho = per(rh)
-    R = np.array([0, .16, .32, .46, .58, .68, .77, .85, .915, .965, 1., .985, .90, .70]); back = np.array([0.] * 11 + [.0030, .0062, .0100]); r = np.minimum(R, 1)[:, None] * rho[None]; x, y = c0[0] + r * np.cos(A), c0[1] + r * np.sin(A); d = (1 - R[:, None]) * rho[None]; d[11:] = 0; g = lambda cx, cy, sx, sy: np.exp(-((x - cx) / sx) ** 2 - ((y - cy) / sy) ** 2); deg = np.degrees((A + np.pi / 2) % TAU) - 90.      # from straight down round the front and top to the back
-    rim = np.interp(deg, [-90, -40, 0, 25, 60, 180, 225, 250, 270], [.10, .0, .35, .85, 1., 1., .75, .30, .10])[None]; arch = np.interp(deg, [-90, 60, 105, 140, 215, 245, 270], [0, 0, .7, 1., 1., .6, 0])[None]
-    h = .0042 * rim * np.exp(-((d - .0021) / .0019) ** 2) - .0014 * rim * np.exp(-((d - .0062) / .0018) ** 2) + .0036 * arch * np.exp(-((d - .0100) / .0023) ** 2) - .0085 * g(.0034, -.0030, .0062, .0078) + .0046 * g(.0108, -.0052, .0032, .0046) + .0024 * g(.0030, -.0156, .0040, .0028) + .0020 * np.exp(-((y - .0052 - .25 * (x - .004)) / .0017) ** 2) * sst(-.001, .004, x) + .0022 * g(.0004, -.0224, .0070, .0060)
-    h = h + .0062 - .0026 * sst(.955, 1., np.minimum(R, 1))[:, None] * (1 - .4 * rim) - back[:, None]; W = (x * k)[..., None] * V(s * -.40, 0, .917) + (y * k)[..., None] * V(s * .07, .978, -.196) + (h * k)[..., None] * V(s * .915, -.03, .40)
-    P = HC + V(s * x0, -.0085, -.0110) + W; n = unit(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); n = n * np.sign((n[3:7] * V(s, 0, .3)).sum(-1).mean()); n[0] = unit(n[1].mean(0)); n[:, 0] = n[:, -1] = unit(n[:, 0] + n[:, -1]); grid(m, P, n, np.stack([np.repeat(A[None], len(R), 0) * .01, np.repeat(R[:, None], 45, 1) * .02], -1), 'paint', pal)
+def head(m, who='m', skin='skin'):
+    """somebody's head (heads.py): skin, eyes, lashes, teeth. Whose features it has is settled where it is drawn, point by point: the number of each point travels in the place of the shade (pack.py, shade). Its flag says how far it goes along with a turn of the head: near the neck it does as the neck does, see js/castle/folk.js"""
+    P, N, U, I, F, far, T = Fa.mesh(Fa.WHO[who]); near = np.round(20 * sst(0, .035, far)).astype(int); m.add(HC + P, N, U, T, 'face_' + who, skin, np.where(F > 0, F, np.where(near < 20, 230 + near, HEAD))); m.M[-1][:, 2] = I
 # ---------------------------------------------------------------- bodies
 def foot(m, s, pal, sole, flag, tied=False, teeth=False, top=.150, dz=0., over=0., shoe=False):
     """a foot (feet.py) on a straw sandal, on one bound round the ankle, or on two teeth of wood, or in a shoe; top: how high its skin or sock reaches; dz: how far forward; over: how far trousers stand off the ankle"""
@@ -60,16 +45,15 @@ def trunk(f=False, w=1., who='m'):
     R = [(.78, 0, 0, .160, .112, 2.3), (.90, 0, 0, .162, .112, 2.3), (1.00, 0, 0, .146, .104, 2.3), (1.12, 0, .002, .158, .108, 2.4), (1.24, 0, .002, .170, .112, 2.5), (1.31, 0, -.001, .176, .106, 2.5), (1.355, 0, -.006, .168, .092, 2.4), (1.385, 0, -.010, .140, .078, 2.2), (1.408, 0, -.012, .098, .066, 2.1), (1.432, 0, -.012, .060, .058, 2.)] if not f else [(.78, 0, -.002, .160, .116, 2.2), (.90, 0, -.004, .158, .116, 2.2), (1.03, 0, 0, .128, .098, 2.2), (1.12, 0, .006, .132, .102, 2.3), (1.20, 0, .012, .142, .112, 2.3), (1.27, 0, .004, .146, .100, 2.4), (1.315, 0, -.002, .144, .086, 2.4), (1.355, 0, -.008, .122, .074, 2.2), (1.385, 0, -.012, .090, .064, 2.1), (1.412, 0, -.012, .058, .054, 2.), (1.434, 0, -.011, .044, .050, 2.)]
     if who == 'k': R = R[:-1] + [(1.432, 0, -.011, .0735, .0655, 2.)]; g = 0
     return Loft([(y, x, z, a * w, b * (1 + (w - 1) * .6), p) for y, x, z, a, b, p in R] + ([(1.458, 0, -.0100, .0650, .0640, 2.), (1.486, 0, -.0090, .0630, .0650, 2.), (1.520, 0, -.0080, .0635, .0670, 2.), (1.560, 0, -.0060, .0640, .0690, 2.), (1.600, 0, -.0030, .0600, .0660, 2.)] if not g else [(1.460, 0, -.0118, .0476, .0564, 2.), (1.486, 0, -.0130, .0498, .0595, 2.1), (1.506, 0, -.0150, .0535, .0630, 2.1), (1.522, 0, -.0165, .0565, .0620, 2.2)] if g > .8 else [(1.460, 0, -.0120, .0390, .0480, 2.), (1.486, 0, -.0130, .0410, .0514, 2.1), (1.506, 0, -.0145, .0440, .0548, 2.1), (1.522, 0, -.0155, .0465, .0545, 2.2)]))
-def bust(m, T, skin, man=True, low=1.27, under=None, shorn=False):
-    """the bare neck and what an open collar shows of the chest, all one skin: the cords of the neck, the collarbones, the hollow between them. under: the head it carries (whose, how big), if the neck is to widen into it as it nears the skull. shorn: no hair hides the nape, with its hollow between two cords and the folds that lie across it"""
+def bust(m, T, skin, who='m', hs=1., low=1.27):
+    """the bare neck and what an open collar shows of the chest, all one skin: the cords of the neck, the collarbones, the hollow between them. Upwards the trunk T runs into the neck that head stands on, and ends point by point where the head begins"""
+    kind = Fa.WHO[who]['kind']; R, N, a, edge, far = Fa.neck(kind); lift = 1.44 * (1 - hs) + UP + HC[1] * hs; Z = (HC[2] + Fa.AXIS) * hs; k = 1. if kind == 'm' else .55; at = lambda y: (y - lift) / hs
     def flesh(th, y):
-        d = np.abs((th + np.pi) % TAU - np.pi); k = 1. if man else .55
-        return (nape_(th, d, y) if shorn else 0) + k * (.0032 * bell(d - np.interp(y, [1.38, 1.50], [.20, 1.60]), .20) * sst(1.375, 1.40, y) + .0026 * bell(y - 1.386 - .012 * d, .0075) * sst(.10, .26, d) * sst(1.5, 1.1, d) - .0040 * bell(d, .13) * bell(y - 1.392, .011)) + (.0050 * bell(d, .15) * bell(y - 1.447, .011) if man else 0) + (.0190 * np.clip(1 - np.maximum(Fa.solid((T.pos(th, y) - V(0, 1.44 * (1 - under[1]) + UP, 0)) / under[1] - HC, Fa.WHO[under[0]]) * under[1], 0) / .080, 0, 1) ** 2 * sst(1.44, 1.50, y) if under else 0)
-    def nape_(th, d, y):
-        u, s = np.pi - d, np.where(np.mod(th, TAU) > np.pi, -1., 1.); f = -.0040 * bell(u, .19) * bell(y - 1.500, .026) - .0016 * bell(u, .15) * sst(1.425, 1.450, y) - .0030 * sst(1.508, 1.521, y) * sst(.9, 1.4, d) + .0030 * bell(u - .47, .24) * sst(1.43, 1.455, y) * sst(1.530, 1.500, y)
-        for c, e, g, a in ((1.4730, .0050, .0017, 1.30), (1.4530, .0030, .0014, 1.05), (1.4895, .0070, .0007, .80)): l = y - c - e * u * u - .0016 * np.sin(u * s * 2.3 + c * 90.); f = f + sst(a, a - .75, u) * (.62 * g * (bell(l - .0070, .0056) + bell(l + .0075, .0060)) - g * bell(l, .0023))
-        return f
-    top = T.y[-1]; B = Loft([(y, *[np.interp(y, T.y, v) for v in T.r]) for y in np.linspace(low - .02, top, 42)], flesh); B.skin(m, np.concatenate([np.linspace(low, 1.36, 5), np.linspace(1.37, 1.436, 12), np.linspace(1.4375, 1.4900, 42), np.linspace(1.4925, top, 12)] if shorn else [np.linspace(low, 1.36, 5), np.linspace(1.37, top, 26)]), skin, n=80 if shorn else 48); return B
+        d = np.abs((th + np.pi) % TAU - np.pi); e = edge((th + np.pi) % TAU - np.pi) * hs + lift; w = sst(e - .034, e - .003, y); cx, cz, rx, rz, p = (np.interp(y, T.y, v) for v in T.r); S, C = np.sin(th), np.cos(th); q = (np.abs(S) ** p + np.abs(C) ** p) ** (-1 / p); x, z = cx + rx * q * S, cz + rz * q * C - Z; f = np.zeros(np.shape(x))
+        for _ in range(4): X, Y = x + f * S, z + f * C; l = np.hypot(X, Y); f = f + (far(np.arctan2(X, Y), at(y)) * hs - l) * l / np.maximum(X * S + Y * C, .3 * l)
+        return f * w + (1 - w) * k * (.0032 * bell(d - np.interp(y, [1.38, 1.50], [.20, 1.60]), .20) * sst(1.375, 1.40, y) + .0026 * bell(y - 1.386 - .012 * d, .0075) * sst(.10, .26, d) * sst(1.5, 1.1, d) - .0040 * bell(d, .13) * bell(y - 1.392, .011))
+    top = T.y[-1]; B = Loft([(y, *[np.interp(y, T.y, v) for v in T.r]) for y in np.linspace(low - .02, top, 60)], flesh); Q = (HC + R) * hs + V(0, 1.44 * (1 - hs) + UP, 0); n = len(Q); t = np.concatenate([np.linspace(0, .5, 5), np.linspace(.56, 1, 20)])[:, None]; y = low + (Q[None, :, 1] - low) * t; g = np.arctan2(Q[:, 0], Q[:, 2] - np.interp(Q[:, 1], B.y, B.r[1])); even = np.linspace(-np.pi, np.pi, n + 1)[:-1]; even = even + (g - even).mean(); th = even + (g - even) * sst(.45, .85, t)
+    X, M = B.pos(th, y), B.nrm(th, y); X[-1], M[-1] = Q, N; X[-2] += (Q - B.pos(g, Q[:, 1])) * .5; round_ = lambda v: np.concatenate([v, v[:, :1]], 1); X, M = round_(X), round_(M); u = np.concatenate([th, th[:, :1] + TAU], 1) * .055; grid(m, X, M, np.stack([u, -X[..., 1]], -1), 'paint', skin, NECKS); return B
 class Limbs:
     """where the arms are: hanging, or with the wrists where a pose puts them (a point, or (point, direction of the fingers, back of the hand, how far they are curled, which way the elbow goes))"""
     def __init__(s, f=False, w=1., hold=(None, None)):
@@ -109,7 +93,7 @@ def person(sex='m', top='accent', obi='accent2', hem=.30, legs='skin', hat=None,
         if hakama and not over: ok &= (X[..., 1] > .972) | (name[0] == 's') | (np.abs(np.abs(np.arctan2(X[..., 0], X[..., 2])) - 1.45) < .42)      # what shows in the open sides of the trousers
         return ok
     if robe: Ro.put(m, P, how, top, L.held if not beat else (False, False), skip=() if not jacket or vest else ('sfl', 'sbl', 'sfr', 'sbr'), seen=seen if jacket or hakama else None, keep=.075 if neck == 'cross' else 0); LAST['P'] = P
-    bald = not hair and not hat; B = LAST['B'] = bust(m, T, skin, not f and who != 'k', under=(who, hs) if who == 'k' else None, shorn=bald); th = .016 if over else 0.
+    B = LAST['B'] = bust(m, T, skin, who, hs); th = .016 if over else 0.
     # the collar of the shift beneath, then the two collars of the robe, left over right
     nape = lambda a: .010 * sst(1.6, 2.6, np.abs(a)); col = collar or top; lie = lambda s, q, r, l: [(l if s > 0 else r + (l - r) * sst(1.2, 2.3, np.abs(a)) - .0005 * sst(2.4, 3.0, np.abs(a))) + nape(a) for a, _ in q]; meet = lambda q: [(np.clip(a, -np.pi - .03, np.pi + .03), y) for a, y in q]      # behind the neck the two halves are one strip
     if not robe: pass
@@ -129,7 +113,7 @@ def person(sex='m', top='accent', obi='accent2', hem=.30, legs='skin', hat=None,
     dz = .020 if hem < .10 else 0.                             # under a long robe the heels stay inside the hem
     for s, fl in ((-1, LL), (1, RL)) if legs else (): leg(m, s, skin if legs == 'skin' else legs, min(.60, max(hem, .10) + (.30 if not robe else .12 if hem > .3 else .045)) if not hakama else .22, fl, foot=tabi or skin, dz=dz, shoe=style in ('western', 'scholar')); foot(m, s, tabi or skin, sole, fl, tied=work and sole == 'straw', teeth=sole == 'hulldark', top=.150 if legs == 'skin' and not tabi else .126 if legs == 'skin' else .088, dz=dz, over=0. if legs == 'skin' else .0068, shoe=style in ('western', 'scholar'))
     if arms: L.skin(m, skin, bare=.05, beat=beat)
-    body_, m = m, Mesh(); head(m, who, skin, B, hs, bald)
+    body_, m = m, Mesh(); head(m, who, skin)
     if hair: hair = 'hair'                                     # grey is a matter of years: MODELS[..]['grey'] and the wearer's seed
     if hair and hat: tucked(m, hair, who)
     elif hair and style == 'kappa': kappa(m, hair, who)
@@ -175,19 +159,24 @@ def girdle(m, T, f, pal, lo, hi, tilt, o, style=None, knot=True):
         for p, w_, d in (([(-.34, y0 - .010), (-.05, y0 - .004), (.20, y0 + .022)], .036, .0085), ([(.02, y0 - .062), (.03, y0 - .010), (.07, y0 + .044)], .034, .0125), ([(-.16, y0 + .034), (-.03, y0 + .004), (.10, y0 - .026)], .030, .0165)): T.band(m, [(np.pi + a_, y) for a_, y in p], w_, pal, o + d, n=12, prof=STRIP, flat=True)
 def turns(m):
     """all of it goes where the head goes"""
-    for M in m.M: M[:, 3] = np.where((M[:, 3] == LEFT) | (M[:, 3] == RIGHT), M[:, 3], HEAD)
+    for M in m.M: M[:, 3] = np.where((M[:, 3] == LEFT) | (M[:, 3] == RIGHT) | (M[:, 3] >= NECKS), M[:, 3], HEAD)
 def hangs(m):
     """and this only near the neck"""
     for M in m.M: M[:, 3] = FALL
 def still(m, beat=False):
     """one of a scene, not of the walking crowd: no limb is swung. beat: but the arms still play, see person"""
     for t in (m, *m.styles):
-        for M in t.M: f = M[:, 3]; M[:, 3] = np.where((f >= HEAD) & (f <= RIGHT) | beat & ((f >= 116) & (f <= 117) | (f >= 140) & (f < 200)), f, 0)
+        for M in t.M: f = M[:, 3]; M[:, 3] = np.where((f >= HEAD) & (f <= RIGHT) | (f >= NECKS) | beat & ((f >= 116) & (f <= 117) | (f >= 140) & (f < 200)), f, 0)
     return m
-FACES = [LAYER[k] for k in ('face_m', 'face_f', 'face_o', 'face_k')]
+FACES = [LAYER[k] for k in LAYER if k.startswith('face_')]
 def scene(m, i):
-    """figure number i of a set piece: its face is told apart by a flag (js/castle/models.js), the rest is as still as wood"""
-    for M in m.M: M[:, 3] = np.where(np.isin(M[:, 0], FACES), 130 + i % 60, 0)
+    """figure number i of a set piece, as still as wood. Whose features it has is settled here for good, and its flag tells js/castle/models.js whose brows go with them; the eyes are told by where on the picture they are said to lie"""
+    J, A = Fa.folk()
+    for b, M in enumerate(m.M):
+        on = np.isin(M[:, 0], FACES)
+        if not on.any(): M[:, 3] = 0; continue
+        w = Fa.WHO[list(LAYER)[M[on][0, 0]][5:]]; who = [k for c in dict(m=('ym', 'mm'), f=('yf', 'mf'), k=('kid',))[w['kind']] for k in range(J['first'][c][0], sum(J['first'][c]))]; _, row, layer, brow, _ = J['folk'][who[i * 7 % len(who)]]; n = M[on, 2]; f = M[on, 3]; d, N = Fa.features(w, row); P0, N0 = Fa.DATA['P' + w['kind']][n], N[n]; K = np.linalg.lstsq(np.c_[P0, np.ones(len(n))], m.P[b][on], rcond=None)[0][:3]
+        m.P[b][on] += d[n] @ K; m.N[b][on] = unit(N0 @ K); m.U[b][on] += np.where(f > 253, 4., 0)[:, None] * [1, 0]; M[:, 3] = 0; M[on, 0] = layer; M[on, 2] = 255; M[on, 3] = 130 + brow - 1 + 12 * (i % 5); gone = np.zeros(len(M), bool); gone[np.flatnonzero(on)[(f == 252) | (f == 253)]] = True; at = sum(len(q) for q in m.M[:b]); m.T = [t[~((t >= at) & (t < at + len(M)) & gone[np.clip(t - at, 0, len(M) - 1)]).any(1)] for t in m.T]
     return m
 def lifted(hold, D): return tuple((V(*h) + V(0, D, 0),) if not np.ndim(h[0]) else (V(*h[0]) + V(0, D, 0), *h[1:]) for h in hold)
 def waist(lean, D, jacket=None, f=False):

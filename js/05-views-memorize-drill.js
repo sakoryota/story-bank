@@ -442,6 +442,20 @@ function updatePacerUI() {
   if (pauseBtn) pauseBtn.textContent = state.pacerRunning ? 'Pause' : 'Resume';
 }
 
+/** the question on the screen has been answered: 'voice' when a recording has heard it, 'timer' when only the clock ran along */
+function noteDrillAnswer(promptId, how) {
+  state.drillAnswer = { id: promptId, how };
+  renderDrillRateNote();
+}
+function drillAnswerHow() {
+  const a = state.drillAnswer;
+  return a && a.id === state.currentPromptId ? a.how : '';
+}
+function renderDrillRateNote() {
+  const el = document.getElementById('drill-rate-note');
+  if (el) el.textContent = drillAnswerHow() ? '' : aiSays('A rating alone earns no gold. Answer out loud first.', '印だけでは金は入らない。声に出して答えてから。');
+}
+
 function advancePrompt(requeueCurrent) {
   stopAllAudioOutput();
   if (hasActiveSpeechCapture() && speechCoach.mode === 'drill') cancelSpeechRecording(true);
@@ -461,7 +475,7 @@ function advancePrompt(requeueCurrent) {
   state.drillScriptVisible = false;
   state.drillScriptFocusLp = null;
   state.drillPickedStoryId = null;
-  state.drillPeekSpine = false;
+  state.drillAnswer = null;
   state.pacerElapsed = 0;
   renderDrill();
 }
@@ -527,18 +541,7 @@ function renderDrill() {
     return `<button type="button" data-pick-drill-story="${escapeHtml(s.id)}" class="${isSel ? 'btn-primary' : 'btn-ghost'} h-8 rounded-lg px-2.5 text-xs font-semibold">${escapeHtml(s.num)} · ${escapeHtml(s.title)}${isUsed(s.id) ? ' (' + escapeHtml(getUsedRound(s.id)) + ')' : ''}</button>`;
   }).join('');
 
-  // Peek 3 Beats box while speaking
-  const peekBox = document.getElementById('drill-peek-spine-box');
-  if (state.drillPhase === 'speak' && state.drillPeekSpine && story) {
-    peekBox.classList.remove('hidden');
-    peekBox.innerHTML = `
-      <div class="font-semibold ink-primary">${escapeHtml(story.num)} · ${escapeHtml(story.title)} <span class="font-normal ink-muted">(${escapeHtml(story.metric)})</span></div>
-      <ol class="space-y-1 ink-primary">${(story.beats || []).map((b, i) => `<li>${i + 1}. ${escapeHtml(b)}</li>`).join('')}</ol>
-    `;
-  } else {
-    peekBox.classList.add('hidden');
-  }
-
+  syncPrompter(); renderDrillAids(); renderPrompter(); renderDrillStuck();
   const miniCtrl = document.getElementById('pacer-mini-controls');
   miniCtrl.classList.toggle('hidden', state.drillPhase !== 'speak');
   miniCtrl.classList.toggle('flex', state.drillPhase === 'speak');
@@ -648,6 +651,7 @@ function renderDrill() {
 
       renderDrillScriptOnly();
       renderDrillSpeechCoach();
+      renderDrillRateNote();
 
       const fb = document.getElementById('reveal-elapsed-feedback');
       fb.textContent = state.pacerElapsed === 0 ? '' : (state.pacerElapsed <= 135 ? 'Spoke ' + formatClock(state.pacerElapsed) + ' — on target' : 'Spoke ' + formatClock(state.pacerElapsed) + ' — tighten S/T');
@@ -1024,6 +1028,7 @@ function updateEditWordStats() {
   const words = combined ? combined.split(/\s+/).length : 0;
   const estSec = Math.round((words / 140) * 60);
   const inSweetSpot = estSec >= 80 && estSec <= 125;
+  previewEditGold();
   el.textContent = words + ' words · ~' + formatClock(estSec) + ' @ 140 wpm';
   el.style.color = words === 0 ? 'var(--ink-muted)' : (inSweetSpot ? 'var(--ready)' : (estSec > 135 ? 'var(--amber)' : 'var(--ink-secondary)'));
 }

@@ -70,7 +70,7 @@ def so(q):
     m = body(q, top='black', obi='ochre', hem=.10, hair=None, sleeve=1.7, wide=1.06)
     if q < 2: sweep(m, [(-.17, 1.36, .02), (-.02, 1.20, .16), (.17, .98, .10)], [(-.045, .012), (.045, .012)], 'paint', 'ochre', caps=False)
     return m
-@model('p_kodomo', foot=(.4, .4), gait=(.64, .95), hs=1.42)
+@model('p_kodomo', foot=(.4, .4), gait=(.64, .95))
 def kodomo(q): m = body(q, hem=.42, wide=1.15); m.xf((np.eye(3) * .64, V(0, 0, 0))); return m
 @model('p_nanban')
 def nanban(q):
@@ -297,7 +297,7 @@ benched('k_shonin_c', who='o', hair='grey', sleeve=1.2, seed=42, jacket=.86, ves
 seated('k_shosei', seed=38, who='k', sex='m', style='kappa', wide=.94)
 for S_, L_ in ((MEN, 'p_chonin k_chonin k_chonin_c'), (SWORDS, 'p_samurai k_samurai k_samurai_c'), (HANDS_, 'p_shokunin p_sendo'), (PORTERS, 'p_ninsoku'), (WOMEN, 'p_onna p_kasa k_onna k_onna_c'), (KIDS, 'p_kodomo')):
     for k_ in L_.split(): W_ = S_['styles']; H_ = MODELS[k_]['styles'] = SHARE[W_[0]]; i_ = W_.index(F.ichomage) if F.ichomage in W_ else None; i_ is None or MODELS[k_].update(shave=(round(sum(H_[:i_]), 3), round(sum(H_[:i_ + 1]), 3)))
-for k_ in 'p_shonin k_shonin k_shonin_c'.split(): MODELS[k_]['grey'] = 1
+for k_ in 'p_shonin k_shonin k_shonin_c p_bateren'.split(): MODELS[k_]['grey'] = 1
 for k_ in 'p_nanban p_bateren'.split(): MODELS[k_]['brown'] = 1                                                     # the hair of the far west
 for k_ in 'p_hime k_hime u_hime'.split(): MODELS[k_]['lady'] = 1                                                      # they paint their faces
 for k_, v_ in dict(p_hyakusho=.42, p_sendo=.42, p_ninsoku=.36, p_botefuri=.30, p_shokunin=.22, p_ashigaru=.22, p_kodomo=.12, p_chonin=.06, k_chonin=.06, k_chonin_c=.06, p_onna=-.05, k_onna=-.05, p_kasa=-.10, p_banto=-.12, p_shonin=-.08, k_shonin=-.08, p_tono=-.10, p_hime=-.45, p_kuge=-.30, k_kuge=-.30, k_hime=-.45, k_shosei=-.10).items(): MODELS[k_]['tan'] = v_
@@ -306,7 +306,5 @@ for k_, v_ in dict(p_ashigaru=1, p_botefuri=2, p_kasa=1, p_hyakusho=2, p_ninsoku
 # the cloth they wear under a coat, by its number in the palette: js/castle/folk.js holds it back, or it would come through as they run
 for k_, v_ in dict(p_tono='accent2', p_shonin='accent', p_bateren='black').items(): MODELS[k_]['under'] = PI[v_]
 # how many of a hundred men let a beard grow (js/castle/folk.js, beard)
-for k_, v_ in dict(p_samurai=.52, k_samurai=.52, k_samurai_c=.52, p_ashigaru=.40, p_sendo=.60, p_ninsoku=.46, p_hyakusho=.34, p_botefuri=.26, p_shokunin=.36, p_chonin=.22, k_chonin=.22, k_chonin_c=.22, p_shonin=.24, k_shonin=.24, k_shonin_c=.24, p_kuge=.40, k_kuge=.40).items(): MODELS[k_]['beard'] = v_
+for k_, v_ in dict(p_samurai=.52, k_samurai=.52, k_samurai_c=.52, p_ashigaru=.40, p_sendo=.60, p_ninsoku=.46, p_hyakusho=.34, p_botefuri=.26, p_shokunin=.36, p_chonin=.22, k_chonin=.22, k_chonin_c=.22, p_shonin=.24, k_shonin=.24, k_shonin_c=.24, p_kuge=.40, k_kuge=.40, p_min=2, p_joseon=2, p_nanban=3, p_bateren=3).items(): MODELS[k_]['beard'] = v_
 
-for k_, v_ in MODELS.items():
-    if not v_.get('horse') and 'near' in v_ and 'hs' not in v_: v_['hs'] = F.HS['f' if k_ in ('p_onna', 'p_kasa', 'p_hime', 'p_aka', 'k_onna', 'k_onna_c', 'k_hime') else 'm']

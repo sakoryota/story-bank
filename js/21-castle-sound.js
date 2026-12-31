@@ -1,113 +1,24 @@
 // Module 21: Sound of the castle town.
-// Real instruments and real places, one recorded sound at a time (tools/castle/sound.py). The page plays the scores below itself,
-// so no two performances are the same, more players join as the town grows, and the outdoors is mixed from where the camera stands.
+// The music was written for this town and is played by an orchestra with koto, shakuhachi and drums (tools/castle/music.py). Everything else is put
+// together here out of real instruments and real places, one recorded sound at a time (tools/castle/sound.py), and mixed from where the camera stands.
 // Loading this file opens no audio device and touches no DOM: that waits for startCastleMusic() or castleSound().
 
-// ==================== SCORES ====================
-// "A4:1.5" is a note and its beats (one beat when left out), "-" a rest, "|" only for the eye. ch: one chord a bar, "a/b" splits it.
-const CASTLE_CHORDS = {
-  D: [50, 57, 62, 64, 69], G: [43, 50, 55, 59, 62], E: [40, 52, 59, 64, 67], A: [45, 52, 57, 59, 64], Dm: [50, 57, 62, 65, 69], Gm: [43, 50, 55, 58, 62], Eb: [51, 58, 63, 67, 70], Am: [45, 52, 57, 60, 64], F: [41, 53, 57, 60, 65],
-  E5: [40, 52, 59, 64, 71], Em: [40, 52, 55, 59, 64], C: [48, 55, 60, 64, 67], B5: [47, 54, 59, 66, 71], Bm: [47, 54, 59, 62, 66], D1: [50, 57, 62, 66, 69], G1: [43, 50, 59, 62, 66], Ad: [45, 52, 57, 61, 64]
-};
+// ==================== THE MUSIC ====================
+/** every piece is a file in assets/castle/sound/kyoku/. old: a tune that was there before us. from: where it begins under the picture scroll, in seconds */
 const CASTLE_SCORES = {
-  asa: { ja: '朝の庭', bpm: 56, bar: 4, lead: ['flute>both'], fig: ['still', 'sway'], reed: 1, scale: 'D E G A B', ch: 'D G G E D A G D G E A E G D A D',
-    mel: 'A4:3 B4:.5 A4:.5|G4:2 A4:2|B4:1.5 D5:.5 B4 A4|E4:3 -|A4:3 B4:.5 D5:.5|E5:2 D5:2|B4 A4:.5 G4:.5 A4:.5 B4:.5 A4|G4 E4:.5 G4:.5 A4:2|D5:2 E5 D5|B4:1.5 A4:.5 B4:2|G4 A4 B4:.5 A4:.5 G4|E4:3 -|G4:1.5 A4:.5 B4 D5|A4:3 G4:.5 E4:.5|G4 A4:.5 G4:.5 E4 D4|D4:3 -' },
-  hiru: { ja: '城下のにぎわい', bpm: 88, bar: 4, fig: ['still', 'sway', 'step'], scale: 'D E G A B', ch: 'D G A E D G A D G E D A D G A D',
-    drum: [[0, 'oke1', .30], [2.5, 'shime1', .13], [3, 'shime2', .19], [1, 'wood1', .07, 2]],
-    mel: 'A4:1.5 B4:.5 D5 B4|A4 G4:.5 E4:.5 G4:2|A4:1.5 G4:.5 E4 D4|E4:3 -|A4:1.5 B4:.5 D5 E5|D5 B4:.5 A4:.5 B4:2|A4 G4:.5 A4:.5 E4 G4:.5 E4:.5|D4:3 -|D5 E5:.5 D5:.5 B4 D5|E5:1.5 D5:.5 B4:2|A4 B4:.5 D5:.5 C5 A4|G4 A4:3|A4:1.5 B4:.5 D5 E5|D5 B4:.5 A4:.5 B4:2|A4 G4:.5 A4:.5 E4 G4:.5 E4:.5|D4:3 -' },
-  yu: { ja: '夕映え', bpm: 62, bar: 4, fig: ['still', 'sway'], scale: 'D Eb G A Bb', ch: 'Gm D Eb D Gm Eb Gm/D D Gm Gm D/Eb D Gm Eb/D Gm/Eb D',
-    mel: 'D5:1.5 Eb5:.5 D5 Bb4|A4:3 G4:.5 A4:.5|Bb4:1.5 A4:.5 G4 Eb4|D4:3 -|G4 A4 Bb4 D5|Eb5:1.5 D5:.5 Bb4:2|G4:.5 A4:.5 Bb4 A4:2|A4:3 -|D5 D5:.5 Eb5:.5 G5:1.5 Eb5:.5|D5:2 Bb4:.5 A4:.5 G4|A4 Bb4:.5 A4:.5 G4 Eb4|D4:3 -|G4 A4:.5 Bb4:.5 A4 G4|Eb4:1.5 G4:.5 A4:2|Bb4 A4:.5 G4:.5 Eb4:1.5 D4:.5|D4:4' },
-  yoru: { ja: '月の庭', bpm: 50, bar: 4, fig: ['bare', 'bare'], solo: 1, bell: 1, scale: 'E F A B C', ch: 'E5 Am/E5 Am - Am F/E5 Am/E5 E5 Am F Am/E5 - Am Am Am/F E5',
-    mel: 'E4:2 F4:.5 E4:1.5|C4 B3:3|A3 B3:.5 C4:.5 E4:2|-:4|A4:1.5 B4:.5 C5 B4|A4:.5 F4:.5 E4:3|F4:.5 E4:.5 C4 B3:2|-:2 E4:2|E5:2 C5:.5 B4:1.5|A4 F4:.5 A4:.5 B4:2|C5:.5 B4:.5 A4 F4 E4|-:4|A3:.5 B3:.5 C4:.5 E4:.5 F4 E4|C4:.5 B3:2.5 A3|B3 C4:.5 B3:.5 A3:2|E4:4' },
-  haru: { ja: 'さくらさくら', bpm: 66, bar: 4, old: 1, fig: ['still', 'sway', 'step'], scale: 'E F A B C', ch: 'Am Am Am F Am E5 Am F Am E5 Am Am E5/F E5',
-    mel: 'A4 A4 B4:2|A4 A4 B4:2|A4 B4 C5 B4|A4 B4:.5 A4:.5 F4:2|E4 C4 E4 F4|E4 E4:.5 C4:.5 B3:2|A4 B4 C5 B4|A4 B4:.5 A4:.5 F4:2|E4 C4 E4 F4|E4 E4:.5 C4:.5 B3:2|A4 A4 B4:2|A4 A4 B4:2|E4 F4 B4:.5 A4:.5 F4|E4:4' },
-  natsu: { ja: 'お江戸日本橋', bpm: 84, bar: 2, old: 1, fig: ['still', 'sway', 'sway'], scale: 'E F# G A B C', ch: 'Em C Am Em Am Em Em C Em B5 B5 Em Em B5 Em Em/C Em',
-    drum: [[0, 'oke2', .26], [1.5, 'shime1', .14], [1, 'wood2', .06, 2]],
-    mel: 'B4 C5:.5 B4:.5|C5:.5 E5:.5 C5:.5 B4:.5|A4:.5 B4:.5 E5:.5 C5:.5|B4:1.5 -:.5|A4:.5 B4:.5 A4:.5 A4:.5|B4:1.5 -:.5|B4 G4:.5 G4:.5|B4:.5 B4:.5 C5:.5 C5:.5|B4:.25 B4:.25 C#5:.25 B4:.25 G4:.5 G4:.5|F#4 B4:.5 G4:.5|F#4:.5 E4:.5 C4:.5 B3:.5|E4:.5 E4:.5 F#4:.5 F#4:.5|G4:.5 G4:.5 F#4:.5 E4:.5|F#4:1.5 A4:.5|B4:.5 -:.5 C5:.5 C5:.5|B4 E5:.5 C5:.5|B4:1.5 -:.5' },
-  aki: { ja: 'うさぎ', bpm: 58, bar: 2, old: 1, fig: ['still', 'sway', 'sway'], scale: 'E F A B C D', ch: 'F Am F Am Am F/E5 F/Am Dm E5',
-    mel: 'F4 F4:.5 A4:.5|B4:.5 A4:.5 B4:.5 -:.5|F4:.5 F4:.5 F4:.5 A4:.5|B4:.5 A4:.5 B4:.5 -:.5|A4:.5 B4:.5 C5:.5 C5:.5|B4:.5 A4:.25 A4:.25 F4:.5 E4:.5|A4:.5 F4:.5 E4|F4:.5 E4:.5 D4|E4:2' },
-  fuyu: { ja: '雪あかり', bpm: 60, bar: 4, bell: 1, fig: ['still', 'sway'], scale: 'D E F# A B', ch: 'D1 G1/D1 Bm A D1 G1/D1 A D1 G1 D1 Bm A D1 G1/D1 A D1',
-    mel: 'F#4:1.5 E4:.5 F#4 A4|B4:2 A4:2|F#4:1.5 E4:.5 D4 E4|E4:3 -|F#4:1.5 E4:.5 F#4 A4|B4:1.5 D5:.5 A4:2|F#4 E4:.5 F#4:.5 E4 D4|D4:3 -|B4:1.5 A4:.5 B4 D5|A4:2 F#4:2|E4 F#4:.5 E4:.5 D4 B3|E4:3 -|F#4:1.5 E4:.5 F#4 A4|B4:1.5 D5:.5 A4:2|F#4 E4:.5 F#4:.5 E4 D4|D4:3 -' },
-  komori: { ja: '江戸子守唄', bpm: 62, bar: 4, old: 1, solo: 1, fig: ['still', 'still'], scale: 'E F A B C', ch: 'F F/Am Am E5 Am Am/E5 Am E5',
-    mel: 'F4:1.5 F4:.5 F4 E4|-:.5 F4:.5 A4 F4 E4|-:.5 C4:.5 E4:.5 F4:.5 A4 F4:.5 A4:.5|E4:3 -|A3:1.5 A3:.5 B3 A3:.5 B3:.5|-:.5 C4:.5 E4 F4 E4|-:.5 A3:.5 B3 C4 A3|B3:3 -' },
-  minato: { ja: '船出', bpm: 172, bar: 6, long: 4, fig: ['wave', 'wave', 'wave'], scale: 'D E G A B', ch: 'E E A E G G A E E G D E E G A/D E',
-    drum: [[0, 'don3', .34], [3, 'oke2', .24], [5, 'shime1', .12]],
-    mel: 'B4:2 A4 B4:2 D5|E5:4 D5 B4|A4:2 B4 A4:2 G4|E4:5 -|G4:2 A4 B4:2 A4|G4:2 E4 D4:2 E4|G4:3 A4:2 G4|E4:5 -|E5:2 E5 D5:2 B4|D5:3 B4:3|A4:2 A4 B4:2 D5|B4:5 -|B4:2 A4 B4:2 D5|E5:3 D5:2 B4|A4 B4 A4 G4:2 D4|E4:5 -' },
-  shiro: { ja: '天守', bpm: 54, bar: 4, lead: ['flute>both'], fig: ['still', 'still'], reed: 1, scale: 'D E G A B', ch: 'D A G A G E A E D G E/G D A G/A D D',
-    drum: [[0, 'dodo', .50, 4, 0], [2, 'dodo', .22, 4, 3], [3, 'dodo', .30, 4, 3]],
-    mel: 'D4:3 E4|G4 A4:3|B4:1.5 A4:.5 G4 E4|A4:4|D5:3 B4|A4 G4:.5 A4:.5 B4:2|G4:1.5 E4:.5 G4 A4|E4:4|D4:3 E4|G4 A4 B4 D5|E5:2 D5 B4|A4:4|G4 A4:.5 G4:.5 E4:2|D4 E4 G4 E4|D4:4|-:4' },
-  nanban: { ja: '南蛮の風', bpm: 92, bar: 3, pipe: 'fu', lead: ['flute', 'flute'], two: 1, fig: ['lute', 'lute', 'lute'], scale: 'D E F G A Bb C', ch: 'Dm Ad Dm C F C Dm Ad Dm Ad Dm C F C Dm/Ad/Ad Dm',
-    drum: [[0, 'oke1', .20], [1, 'shime1', .10], [2, 'shime2', .12], [0, 'chin', .05, 8, 0]],
-    mel: 'F4 F4:1.5 G4:.5|E4 E4:2|F4 F4:1.5 A4:.5|G4:3|A4 A4:1.5 Bb4:.5|G4 G4:2|F4 E4:1.5 D4:.5|E4:3|F4 F4:1.5 G4:.5|E4 E4:2|D4:.5 E4:.5 F4:1.5 A4:.5|G4:3|A4 A4:1.5 C5:.5|G4 G4:2|F4 E4:1.5 C#4:.5|D4:3' },
-  tojin: { ja: '茉莉花', bpm: 84, bar: 4, old: 1, fig: ['still', 'sway', 'sway'], scale: 'C D E G A', ch: 'C C/G C C/G C Am/C C Am C C Am/G C G/Am G',
-    drum: [[0, 'wood2', .08], [2, 'chin', .045, 4, 3]],
-    mel: 'E4 E4:.5 G4:.5 A4:.5 C5:.5 C5:.5 A4:.5|G4 G4:.5 A4:.5 G4 -|E4 E4:.5 G4:.5 A4:.5 C5:.5 C5:.5 A4:.5|G4 G4:.5 A4:.5 G4 -|G4 G4 G4 E4:.5 G4:.5|A4 A4 G4:2|E4 D4:.5 E4:.5 G4 E4:.5 D4:.5|C4 C4:.5 D4:.5 C4:2|E4:.5 D4:.5 C4:.5 E4:.5 D4:1.5 E4:.5|G4 A4:.5 C5:.5 G4:2|D4 E4:.5 G4:.5 D4:.5 E4:.5 C4:.5 A3:.5|G3:2 A3 C4|D4:1.5 E4:.5 C4:.5 D4:.5 C4:.5 A3:.5|G3:2 -:2' },
-  korai: { ja: 'アリラン', bpm: 138, bar: 9, long: 5, old: 1, fig: ['nine', 'nine'], scale: 'C D F G A', ch: 'F F F C F F/C/C F F F F/F/C F C F F/C/C F F', ground: { F: [41, 53, 57, 60, 65], C: [48, 55, 60, 65, 67] },
-    drum: [[0, 'don3', .26], [3, 'oke2', .15], [5, 'shime1', .10], [6, 'oke1', .18], [7, 'shime2', .10]],
-    mel: 'C4:5 D4 C4:2 D4|F4:5 G4 F4:2 G4|A4:3 G4 A4 G4 F4:2 D4|C4:5 D4 C4 D4 -|F4:5 G4 F4:2 G4|A4:2 G4 F4:2 D4 C4:2 D4|F4:5 G4 F4:3|F4:6 -:3|C5:9|C5:3 A4:3 G4:3|A4:3 G4:2 A4 F4:2 D4|C4:5 D4 C4 D4 -|F4:5 G4 F4:2 G4|A4:2 G4 F4:2 D4 C4:2 D4|F4:5 G4 F4:3|F4:6 -:3' },
-  emaki: { ja: '城下絵巻', bpm: 94, bar: 4, lead: ['both'], two: 1, reed: 1, once: 1, fig: ['sway'], scale: 'D E G A B', ch: 'D G A E D G A D G E D A D G A D',
-    drum: [[0, 'don1', .34, 2, 0], [0, 'oke1', .26, 2, 1], [2, 'oke2', .20], [2.5, 'shime1', .13], [3, 'shime2', .20], [3.5, 'shime1', .13]], mel: '=hiru' }
+  emaki: { ja: '城下絵巻', from: 85.5 }, asa: { ja: '朝の庭' }, hiru: { ja: '町づくり' }, ichi: { ja: '市のにぎわい' }, sato: { ja: '里の風' }, yu: { ja: '夕映え' }, yoru: { ja: '月の庭' }, minato: { ja: '船出' }, shiro: { ja: '天守' }, nanban: { ja: '南蛮の風' },
+  tojin: { ja: '茉莉花', old: 1 }, korai: { ja: 'アリラン', old: 1 }, haru: { ja: 'さくらさくら', old: 1 }, natsu: { ja: 'お江戸日本橋', old: 1 }, aki: { ja: 'うさぎ', old: 1 }, fuyu: { ja: '雪あかり' }, komori: { ja: '江戸子守唄', old: 1 }
 };
-// how the low koto moves under a tune: [beat, which string of the chord, how strong], for a span of so many beats
-const CASTLE_FIGURES = {
-  bare: { 4: [[0, 0, .40], [2, 2, .20]], 2: [[0, 0, .38]] },
-  still: { 4: [[0, 0, .46], [2, 2, .26], [3, 3, .20]], 2: [[0, 0, .44], [1, 2, .24]], 1: [[0, 0, .38]] },
-  sway: { 4: [[0, 0, .48], [.5, 2, .20], [1, 3, .27], [1.5, 2, .18], [2, 1, .34], [2.5, 3, .21], [3, 4, .26], [3.5, 3, .17]], 2: [[0, 0, .44], [.5, 2, .20], [1, 3, .27], [1.5, 2, .17]], 1: [[0, 0, .40], [.5, 2, .2]] },
-  step: { 4: [[0, 0, .50], [1, 2, .24], [1.02, 3, .22], [2, 1, .38], [3, 2, .24], [3.02, 4, .22]], 2: [[0, 0, .46], [1, 2, .24], [1.02, 3, .22]] },
-  wave: { 6: [[0, 0, .48], [1, 2, .18], [2, 3, .23], [3, 1, .34], [4, 3, .20], [5, 4, .22]], 3: [[0, 0, .44], [1, 2, .19], [2, 3, .22]] },
-  nine: { 9: [[0, 0, .46], [2, 2, .20], [3, 1, .32], [5, 3, .20], [6, 2, .27], [8, 3, .17]], 3: [[0, 0, .40], [2, 2, .20]] },
-  lute: { 3: [[0, 0, .46], [.5, 2, .22], [1, 3, .30], [1.5, 4, .22], [2, 3, .26], [2.5, 2, .20]], 1: [[0, 0, .42], [.5, 2, .24]] }
+/** what each place and hour has on its stand. '*' is the tune of the season, '~' whatever the hour would play. The day grows with the town: a list for each castleGrowLevel, from fields to a full market */
+const CASTLE_PROGRAM = {
+  asa: ['asa', '*'], hiru: [['sato', '*', 'hiru'], ['hiru', '*', 'sato'], ['hiru', 'ichi', '*', 'emaki'], ['ichi', 'hiru', '*', 'emaki']], yu: ['yu', '*'], yoru: ['yoru', 'komori', '*'],
+  sato: ['sato', '~'], minato: ['minato', '~'], shiro: ['shiro', '~', 'emaki'], nanban: ['nanban', '~'], tojin: ['tojin', '~'], korai: ['korai', '~'], emaki: ['emaki'], matsuri: ['ichi', 'natsu', 'hiru']
 };
-// what each place and hour has on its stand. '*' is the tune of the season, '~' whatever the hour would play
-const CASTLE_PROGRAM = { asa: ['asa', '*'], hiru: ['hiru', '*'], yu: ['yu', '*'], yoru: ['yoru', 'komori', '*'], minato: ['minato', '~'], shiro: ['shiro', '~'], nanban: ['nanban', '~'], tojin: ['tojin', '~'], korai: ['korai', '~'], emaki: ['emaki'], matsuri: ['hiru', '*'] };
 
 const castleDice = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
-const castleMidi = n => { const q = /^([A-G])([#b]?)(\d)$/.exec(n); return 12 * (Number(q[3]) + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[q[1]] + (q[2] === '#' ? 1 : q[2] === 'b' ? -1 : 0); };
-function castleNotes(s) { let b = 0; return s.replaceAll('|', ' ').trim().split(/\s+/).map(w => { const [n, d] = w.split(':'), e = { b, d: d ? Number(d) : 1, m: n === '-' ? 0 : castleMidi(n) }; b += e.d; return e; }); }
-/** mark where a player would breathe, and where in the phrase each note stands */
-function castlePhrases(N, long) {
-  N.forEach((n, i) => { const p = N[i - 1], q = N[i + 1]; n.last = !!n.m && (!q || !q.m || n.d >= long); n.first = !!n.m && (!p || !p.m || p.last); n.prev = n.first || !p ? 0 : p.m; n.next = q ? q.m : 0; });
-  for (let i = 0; i < N.length; i++) if (N[i].first) { let j = i; while (j < N.length - 1 && !N[j].last) j++; for (let k = i; k <= j; k++) N[k].arc = Math.sin(Math.PI * Math.pow((k - i + .6) / (j - i + 1.2), .8)); }
-  return N;
-}
-
-/** write out one performance: every pluck, breath and stroke with its time in seconds. No audio here, so it can be tested as plain data */
-function castleArrange(name, o = {}) {
-  const S = CASTLE_SCORES[name], R = castleDice(o.seed ?? Math.floor(Math.random() * 1e9)), grow = o.grow ?? 3, W = S.bar, M = castlePhrases(castleNotes(S.mel[0] === '=' ? CASTLE_SCORES[S.mel.slice(1)].mel : S.mel), S.long || 2), C = S.ch.split(' '), len = C.length * W;
-  const pace = 60 / S.bpm * (.985 + .03 * R()), E = [], slow = [], keys = S.scale.split(' ').map(k => castleMidi(k + '4') % 12), chord = c => (S.ground || CASTLE_CHORDS)[c]; let B = 0;
-  const put = (b, k, a, dt = 0) => E.push({ b, k, a, dt }), sounding = x => M.filter(n => n.m && n.b < x + .9 && n.b + n.d > x + .01).map(n => n.m), rubs = (m, x) => sounding(x).some(n => [1, 11].includes(Math.abs(n - m) % 12)), up = (m, k) => { const s = Math.sign(k); for (k = Math.abs(k); k;) { m += s; if (keys.includes(m % 12)) k--; } return m; };
-  const roll = (b, c, v, high) => { const T = chord(c === '-' ? C[0] : c.split('/').at(-1)), L = high ? [...T, T[2] + 12] : T; L.forEach((m, i) => put(b, 'koto', { m, v: v * (.8 + .06 * i), low: m < 68, d: 6 }, i * (.055 + .012 * i))); };
-  const rin = (b, v) => { const T = chord((C.at(-1) === '-' ? C[0] : C.at(-1)).split('/').at(-1)), m = [81, 82, 83, 84, 85, 86, 87, 88].filter(q => (q - T[0]) % 12 === 0 || (q - T[1]) % 12 === 0).sort((a, z) => Math.abs(a - 84.85) - Math.abs(z - 84.85))[0]; put(b, 'hit', { n: 'rin1', v, rate: 2 ** ((m - 84.85) / 12) }); }; // the hand bell, tuned to the piece
-  const under = (i, fig, dyn, tune) => C[i].split('/').forEach((c, j, L) => { if (c === '-') return; const T = chord(c), F = CASTLE_FIGURES[fig], w = W / L.length; for (const [b, k, v] of F[w] || F[2]) { const x = i * W + j * w + b; let m = T[k]; if (tune && rubs(m, x)) { m = [T[k - 1], T[k + 1], T[0]].find(q => q && !rubs(q, x)); if (!m) continue; } put(B + x, 'koto', { m, v: v * dyn * (.9 + .2 * R()), low: 1, d: b === 0 ? w * pace * 1.1 : 2.2 }, .010 * (R() - .5) + .006); } });
-  const drums = (i, dyn) => { for (const [b, n, v, every, on] of S.drum || []) if (!every || i % every === (on ?? 0)) put(B + i * W + b, 'hit', { n, v: v * dyn * (.88 + .24 * R()) }, .008 * (R() - .5)); };
-  const pass = (who, fig, dyn, p) => {
-    const [one, other = one] = who.split('>'); for (const n of M) {
-      if (!n.m) continue; const lead = n.b < len / 2 ? one : other, b = B + n.b, beat = n.b % W, strong = beat === 0 ? .07 : beat % 1 ? -.05 : 0, v = dyn * (.60 + .16 * n.arc + strong + (n.m - 69) * .006) * (.95 + .10 * R());
-      if (n.last) slow.push([b - Math.min(.5, n.d / 2), b + n.d, 1.08]);
-      if (lead !== 'flute') {
-        const soft = lead === 'both' ? .62 : 1; if (lead === 'both' && beat % 1) continue; put(b, 'koto', { m: n.m, v: v * soft, d: Math.max(1.4, n.d * pace * 1.3), vib: n.d * pace > 1 && lead === 'koto' ? 1 : 0 }, .012 * (R() - .5)); if ((beat === 0 || n.d >= 2) && n.d >= 1 && n.m > 61 && R() < .85) put(b, 'koto', { m: n.m - 12, v: v * soft * .60, d: n.d * pace * 1.2 }, -.016);
-        if (lead === 'koto' && n.d >= 2 && W < 6) { const k = R(); put(b + 1, 'koto', { m: n.m - 12, v: v * .40, d: 1.8 }); put(b + 1.5, 'koto', { m: n.m, v: v * .34, d: 1.8 }); if (n.d >= 3 && n.next === 0 && k < .7) put(b + 2, 'koto', { m: up(n.m, 1), v: v * .30, d: .5 }, 0), put(b + 2.25, 'koto', { m: n.m, v: v * .34, d: 2 }); }
-        if (lead === 'koto' && n.next && !n.last && n.d >= 1.5 && pace * n.d > .9 && R() < .4) for (let i = 0; i < 3; i++) { const m = up(n.next, 3 - i); if (m < 82) put(b + n.d - .5 + i / 6, 'koto', { m, v: v * (.30 + .05 * i), d: .35 }); }
-      }
-      if (lead !== 'koto') {
-        const again = n.prev === n.m; put(b, 'flute', { set: S.pipe || 'sk', m: n.m, beats: n.d, v: v * .92, first: n.first, last: n.last, prev: n.prev, grace: again ? 2 : n.first && n.d >= 1 && R() < .3 && !S.pipe ? 1 : 0 }, .010 * (R() - .5));
-        if (S.two && p > 0 && grow > 0) { const c = C[Math.floor(n.b / W)].split('/'), T = chord(c[Math.min(c.length - 1, Math.floor(beat / (W / c.length)))]).flatMap(q => [q, q + 12]), m = T.filter(q => n.m - q >= 3 && n.m - q <= 9 && q >= 56).sort((a, z) => z - a)[0]; if (m && n.d >= 1) put(b, 'flute', { set: S.pipe || 'sk', m, beats: n.d, v: v * .52, first: true, last: true, prev: 0, second: 1 }, .02 * R()); }
-      }
-    }
-    for (let i = 0; i < C.length; i++) { under(i, fig, dyn, true); if (grow > 1 && p > 0 || grow > 2 && S.drum || S.once) drums(i, dyn * (p ? 1 : .7)); if (S.reed && grow > 0 && !(i % 2)) put(B + i * W, 'reed', { ms: chord(C[i] === '-' ? C[0] : C[i].split('/')[0]).slice(2).map(m => m + 12).filter(m => m < 84), beats: W * 2, v: .11 * dyn }); }
-    B += len;
-  };
-  const one = len * pace, times = S.once ? 1 : Math.max(1, Math.min(3, Math.round(80 / one)));
-  if (S.bell) rin(0, .20); if (name === 'shiro' || name === 'asa' && R() < .5) put(0, 'hit', { n: 'kane', v: name === 'shiro' ? .30 : .20, rate: .9845 }); if (S.solo || S.once) { roll(B, C[0], .42); B += S.once ? 0 : W; } else { const v = [.55, .7]; for (let k = 0; k < (W === 2 ? 4 : W < 6 ? 2 : 2); k++) { const keep = B; under(0, S.fig[0], v[Math.min(1, k)]); B = keep + W; } }
-  for (let p = 0; p < times; p++) pass(S.lead ? S.lead[p % S.lead.length] : S.solo ? (p % 2 && grow > 0 ? 'flute' : 'koto') : times < 2 ? 'koto>flute' : ['koto', 'flute', 'both'][p], S.fig[Math.min(p, S.fig.length - 1)], S.solo ? .82 : [.88, .96, 1][p], p);
-  slow.push([B - W * 1.5, B, 1.5]); roll(B, C.at(-1), .40, true); if (S.bell || R() < .35) rin(B + .5, .13);
-  const N = Math.ceil((B + W * 2) * 8), T = new Float64Array(N + 1); for (let i = 0; i < N; i++) { const b = (i + .5) / 8; let f = 1; for (const [a, z, k] of slow) if (b > a && b < z) f *= 1 + (k - 1) * (b - a) / (z - a); T[i + 1] = T[i] + pace * f / 8; }
-  const at = b => { const q = Math.max(0, b * 8), i = Math.min(N - 1, Math.floor(q)); return T[i] + (T[i + 1] - T[i]) * (q - i); };
-  const events = E.map(e => { const t = Math.max(0, .05 + at(e.b) + e.dt); if (e.a.beats) e.a.d = at(e.b + e.a.beats) - at(e.b); return { t, k: e.k, ...e.a }; }).sort((a, b) => a.t - b.t); return { name, events, secs: .05 + at(B) + 4.5 };
-}
 
 // ==================== THE DESK ====================
-const castleAudio = { ctx: null, desk: null, banks: {}, got: {}, index: null, on: false, timer: 0, piece: null, theme: '', want: '', since: 0, rest: 0, hayashi: -1e9, turn: {}, loops: {}, calls: {}, duck: false, vol: 0, base: './assets/castle/sound/' };
+const castleAudio = { ctx: null, desk: null, banks: {}, got: {}, index: null, on: false, timer: 0, piece: null, theme: '', want: '', since: 0, rest: 0, hayashi: -1e9, turn: null, kept: null, blessed: false, calling: 0, loops: {}, calls: {}, duck: false, vol: 0, base: './assets/castle/sound/' };
 
 /** the room it is all heard in: wood, paper and a garden outside. Two seconds, the high notes die first */
 function castleRoom(ctx) {
@@ -116,17 +27,19 @@ function castleRoom(ctx) {
     [[.011, .5], [.019, -.38], [.029, .32], [.041, -.24], [.057, .18]].forEach(([t, a], i) => { x[Math.floor(sr * (t + c * .0023 * (i + 1)))] += a * .5; });
   } return b;
 }
-/** faders for one audio context, live or offline */
+/** how loud the pieces are beside the town: they are written at -20 LUFS and leave the desk at about -22 */
+const CASTLE_BATON = .6;
+/** faders for one audio context, live or offline. The music and the town (what is heard in it, and what is done) each have their own under the main one. The pieces bring their hall with them; what the town says, the room answers */
 function castleDesk(ctx) {
   const G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }, lim = ctx.createDynamicsCompressor(); lim.threshold.value = -11; lim.knee.value = 10; lim.ratio.value = 6; lim.attack.value = .004; lim.release.value = .2; lim.connect(ctx.destination);
-  const master = G(1, lim), room = ctx.createConvolver(); room.buffer = castleRoom(ctx); room.connect(G(.9, master)); const D = { ctx, master, send: G(1, room), music: null, air: null, fx: null }; D.street = G(1, master); D.music = G(1, D.street); D.air = G(1, master); D.fx = G(1, master); return D;
+  const master = G(1, lim), room = ctx.createConvolver(); room.buffer = castleRoom(ctx); room.connect(G(.9, master)); const tune = G(1, master), town = G(1, master), townWet = G(1, room), D = { ctx, master, faders: { musicVol: [tune], townVol: [town, townWet] }, send: G(1, townWet), street: G(1, tune), air: G(1, town), fx: G(1, town) }; D.music = G(1, D.street); D.stand = G(CASTLE_BATON, D.music); return D;
 }
 /** a seat for one player: where they sit, how far into the room */
 function castleSeat(D, to, send, pan, wet, vol = 1) { const c = D.ctx, g = c.createGain(), p = c.createStereoPanner(), w = c.createGain(); g.gain.value = vol; p.pan.value = pan; w.gain.value = wet; g.connect(p); p.connect(to); p.connect(w); w.connect(send); g.seat = p; return g; }
-/** one piece has its own stage, so fading it out never touches the next */
-function castleStage(D, to = D.music) {
+/** a stage for whoever plays by hand, with a seat for every kind of player: fading one out never touches the next */
+function castleStage(D, to) {
   const out = D.ctx.createGain(), send = D.ctx.createGain(); out.connect(to); send.connect(D.send); const s = (pan, wet, vol) => castleSeat(D, out, send, pan, wet, vol);
-  return { out, send, ring: new Map(), koto: [s(-.26, .26, .80), s(-.08, .30, .86), s(.14, .34, .86)], flute: s(.12, .46, .62), second: s(-.30, .50, .60), reed: s(0, .60, 1), drum: s(-.05, .34, 1), small: s(.26, .36, 1), bell: s(.18, .62, 1) };
+  return { out, send, ring: new Map(), koto: [s(-.26, .26, .80), s(-.08, .30, .86), s(.14, .34, .86)], flute: s(.12, .46, .62), drum: s(-.05, .34, 1), small: s(.26, .36, 1), bell: s(.18, .62, 1) };
 }
 /** a bank of sounds: one file, an index, and a click near its start that shows where time zero is after decoding */
 function castleBank(name) {
@@ -147,19 +60,14 @@ function castlePluck(D, P, t, { m, v, low, d = 2.5, vib }) {
   f.type = 'lowpass'; f.frequency.value = low ? 1500 + 4200 * v : 2600 + 7000 * v; f.Q.value = .3; g.gain.setValueAtTime(Math.pow(v, 1.35), t); g.gain.setTargetAtTime(0, t + d, .35); if (vib) { const n = 40, L = 1.25, a = new Float32Array(n); for (let i = 0; i < n; i++) { const u = i / (n - 1) * L; a[i] = r * 2 ** (13 * Math.min(1, u / .5) * Math.min(1, (L - u) / .3) * (1 - Math.cos(2 * Math.PI * 4.6 * u)) / 1200); } s.playbackRate.setValueCurveAtTime(a, t + .26, L); }
   s.connect(f); f.connect(g); g.connect(P.koto[m < 57 ? 0 : m < 69 ? 1 : 2]); s.start(t, q.at, q.d); s.stop(t + Math.min(q.d / r, d + 2.4)); P.ring.set(m, { g, t, low });
 }
-/** blow a note: the breath catches it from below, long notes deepen into a slow shake, the last one sinks a little */
-function castleBlow(D, P, t, { set, m, d, v, first, last, prev, grace, second }) {
-  const q = castleNearest([set], m); if (!q) return; const c = D.ctx, s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), r = 2 ** ((m - q.m) / 12), bamboo = set === 'sk', off = last ? .24 : .07, len = Math.max(.12, d * (last ? .92 : 1) + off), H = 80, n = Math.ceil(len * H) + 1, pitch = new Float32Array(n), amp = new Float32Array(n), tone = new Float32Array(n), glide = prev && Math.abs(prev - m) < 4 ? (prev - m) * 100 : 0, sway = 4.3 + (m % 5) * .12, top = Math.pow(v, 1.25);
+/** a bamboo flute for the street: a phrase starts with a little breath from below and its last note sinks. prev: the note it slides over from */
+function castleBlow(D, P, t, { m, d, v, first, last, prev }) {
+  const q = castleNearest(['fu'], m); if (!q) return; const c = D.ctx, s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), r = 2 ** ((m - q.m) / 12), off = last ? .24 : .07, len = Math.max(.12, d * (last ? .92 : 1) + off), H = 80, n = Math.ceil(len * H) + 1, pitch = new Float32Array(n), amp = new Float32Array(n), tone = new Float32Array(n), glide = prev && Math.abs(prev - m) < 4 ? (prev - m) * 100 : 0, sway = 4.3 + (m % 5) * .12, top = Math.pow(v, 1.25);
   for (let i = 0; i < n; i++) {
-    const u = i / H, x = Math.min(1, u / d), deep = Math.min(1, Math.max(0, u - .38) / 1.1) * (d > .75 ? 1 : 0), w = Math.sin(2 * Math.PI * (sway * u + .35 * u * Math.min(1, u / 3))); let k = 0; if (first) k -= (bamboo ? 62 : 24) * Math.exp(-u / .045) + (bamboo ? 14 : 0) * Math.exp(-u / .16); else if (glide && !grace) k += glide * Math.exp(-((u / .026) ** 2)); if (grace && u < .11) k += grace * 100 * Math.max(0, 1 - Math.max(0, u - .045) / .03);
-    k += deep * w * (bamboo ? 17 : 9) + 3 * Math.sin(u * 1.7 + m); if (last && u > d * .92) k -= 34 * Math.min(1, (u - d * .92) / off); pitch[i] = r * 2 ** (k / 1200);
-    const rise = first ? 1 - Math.exp(-u / (bamboo ? .035 : .018)) : Math.min(1, u / .045), body = .80 + .20 * Math.sin(Math.PI * Math.pow(x, .75)), fall = Math.min(1, Math.max(0, (len - u) / off)); amp[i] = top * rise * body * (fall * fall * (3 - 2 * fall)) * (1 + deep * w * (bamboo ? .11 : .05)) * (grace && u < .075 ? .72 : 1); tone[i] = (bamboo ? 1500 : 2200) + (bamboo ? 4200 : 5200) * v * rise * body * (1 + deep * w * .12);
+    const u = i / H, x = Math.min(1, u / d), deep = Math.min(1, Math.max(0, u - .38) / 1.1) * (d > .75 ? 1 : 0), w = Math.sin(2 * Math.PI * (sway * u + .35 * u * Math.min(1, u / 3))), k = (first ? -24 * Math.exp(-u / .045) : glide * Math.exp(-((u / .026) ** 2))) + deep * w * 9 + 3 * Math.sin(u * 1.7 + m) - (last && u > d * .92 ? 34 * Math.min(1, (u - d * .92) / off) : 0);
+    const rise = first ? 1 - Math.exp(-u / .018) : Math.min(1, u / .045), body = .80 + .20 * Math.sin(Math.PI * Math.pow(x, .75)), fall = Math.min(1, Math.max(0, (len - u) / off)); pitch[i] = r * 2 ** (k / 1200); amp[i] = top * rise * body * (fall * fall * (3 - 2 * fall)) * (1 + deep * w * .05); tone[i] = 2200 + 5200 * v * rise * body * (1 + deep * w * .12);
   }
-  amp[n - 1] = 0; s.buffer = q.b; s.loop = true; s.loopStart = q.at + q.a; s.loopEnd = q.at + q.z; f.type = 'lowpass'; f.Q.value = .4; const T = (n - 1) / H; s.playbackRate.setValueCurveAtTime(pitch, t, T); g.gain.setValueCurveAtTime(amp, t, T); f.frequency.setValueCurveAtTime(tone, t, T); s.connect(f); f.connect(g); g.connect(second ? P.second : P.flute); s.start(t, q.at + (first ? 0 : Math.min(.45, q.a * .4))); s.stop(t + T + .02);
-}
-/** soft reeds that swell and fade like breath, a chord at a time */
-function castleReeds(D, P, t, { ms, d, v }) {
-  const c = D.ctx; ms.forEach((m, i) => { const q = castleNearest(['sh'], m); if (!q) return; const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); s.buffer = q.b; s.loop = true; s.loopStart = q.at + q.a; s.loopEnd = q.at + q.z; s.playbackRate.value = 2 ** ((m - q.m) / 12) * (1 + (i - 1) * .0007); f.type = 'lowpass'; f.frequency.value = 1900; f.Q.value = .2; const k = v * (1 - .16 * i), z = t + i * .12; g.gain.setValueAtTime(0, z); g.gain.linearRampToValueAtTime(k, z + Math.min(2.2, d * .4)); g.gain.setValueAtTime(k, t + d * .72); g.gain.linearRampToValueAtTime(0, t + d + 1.1); s.connect(f); f.connect(g); g.connect(P.reed); s.start(z, q.at + q.a * .5); s.stop(t + d + 1.2); });
+  amp[n - 1] = 0; s.buffer = q.b; s.loop = true; s.loopStart = q.at + q.a; s.loopEnd = q.at + q.z; f.type = 'lowpass'; f.Q.value = .4; const T = (n - 1) / H; s.playbackRate.setValueCurveAtTime(pitch, t, T); g.gain.setValueCurveAtTime(amp, t, T); f.frequency.setValueCurveAtTime(tone, t, T); s.connect(f); f.connect(g); g.connect(P.flute); s.start(t, q.at + (first ? 0 : Math.min(.45, q.a * .4))); s.stop(t + T + .02);
 }
 /** one stroke, bell, or any other sound that is simply let go */
 function castleHit(D, to, name, t, v, { rate = 1, cut = 0, secs = 0 } = {}) { const q = castleAudio.got[name]; if (!q) return null; const c = D.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = q.b; s.playbackRate.value = rate; g.gain.setValueAtTime(v, t); if (secs) g.gain.setTargetAtTime(0, t + secs, .12); if (cut) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = .2; s.connect(f); f.connect(g); } else s.connect(g); g.connect(to); s.start(t, q.at, q.d); return g; }
@@ -169,11 +77,31 @@ function castleHiss(D, to, t, { d = .3, f = 800, g = f, q = .8, v = .1, a = .01,
   const s = c.createBufferSource(), p = c.createBiquadFilter(), e = c.createGain(); s.buffer = D.hiss; s.loop = true; p.type = 'bandpass'; p.Q.value = q; p.frequency.setValueAtTime(f, t); p.frequency.exponentialRampToValueAtTime(g, t + d); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(v, t + a); e.gain.exponentialRampToValueAtTime(v * .01, t + d); s.connect(p); p.connect(e); let out = e;
   if (beat) { const o = c.createOscillator(), k = c.createGain(), m = c.createGain(); o.frequency.setValueAtTime(beat, t); o.frequency.linearRampToValueAtTime(slow, t + d); k.gain.value = .5; m.gain.value = .5; o.connect(k); k.connect(m.gain); e.connect(m); out = m; o.start(t); o.stop(t + d + .05); } out.connect(to); s.start(t, Math.random() * 1.6); s.stop(t + d + .05);
 }
-function castlePlayEvent(D, P, e, t) { if (e.k === 'koto') castlePluck(D, P, t, e); else if (e.k === 'flute') castleBlow(D, P, t, e); else if (e.k === 'reed') castleReeds(D, P, t, e); else castleHit(D, /^(rin|kane|chin|gong)/.test(e.n) ? P.bell : /^(don|dodo|oke)/.test(e.n) ? P.drum : P.small, e.n, t, e.v, { rate: e.rate || 1 }); }
-/** hand the players everything due before a moment */
-function castlePump(D, P, until) { const now = D.ctx.currentTime; while (P.i < P.events.length && P.t0 + P.events[P.i].t < until) { const e = P.events[P.i++], t = P.t0 + e.t; if (t > now - .06) castlePlayEvent(D, P, e, Math.max(t, now + .003)); } }
-function castlePerform(D, name, o = {}) { const a = castleArrange(name, o); return { ...castleStage(D), ...a, i: 0, t0: o.at ?? D.ctx.currentTime + .15, scene: o.scene || name }; }
-function castleFadePiece(D, P, secs) { const t = D.ctx.currentTime; for (const g of [P.out, P.send]) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, secs / 3.2); } setTimeout(() => { P.out.disconnect(); P.send.disconnect(); }, secs * 1000 + 1500); }
+
+// ==================== THE ORCHESTRA ====================
+/** Two players of files, so that one piece can go while the next one comes. A piece is fetched whole and then played by an <audio> element: decoded, it would fill 50 MB */
+const castleDecks = D => D.decks ||= [0, 1].map(() => { const el = new Audio(), out = D.ctx.createGain(); el.preload = 'auto'; out.gain.value = 0; D.ctx.createMediaElementSource(el).connect(out); out.connect(D.stand); return { el, out, url: '', piece: null }; });
+/** Safari lets an element play by itself only after it has once been started by a hand: any press will do, and a tenth of a second of nothing */
+const CASTLE_SILENCE = 'data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAG' + 'A'.repeat(2136);
+function castleBless() {
+  const A = castleAudio; if (!A.desk || A.blessed || typeof Audio === 'undefined') return; A.blessed = true;
+  for (const d of castleDecks(A.desk)) if (!d.piece) { d.el.src = CASTLE_SILENCE; Promise.resolve(d.el.play()).catch(() => { if (!d.piece) A.blessed = false; }); }
+}
+const castleFetchPiece = name => fetch(castleAudio.base + 'kyoku/' + name + '.m4a').then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.blob(); });
+/** Put a piece on the stand. t0 is when it began to sound, 0 until then; show: it belongs to the scroll or the play that is on, and ends with it. When its file cannot be had, the town goes on without music for a while */
+function castlePerform(D, name, { scene = name, from = 0, blob = castleFetchPiece(name) } = {}) {
+  const A = castleAudio, d = castleDecks(D).find(q => !q.piece) || D.decks.find(q => q.piece.over) || D.decks[0]; if (d.piece) castleClearDeck(d); const P = d.piece = { name, scene, show: A.theme, deck: d, t0: 0, over: false }, mine = () => d.piece === P && !P.over;
+  P.ready = (async () => {
+    try {
+      const b = await blob, g = d.out.gain; if (!mine()) return; d.url = URL.createObjectURL(b); d.el.src = d.url; g.cancelScheduledValues(0); g.value = from ? 0 : 1; await d.el.play(); if (!mine()) return;
+      if (from) { d.el.currentTime = from; g.setTargetAtTime(1, D.ctx.currentTime + .1, .3); } P.t0 = D.ctx.currentTime; if (document.hidden) d.el.pause(); castleTellPiece();
+    } catch (e) { if (!mine()) return; console.warn('castle sound:', e); castleClearDeck(d); if (A.piece === P) { A.piece = null; A.rest = D.ctx.currentTime + 25; } if (e && e.name === 'NotAllowedError') A.blessed = false; }
+  })(); return P;
+}
+function castleClearDeck(d) { d.el.pause(); d.el.removeAttribute('src'); if (d.url) URL.revokeObjectURL(d.url); d.url = ''; d.piece = null; }
+function castleFadePiece(D, P, secs) { const t = D.ctx.currentTime, d = P.deck; P.over = true; d.out.gain.cancelScheduledValues(t); d.out.gain.setTargetAtTime(0, t, secs / 3.2); setTimeout(() => { if (d.piece === P) castleClearDeck(d); }, secs * 1000 + 500); }
+/** The orchestra has a word to say (music.py, CALLS), and whatever it was playing waits. False when the calls are not here yet */
+function castleCall(D, t, name) { const A = castleAudio, q = A.got[name], g = D.stand.gain; if (!q) return false; castleHit(D, D.fx, name, t, .8); A.calling = t + q.d; g.cancelScheduledValues(t); g.setTargetAtTime(CASTLE_BATON * .05, t, .06); g.setTargetAtTime(CASTLE_BATON, t + q.d - 1.2, .8); return true; }
 
 // ==================== WHERE THE CAMERA STANDS ====================
 const castleEase = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
@@ -206,7 +134,7 @@ function castleCalls(e) {
 /** which stand of music fits what is on screen */
 function castleScene(e, theme) {
   if (theme) return theme; if (!e) return 'hiru'; const h = e.hour, time = h >= 4.7 && h < 9 ? 'asa' : h >= 9 && h < 15.8 ? 'hiru' : h >= 15.8 && h < 18.9 ? 'yu' : 'yoru'; if (e.festival && (e.night > .3 || h > 16)) return 'matsuri'; if (e.port) return 'minato';
-  if (e.dist < 520) { const at = { nanban: 0, chinatown: 0, koreatown: 0 }; for (const q of e.sites) if (q.type in at) at[q.type] = Math.max(at[q.type], 1 - Math.hypot(q.x - e.x, q.z - e.z) / 150); const best = Object.entries(at).sort((a, b) => b[1] - a[1])[0]; if (best[1] > .25 && e.dist < 330) return { nanban: 'nanban', chinatown: 'tojin', koreatown: 'korai' }[best[0]]; if (Math.abs(e.x) < 200 && e.z > -230 && e.z < 170) return 'shiro'; if (e.sea || e.z > 800 && e.x > -420 && e.x < 660) return 'minato'; }
+  if (e.dist < 520) { const at = { nanban: 0, chinatown: 0, koreatown: 0 }; for (const q of e.sites) if (q.type in at) at[q.type] = Math.max(at[q.type], 1 - Math.hypot(q.x - e.x, q.z - e.z) / 150); const best = Object.entries(at).sort((a, b) => b[1] - a[1])[0]; if (best[1] > .25 && e.dist < 330) return { nanban: 'nanban', chinatown: 'tojin', koreatown: 'korai' }[best[0]]; if (Math.abs(e.x) < 200 && e.z > -230 && e.z < 170) return 'shiro'; if (Math.hypot(e.x - 842, e.z - 75) < 300) return 'sato'; if (e.sea || e.z > 800 && e.x > -420 && e.x < 660) return 'minato'; }
   else if (e.sea || e.z > 960) return 'minato'; return time;
 }
 const castleGrowLevel = g => g < 60 ? 0 : g < 320 ? 1 : g < 950 ? 2 : 3;
@@ -221,7 +149,7 @@ const CASTLE_FUE = {
 };
 /** five strokes on a lute, a second apart, before three seconds of nothing */
 const CASTLE_BIWA = [[45, 52, 57, 56, 52], [57, 56, 52, 50, 45], [52, 53, 57, 64, 57], [45, 45, 52, 50, 52]];
-function castleTune(D, P, name, t, v) { const L = CASTLE_FUE[name]; L.forEach(([at, d, m], i) => castleBlow(D, P, t + at / 2, { set: 'fu', m, d: d / 2, v, first: !i || at > L[i - 1][0] + L[i - 1][1] + .01, last: i === L.length - 1, prev: i ? L[i - 1][2] : 0 })); }
+function castleTune(D, P, name, t, v) { const L = CASTLE_FUE[name]; L.forEach(([at, d, m], i) => castleBlow(D, P, t + at / 2, { m, d: d / 2, v, first: !i || at > L[i - 1][0] + L[i - 1][1] + .01, last: i === L.length - 1, prev: i ? L[i - 1][2] : 0 })); }
 /** by kind of show: how loud (v), how far it carries (r, m), whether the music of the town steps back for it (loud), and what is played on the half second that begins at t. n counts the half seconds since the clock began */
 const CASTLE_BAND = {
   shishi: { v: .95, r: 12, loud: 1, play(D, P, n, t, s) {
@@ -258,20 +186,32 @@ const CASTLE_HAYASHI = { secs: 46, every: 210 };
 const castleHayashi = now => { const t = now - castleAudio.hayashi, { secs } = CASTLE_HAYASHI; return castleEase(0, 6, t) * (1 - castleEase(secs - 12, secs, t)); };
 const castleHayashiEnd = now => { castleAudio.hayashi = Math.min(castleAudio.hayashi, now - CASTLE_HAYASHI.secs); };
 const castleHayashiDue = (e, now) => Boolean(e && e.festival && now - castleAudio.hayashi > CASTLE_HAYASHI.every && castleAirMix({ ...e, hayashi: 1 }).hayashi[0] > .16);
+/** whose turn it is at every stand is kept on this device, so that somebody who drops in ten times a day does not hear the same beginning ten times */
+const CASTLE_TURNS_KEY = 'castle_tunes';
+/** what is played next at a stand. The first piece of a day in the open town is its own theme */
 function castleNextPiece(e, scene) {
-  const A = castleAudio, time = castleScene(e ? { ...e, festival: false, port: false, dist: 2000, sea: false, z: 0 } : null, ''), season = ['haru', 'natsu', 'aki', 'fuyu'][Math.floor((e ? e.stage : 0) / 3)]; let L = CASTLE_PROGRAM[scene] || CASTLE_PROGRAM.hiru; const k = A.turn[scene] = (A.turn[scene] ?? -1) + 1; let n = L[k % L.length]; if (n === '~') { L = CASTLE_PROGRAM[time]; const j = A.turn[time] = (A.turn[time] ?? -1) + 1; n = L[j % L.length]; } return n === '*' ? season : n;
+  const A = castleAudio, grow = castleGrowLevel(e ? e.grow : 400), hour = castleScene(e ? { ...e, festival: false, port: false, dist: 2000, sea: false, z: 0 } : null, ''), season = ['haru', 'natsu', 'aki', 'fuyu'][Math.floor((e ? e.stage : 0) / 3)], day = castleDayKey(); if (!A.turn) try { A.turn = JSON.parse(localStorage.getItem(CASTLE_TURNS_KEY)); } catch (x) { /* a device that keeps nothing begins anew */ } if (!A.turn || typeof A.turn !== 'object') A.turn = {};
+  const take = k => { const P = CASTLE_PROGRAM[k] || CASTLE_PROGRAM.hiru, L = Array.isArray(P[0]) ? P[grow] : P, n = L[(A.turn[k] = (Number(A.turn[k] ?? -1) + 1) % 5040) % L.length]; return n === '~' ? take(hour) : n === '*' ? season : n; };
+  let n = ''; if (!A.theme && A.turn.day !== day && ['asa', 'hiru', 'yu'].includes(scene)) { A.turn.day = day; n = 'emaki'; } else { n = take(scene); if (n === A.turn.last) n = take(scene); } A.turn.last = n; try { localStorage.setItem(CASTLE_TURNS_KEY, JSON.stringify(A.turn)); } catch (x) { /* nor is this one kept */ } return n;
 }
+/** a piece that was cut short goes on from there, if one is back soon and in the same place */
+function castleKeepPlace(P) { const s = P.deck.el.currentTime || 0; if (P.t0 && !P.show) castleAudio.kept = { name: P.name, scene: P.scene, at: s, left: (P.deck.el.duration || 0) - s, when: Date.now() }; }
 function castleConduct() {
-  const A = castleAudio, D = A.desk; if (!D || !A.on) return; const now = A.ctx.currentTime, e = castleEar(); if (e) e.hayashi = castleHayashi(now); castleAirTick(D, e, now); castleStreet(D, now); const w = typeof castleView === 'object' && castleView.world; if (w && w.fire && !w.fire.on) w.fire.on = castleBoom; if (!A.banks.gakki || !A.ready) return;
+  const A = castleAudio, D = A.desk; if (!D || !A.on) return; const now = A.ctx.currentTime, e = castleEar(); if (e) e.hayashi = castleHayashi(now); castleAirTick(D, e, now); castleStreet(D, now); const w = typeof castleView === 'object' && castleView.world; if (w && w.fire && !w.fire.on) w.fire.on = castleBoom;
   const want = castleScene(e, A.theme); if (want !== A.want) { A.want = want; A.since = now; } const P = A.piece;
-  if (P) { castlePump(D, P, now + (document.hidden ? 3 : 1.6)); const moved = P.scene !== A.want, sure = A.theme || P.scene === 'emaki' ? .1 : 5; if (moved && now - A.since > sure && (now - P.t0 > 18 || sure < 1)) { castleFadePiece(D, P, sure < 1 ? 1.4 : 3.2); A.piece = null; A.rest = now + (sure < 1 ? .5 : 2.6); } else if (now > P.t0 + P.secs) { castleFadePiece(D, P, 2); A.piece = null; A.rest = now + 6 + Math.random() * 8; } }
-  else if (now > A.rest) { if (!A.theme && castleHayashiDue(e, now)) { A.hayashi = now; A.rest = now + CASTLE_HAYASHI.secs; castleTellPiece(); return; } const name = castleNextPiece(e, A.want); A.piece = castlePerform(D, name, { scene: A.want, grow: castleGrowLevel(e ? e.grow : 400) }); castlePump(D, A.piece, now + 1.6); castleTellPiece(); }
+  if (P) {
+    const show = A.theme || P.show; if (P.scene !== A.want && now - A.since > (show ? .1 : 8) && (show || P.t0 && now - P.t0 > 45)) { if (show) castleKeepPlace(P); castleFadePiece(D, P, show ? 1.4 : 4); A.piece = null; A.rest = now + (show ? .4 : 3); }
+    else if (P.t0 && P.deck.el.ended) { castleClearDeck(P.deck); A.piece = null; A.rest = now + 5 + Math.random() * 7; }
+  } else if (now > A.rest) {
+    if (!A.theme && castleHayashiDue(e, now)) { A.hayashi = now; A.rest = now + CASTLE_HAYASHI.secs; castleTellPiece(); return; }
+    const K = A.kept && A.kept.scene === A.want && A.kept.left > 25 && Date.now() - A.kept.when < 12e5 ? A.kept : null, name = K ? K.name : castleNextPiece(e, A.want); if (!A.theme) A.kept = null; A.piece = castlePerform(D, name, { scene: A.want, from: K ? Math.max(0, K.at - 1.5) : A.theme && CASTLE_SCORES[name].from || 0 });
+  }
 }
 /** the listener asked for something else */
-function castleNextPlease() { const A = castleAudio; if (!A.desk) return; if (A.piece) castleFadePiece(A.desk, A.piece, 1.2); A.piece = null; castleHayashiEnd(A.ctx.currentTime); A.rest = A.ctx.currentTime + .9; }
+function castleNextPlease() { const A = castleAudio; if (!A.desk) return; if (A.piece) castleFadePiece(A.desk, A.piece, 1.2); A.piece = A.kept = null; castleHayashiEnd(A.ctx.currentTime); A.rest = A.ctx.currentTime + .9; }
 /** what is on the stand now, for the small sound box */
-function castleNowPlaying() { const A = castleAudio, P = A.piece; return P ? { ...CASTLE_SCORES[P.name], name: P.name } : A.on && A.ctx && A.ctx.currentTime - A.hayashi < CASTLE_HAYASHI.secs ? { ja: '祭りのお囃子', name: 'hayashi' } : null; }
-function castleTellPiece() { const V = typeof castleView === 'object' && castleView; if (V && V.pop === 'sound' && typeof castlePop === 'function') { castlePop(''); castlePop('sound'); } }
+function castleNowPlaying() { const A = castleAudio, P = A.piece; return P && P.t0 ? { ...CASTLE_SCORES[P.name], name: P.name } : A.on && A.ctx && A.ctx.currentTime - A.hayashi < CASTLE_HAYASHI.secs ? { ja: '祭りのお囃子', name: 'hayashi' } : null; }
+function castleTellPiece() { const n = castleNowPlaying(); if (n && 'mediaSession' in navigator && typeof MediaMetadata === 'function') { navigator.mediaSession.metadata = new MediaMetadata({ title: n.ja, artist: '城下町' }); navigator.mediaSession.setActionHandler('nexttrack', castleNextPlease); } const V = typeof castleView === 'object' && castleView; if (V && V.pop === 'sound' && typeof castlePop === 'function') { castlePop(''); castlePop('sound'); } }
 /** a house that has a sound of its own: [layer, loudness, how clear] */
 const CASTLE_ROOM_AIR = { shibai: ['ichi', .26, 5200], yuya: ['kawa', .20, 3000], yado: ['ichi', .07, 1500], toba: ['ichi', .06, 1300], sakagura: ['kawa', .07, 1400] };
 /** the street goes quiet behind a wall; 'top' is the open gallery of a tower, '' the open air */
@@ -296,6 +236,8 @@ const CASTLE_WOOD = [[1, 1, .075], [2.14, .45, .042], [3.92, .22, .022]], CASTLE
 
 // ==================== EFFECTS ====================
 /** made on the spot, with no recording to wait for: what a hand hears when it touches something */
+/** small phrases that hold their tongue while the orchestra has the word */
+const CASTLE_GIVE_WAY = new Set(['koto', 'kane', 'taiko', 'matsuri']);
 const CASTLE_AT_ONCE = new Set(['osu', 'erabu', 'kettei', 'dekita', 'dame', 'kin']);
 /** a small phrase on the koto, only when its strings are loaded */
 function castleRun(D, t, ms, v, gap, o = {}) { if (!castleAudio.ready) return; const P = castleStage(D, D.fx); ms.forEach((m, i) => castlePluck(D, P, t + i * gap * (1 - .02 * i), { m, v: v * (.7 + .3 * i / ms.length), d: o.d || 1.6 })); setTimeout(() => { P.out.disconnect(); P.send.disconnect(); }, 7000); }
@@ -307,7 +249,11 @@ const CASTLE_EFFECTS = {
   /** settling something: a drum under the hand, a string over it */
   kettei(D, t, o, S) { castleStrike(D, S(0, .22), t, 104, .34, [[1, 1, .26], [1.52, .5, .12], [2.6, .22, .05]], 1.7); castleStrike(D, S(-.1, .30), t + .012, 293.66, .12, CASTLE_STRING); castleStrike(D, S(.1, .30), t + .055, 440, .095, CASTLE_STRING); },
   /** it went well: four steps up, and a small bell */
-  dekita(D, t, o, S) { [587.33, 783.99, 880, 1174.66].forEach((f, i) => castleStrike(D, S(-.2 + .13 * i, .34), t + i * .075, f, .085 + .012 * i, CASTLE_STRING)); castleStrike(D, S(.2, .5), t + .31, 2349.3, .030, CASTLE_BELL); },
+  dekita(D, t, o, S) { if (castleCall(D, t, 'dekita')) return; [587.33, 783.99, 880, 1174.66].forEach((f, i) => castleStrike(D, S(-.2 + .13 * i, .34), t + i * .075, f, .085 + .012 * i, CASTLE_STRING)); castleStrike(D, S(.2, .5), t + .31, 2349.3, .030, CASTLE_BELL); },
+  /** a great work stands. The score is better than ever. Something rare changes hands */
+  taisei(D, t, o, S) { if (!castleCall(D, t, 'taisei')) CASTLE_EFFECTS.taiko(D, t, o, S); },
+  kippo(D, t, o, S) { if (!castleCall(D, t, 'kippo')) CASTLE_EFFECTS.koto(D, t, o, S); },
+  sazukari(D, t, o, S) { if (!castleCall(D, t, 'sazukari')) CASTLE_EFFECTS.dekita(D, t, o, S); },
   /** not now: two soft knocks, the second lower. Nobody is being told off */
   dame(D, t, o, S) { castleStrike(D, S(0, .16), t, 176, .20, [[1, 1, .12], [1.6, .35, .06]], 1.25); castleStrike(D, S(0, .16), t + .125, 139, .17, [[1, 1, .16], [1.6, .3, .07]], 1.2); },
   /** gold leaf and coins arriving, one light touch after another */
@@ -325,7 +271,11 @@ const CASTLE_EFFECTS = {
   fune(D, t, o, S) { castleHit(D, S(-.2, .3), 'kishi', t, .22); castleHit(D, S(0, .5), 'don1', t + .25, .50); castleHit(D, S(0, .5), 'don2', t + 1.05, .34); castleHit(D, S(0, .5), 'don1', t + 1.45, .46); castleHit(D, S(.3, .8), 'hora1', t + 1.9, .15, { rate: 1.06 }); },
   koe(D, t, o, S) { castleRun(D, t, Math.random() < .5 ? [69, 74] : [71, 76], .26, .09, { d: .9 }); castleHit(D, S(.1, .2), 'wood2', t, .05, { rate: 1.2 }); },
   matsuri(D, t, o, S) { const d = S(0, .4), k = S(.3, .3); [[0, .62], [.36, .40], [.54, .64], [1.08, .48], [1.26, .48], [1.44, .72]].forEach(([u, v], i) => castleHit(D, d, i & 1 ? 'don2' : 'don1', t + u, v)); [.18, .72, .90].forEach(u => castleHit(D, k, 'wood1', t + u, .16)); castleHit(D, S(-.2, .5), 'suzu', t + 1.44, .26); castleRun(D, t + 1.5, [62, 64, 67, 69, 71, 74, 76, 79, 81], .50, .05); },
-  hayauma(D, t, o, S) { for (let i = 0; i < 9; i++) for (const [u, k] of [[0, .8], [.11, .6], [.21, 1]]) castleHit(D, S(-.7 + i * .09, .2), 'hizume' + (1 + (i * 3 + Math.round(u * 10)) % 3), t + i * .40 + u, (.07 + .035 * i) * k, { rate: 1 + .06 * Math.random(), cut: 900 + 420 * i }); for (let i = 0; i < 9; i++) castleHit(D, S(-.6 + i * .08, .3), 'suzu1', t + i * .40, .02 + .012 * i); castleHit(D, S(0, .5), 'don1', t + 3.75, .6); castleHit(D, S(.1, .6), 'kane2', t + 3.8, .26, { rate: .9654 }); castleRun(D, t + 3.9, [62, 66, 69, 74, 78, 81], .50, .075); },
+  /** the ride in js/castle/courier.js: he comes, is past after 2.6 s and gallops off towards the castle */
+  hayauma(D, t, o, S) {
+    for (let i = 0; i < 20; i++) { const u = i * .344, near = u < 2.6 ? .13 + .87 * (u / 2.6) ** 2.4 : u < 3.1 ? .92 : .92 * Math.exp((3.1 - u) / 2), pan = u < 2.6 ? -.10 - .55 * (u / 2.6) ** 3 : .05; for (const [d, k] of [[0, .8], [.095, .6], [.18, 1]]) castleHit(D, S(pan, .34 - .22 * near), 'hizume' + (1 + (i * 3 + Math.round(d * 20)) % 3), t + u + d, .38 * near * k, { rate: 1 + .06 * Math.random(), cut: 700 + 3900 * near }); castleHit(D, S(pan, .4), 'suzu1', t + u, .12 * near); }
+    castleHit(D, S(0, .5), 'don1', t + 4.7, .6); castleHit(D, S(.1, .6), 'kane2', t + 4.75, .26, { rate: .9654 }); castleRun(D, t + 4.9, [62, 66, 69, 74, 78, 81], .50, .075);
+  },
   /** straw sandals on trodden earth: under the music, but there */
   ashi(D, t, o, S) { if (o.wade) { const s = S(o.left ? -.14 : .14, .10), k = (o.run ? 1.35 : 1) * (.8 + .4 * Math.random()); castleHiss(D, s, t, { d: .26, f: 520, g: 1500 + 500 * Math.random(), q: .7, v: .085 * k, a: .035 }); castleHiss(D, s, t + .12, { d: .20, f: 2300, g: 900, q: 1.4, v: .040 * k, a: .02 }); castleHit(D, s, 'ni', t + .02, .07 * k, { rate: .8, cut: 420 }); return; } if (o.floor) { const s = S(o.left ? -.08 : .08, .16); castleHit(D, s, 'ni', t, (o.run ? .20 : .12) * (.8 + .4 * Math.random()), { rate: 1.05 + .2 * Math.random(), cut: 460 }); castleHit(D, s, 'kami' + (1 + Math.floor(Math.random() * 3)), t, .07, { rate: .66, cut: 1500 }); return; } const s = S(o.left ? -.12 : .12, .04), v = o.run ? .30 : .21; castleHit(D, s, 'kami' + (1 + Math.floor(Math.random() * 3)), t, v * (.8 + .4 * Math.random()), { rate: .58 + .12 * Math.random(), cut: o.run ? 1300 : 950 }); castleHit(D, s, 'ni', t, v * .35, { rate: 1.5 + .2 * Math.random(), cut: 420 }); },
   hanabi() {},
@@ -336,6 +286,8 @@ const CASTLE_EFFECTS = {
   noren(D, t, o, S) { castleHiss(D, S(.1, .14), t, { d: .34, f: 900, g: 420, q: .5, v: .10, a: .07 }); castleHiss(D, S(-.15, .14), t + .16, { d: .30, f: 700, g: 1100, q: .5, v: .06, a: .10 }); castleHit(D, S(0, .1), 'kami2', t + .05, .16, { rate: .72, cut: 2200 }); },
   kami(D, t, o, S) { [[0, .92, .50], [.07, .74, .42], [.17, 1.1, .34]].forEach(([u, r, v], i) => castleHit(D, S(i * .25 - .25, .1), 'kami' + (1 + i), t + u, v, { rate: r })); castleHiss(D, S(0, .1), t, { d: .28, f: 2600, g: 1500, q: .6, v: .05, a: .05 }); },
   /** gone, and there: a breath of wind and one small drum */
+  /* a hawk leaves the arm: two or three beats of broad wings, then her voice once, higher and shorter than a kite's */
+  taka(D, t, o, S) { [0, .24, .47].forEach((u, i) => castleHiss(D, S(-.1 + .2 * i, .12), t + u, { d: .20, f: 300, g: 900, q: .6, v: .20 - .045 * i, a: .05 })); castleHit(D, S(.15, .5), Math.random() < .5 ? 'tobi1' : 'tobi2', t + .62, .30, { rate: 1.16, secs: 1.25 }); },
   tobu(D, t, o, S) { castleHiss(D, S(-.2, .3), t, { d: .42, f: 420, g: 1500, q: .7, v: .16, a: .16 }); castleHit(D, S(.1, .45), 'don2', t + .30, .30, { rate: 1.18 }); castleHit(D, S(.1, .5), 'suzu1', t + .34, .08); },
   /** a sliding door: the rattle along its groove, then wood on wood */
   to(D, t, o, S) { const s = S(.05, .22); castleHiss(D, s, t, { d: .36, f: 380, g: 900, v: .13, a: .05, beat: 36, slow: 21 }); castleHit(D, s, 'ni', t + .33, .26, { rate: 1.45, cut: 900 }); castleHit(D, s, 'wood2', t + .345, .10, { rate: .72 }); },
@@ -378,23 +330,33 @@ function castleBoom(delay, kind, r, x = 40, z = 1120) {
 /** kind: a name from CASTLE_EFFECTS */
 async function castleSound(kind, o = {}) {
   const A = castleAudio, ct = state.castleTown; if (!ct || !ct.soundOn || !(ct.volume > 0) || !CASTLE_EFFECTS[kind] || typeof window === 'undefined' || !(window.AudioContext || window.webkitAudioContext)) return; castleOpenDesk(); castleSetVolume(ct); if (!CASTLE_AT_ONCE.has(kind) && !await castleBank('oto')) return; if (A.ctx.state !== 'running') { await Promise.race([A.ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 400))]); if (A.ctx.state !== 'running') return; }
-  const D = A.desk, seats = [], S = (pan, wet) => { const s = castleSeat(D, D.fx, D.send, pan, wet); seats.push(s); return s; }; CASTLE_EFFECTS[kind](D, A.ctx.currentTime + .02, o, S); setTimeout(() => { for (const s of seats) s.seat.disconnect(); if (!A.on) A.ctx.suspend(); }, 14000);
+  if (CASTLE_GIVE_WAY.has(kind) && A.ctx.currentTime < (A.calling || 0)) return; const D = A.desk, seats = [], S = (pan, wet) => { const s = castleSeat(D, D.fx, D.send, pan, wet); seats.push(s); return s; }; CASTLE_EFFECTS[kind](D, A.ctx.currentTime + .02, o, S); setTimeout(() => { for (const s of seats) s.seat.disconnect(); if (!A.on) A.ctx.suspend(); }, 14000);
 }
 
 // ==================== ON AND OFF ====================
 function castleOpenDesk() {
   const A = castleAudio; if (A.desk) return; A.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'balanced' }); A.desk = castleDesk(A.ctx); A.desk.master.gain.value = 0;
-  for (const k of ['pointerdown', 'keydown']) window.addEventListener(k, () => { if (A.on && A.ctx.state === 'suspended' && !document.hidden) A.ctx.resume(); }, { passive: true }); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (A.on) A.ctx.suspend(); } else if (A.on) A.ctx.resume(); });
+  for (const k of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(k, () => { if (!A.on) return; castleBless(); if (A.ctx.state === 'suspended' && !document.hidden) A.ctx.resume(); }, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!A.on) return; const P = A.piece, el = P && P.t0 ? P.deck.el : null; if (document.hidden) { A.ctx.suspend(); if (el) el.pause(); } else { A.ctx.resume(); if (el) el.play().catch(() => {}); } });
 }
-function castleSetVolume(ct) { const A = castleAudio; A.vol = ct.soundOn ? Math.pow(Math.min(1, Math.max(0, Number(ct.volume) || 0)), 1.5) * 1.5 : 0; if (A.desk) A.desk.master.gain.setTargetAtTime(A.vol, A.ctx.currentTime, .08); if (A.on && A.vol > 0 && !A.timer) startCastleMusic(ct); }
+/** a fader stands at .7 until it is moved, and there it changes nothing */
+const castleLoud = v => Math.pow(Math.min(1, Math.max(0, Number(v ?? .7) || 0)) / .7, 1.5);
+function castleSetVolume(ct) { const A = castleAudio, D = A.desk; A.vol = ct.soundOn ? castleLoud(ct.volume) * .88 : 0; if (D) { const to = (g, v) => g.gain.setTargetAtTime(v, A.ctx.currentTime, .08); to(D.master, A.vol); for (const [k, L] of Object.entries(D.faders)) for (const g of L) to(g, castleLoud(ct[k])); } if (A.on && A.vol > 0 && !A.timer) startCastleMusic(ct); }
 async function startCastleMusic(ct) {
-  const A = castleAudio; A.on = true; if (typeof window === 'undefined' || !(window.AudioContext || window.webkitAudioContext) || !ct.soundOn) return; castleOpenDesk(); const going = A.timer; A.timer ||= setInterval(castleConduct, 250); castleSetVolume(ct); A.ctx.resume().catch(() => {}); if (going) return; A.rest = A.ctx.currentTime + 1.2; A.want = ''; A.hayashi = Math.max(A.hayashi, A.ctx.currentTime + 60 - CASTLE_HAYASHI.every);
-  if (!await castleBank('oto')) return; A.ready = await castleBank('gakki'); A.rest = Math.max(A.rest, A.ctx.currentTime + .3); A.airReady = await castleBank('keshiki');
+  const A = castleAudio; A.on = true; if (typeof window === 'undefined' || !(window.AudioContext || window.webkitAudioContext) || !ct.soundOn) return; castleOpenDesk(); const going = A.timer; A.timer ||= setInterval(castleConduct, 250); castleSetVolume(ct); A.ctx.resume().catch(() => {}); castleBless(); if (going) return; A.rest = A.ctx.currentTime + 1.2; A.want = ''; A.hayashi = Math.max(A.hayashi, A.ctx.currentTime + 60 - CASTLE_HAYASHI.every);
+  if (!await castleBank('oto')) return; A.airReady = await castleBank('keshiki'); A.ready = await castleBank('gakki'); await castleBank('iwai');
 }
 function stopCastleMusic() {
-  const A = castleAudio; A.on = false; A.theme = ''; A.room = ''; clearInterval(A.timer); A.timer = 0; if (!A.desk) return; const t = A.ctx.currentTime; if (A.piece) castleFadePiece(A.desk, A.piece, .8); A.piece = null; castleHayashiEnd(t); for (const n in A.loops) { const q = A.loops[n]; q.g.gain.setTargetAtTime(0, t, .2); setTimeout(() => { q.src.stop(); q.p.disconnect(); }, 1200); } A.loops = {}; A.calls = {}; if (A.street) { for (const q of A.street.seats.values()) { q.P.out.disconnect(); q.P.send.disconnect(); q.l.disconnect(); } A.street = null; A.desk.street.gain.setTargetAtTime(1, t, .1); } setTimeout(() => { if (!A.on) A.ctx.suspend(); }, 1600);
+  const A = castleAudio; A.on = false; A.theme = ''; A.room = ''; clearInterval(A.timer); A.timer = 0; if (!A.desk) return; const t = A.ctx.currentTime; if (A.piece) { castleKeepPlace(A.piece); castleFadePiece(A.desk, A.piece, .8); } A.piece = null; castleHayashiEnd(t); for (const n in A.loops) { const q = A.loops[n]; q.g.gain.setTargetAtTime(0, t, .2); setTimeout(() => { q.src.stop(); q.p.disconnect(); }, 1200); } A.loops = {}; A.calls = {}; if (A.street) { for (const q of A.street.seats.values()) { q.P.out.disconnect(); q.P.send.disconnect(); q.l.disconnect(); } A.street = null; A.desk.street.gain.setTargetAtTime(1, t, .1); } setTimeout(() => { if (!A.on) A.ctx.suspend(); }, 1600);
 }
 /** 'emaki' while the picture scroll unrolls, '' to go back to the town */
 function castleTheme(name) { const A = castleAudio; A.theme = name || ''; A.want = ''; if (A.ctx) { castleHayashiEnd(A.ctx.currentTime); A.rest = Math.min(A.rest, A.ctx.currentTime + .6); } }
+/** Somebody speaks, in front of everything else, at the loudness of the town: a player (js/30) for the voice that is coming. A child's runs faster and higher */
+function castleVoice(sampleRate, child) {
+  const A = castleAudio; castleOpenDesk(); if (A.ctx.state !== 'running') A.ctx.resume().catch(() => {}); castleQuiet(); const g = A.ctx.createGain(); g.gain.value = .95; g.connect(A.desk.faders.townVol[0]);
+  const P = voicePlayer({ ctx: A.ctx, out: g, sampleRate: Math.round(sampleRate * (child ? 1.16 : 1)), alive: () => A.voice === P, onFirstAudio: () => castleDuck(true), onComplete: () => { if (A.voice === P) castleQuiet(); } }); return A.voice = P;
+}
+/** whoever speaks falls silent, and the music comes back */
+function castleQuiet() { const A = castleAudio, P = A.voice; A.voice = null; if (P) P.stop(); castleDuck(false); }
 /** step back while a voice reads English aloud */
 function castleDuck(on) { const A = castleAudio; if (!A.desk || A.duck === Boolean(on)) return; A.duck = Boolean(on); const t = A.ctx.currentTime; for (const [b, v] of [[A.desk.music, .28], [A.desk.air, .45], [A.desk.send, .4]]) b.gain.setTargetAtTime(on ? v : 1, t, on ? .12 : .6); }

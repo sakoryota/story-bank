@@ -9,8 +9,9 @@ export function jsonResponse(body, status, headers = {}) {
   });
 }
 
-export function messageResponse(message, status, corsHeaders = {}) {
-  return jsonResponse({ error: { message } }, status, corsHeaders);
+// retryable: whether the page may ask again by itself. Left out when the status already says so.
+export function messageResponse(message, status, corsHeaders = {}, retryable) {
+  return jsonResponse({ error: retryable === undefined ? { message } : { message, retryable } }, status, corsHeaders);
 }
 
 export function hasTextParts(value) {

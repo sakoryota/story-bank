@@ -24,7 +24,7 @@ let ready;
 /** the world, before any town has been put on it. w.run(seconds, frames) lets time pass, sixty frames to the second unless fewer will do */
 export async function openWorld() {
   if (!ready) { const G = globalThis, quiet = () => {}; Object.assign(G, { OffscreenCanvas: Sheet, addEventListener: quiet, removeEventListener: quiet, matchMedia: () => ({ matches: false, addEventListener: quiet }), devicePixelRatio: 1, innerWidth: 1280, innerHeight: 800, requestAnimationFrame: () => 0, cancelAnimationFrame: quiet }); G.document ||= { createElement: () => new Sheet(), createElementNS: () => new Sheet(), addEventListener: quiet, hidden: false }; G.window ||= G; }
-  const [{ World }, { THREE, Engine }, { Ground }, { Flora }, { shape }] = ready ||= await Promise.all(['main', 'engine', 'ground', 'flora', 'models'].map(f => import(`../js/castle/${f}.js`)));
+  const [{ World }, { THREE, Engine }, { Ground }, { Flora }, { shape, features }] = ready ||= await Promise.all(['main', 'engine', 'ground', 'flora', 'models'].map(f => import(`../js/castle/${f}.js`)));
   class Blind extends Engine { bakeEnv() { this.envDirty = false; } pass() {} renderShadows() {} }
   class Trees extends Flora { bake() {} }
   const canvas = new Sheet(1280, 800), E = new Blind(canvas, { noise: null }); for (const k of ['render', 'clear', 'setRenderTarget', 'setSize']) E.R[k] = () => {};
@@ -32,7 +32,7 @@ export async function openWorld() {
   const mat = new THREE.RawShaderMaterial(), blank = () => { const g = new THREE.BufferGeometry(); for (const k of ['aPos', 'aNrm', 'aUv', 'aMat']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(12), 4)); g.setIndex([0, 1, 2]); g.userData.solid = Infinity; return g; };
   /* the near shape of whatever stands about is the real one, since that is what stops one's feet; people and distant shapes are a triangle each */
   const geo = {}; for (const [M, f] of [[man.models, 'models.bin.gz'], [rooms.models, 'rooms.bin.gz']]) for (const [k, m] of Object.entries(M)) { m.mat = m.solid = m.smat = mat; m.cmat = m.pmat = () => mat; const L = geo[k] = m.lod.map(blank); if (!m.person) Object.defineProperty(L, 0, { configurable: true, get() { const g = shape(m, m.lod[0], pack(f)) || blank(); Object.defineProperty(L, 0, { value: g }); return g; } }); } Object.assign(man.models, rooms.models);
-  const L = { man, pal: Object.fromEntries(man.palNames.map((k, i) => [k, i])), geo, uniforms: { uPal: { value: man.palette.map(() => new THREE.Vector3()) } }, rooms: true, more: async () => {} };
+  const L = { man, kao: features(unpack('kao.bin.gz'))[0], pal: Object.fromEntries(man.palNames.map((k, i) => [k, i])), geo, uniforms: { uPal: { value: man.palette.map(() => new THREE.Vector3()) } }, rooms: true, more: async () => {} };
   const w = new World(E, canvas, new Ground(E, json('world.json'), unpack('terrain.bin.gz'), ...skins(8, 4)), new Trees(E, trees, unpack('trees.bin.gz'), ...skins(trees.layers.length, 4), trees.layers.length), L);
   w.running = true; w.now = 1000; w.run = (secs, fps = 60) => { for (let i = 0, n = Math.round(secs * fps); i < n; i++) { w.poke(1); w.step(w.now += 1000 / fps); } return w; }; return w;
 }

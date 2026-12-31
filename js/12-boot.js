@@ -15,10 +15,11 @@ function bootAppWithPayload(payload, passphrase = null) {
   state.langMode = (saved && (saved.langMode === 'en' || saved.langMode === 'bilingual')) ? saved.langMode : 'bilingual';
   state.ttsRate = (saved && typeof saved.ttsRate === 'number' && TTS_RATES.includes(saved.ttsRate)) ? saved.ttsRate : 0.95;
   state.ttsVoice = (saved && typeof saved.ttsVoice === 'string' && TTS_VOICES.some(v => v.id === saved.ttsVoice)) ? saved.ttsVoice : 'Charon';
-  state.ttsEngine = (saved && (saved.ttsEngine === 'local' || saved.ttsEngine === 'cloud')) ? saved.ttsEngine : 'local';
+  state.ttsEngine = ttsEngineOf(saved && saved.ttsEngine);
   state.rnnoiseOn = (saved && typeof saved.rnnoiseOn === 'boolean') ? saved.rnnoiseOn : true;
   state.ttsShadowMode = Boolean(saved && saved.ttsShadowMode);
   state.drillMicOn = (saved && typeof saved.drillMicOn === 'boolean') ? saved.drillMicOn : true;
+  state.drillAid = drillAidOf(saved);
   state.vaultSyncedAt = (saved && saved.vaultSyncedAt) ? saved.vaultSyncedAt : 0;
 
   const hasNewerVault = Boolean(VAULT_UPDATED_AT && saved && VAULT_UPDATED_AT > (saved.vaultSyncedAt || 0));
@@ -312,6 +313,7 @@ document.getElementById('unlock-form').addEventListener('submit', async (e) => {
     });
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
+  if (window.SB_DEMO) { startDemo(window.SB_DEMO); return; }
   let remembered = null;
   try { remembered = localStorage.getItem(VAULT_REMEMBER_KEY); } catch (e) {}
   if (remembered) {

@@ -17,6 +17,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>
+    // ?demo=1 opens the app with made-up stories (js/35-demo.js). Such a page has a store of its own, which is gone when it closes: a visitor cannot touch anybody's real practice.
+    (function (q) {
+      if (!q.has('demo')) return;
+      var m = new Map();
+      window.SB_DEMO = q;
+      Object.defineProperty(window, 'localStorage', { value: { getItem: function (k) { return m.has(String(k)) ? m.get(String(k)) : null; }, setItem: function (k, v) { m.set(String(k), String(v)); }, removeItem: function (k) { m.delete(String(k)); }, clear: function () { m.clear(); }, key: function (i) { return Array.from(m.keys())[i] || null; }, get length() { return m.size; } } });
+    })(new URLSearchParams(location.search));
+  </script>
+  <script>
     (function () {
       try {
         var saved = localStorage.getItem('story_bank_theme_v1');
@@ -137,7 +146,7 @@
               <path d="M50.5 23.8C50.5 22.1 48.9 20.9 47.3 21.4L34.7 25.1C33.7 25.4 33 26.3 33 27.4V47.6C33 48.3 33.7 48.8 34.4 48.6L48.3 44.4C49.6 44 50.5 42.8 50.5 41.4V23.8Z" fill="url(#sb-hdr-right)"/>
               <path d="M32 10.2C32.4 13.8 33.8 15.5 37 16.1C33.8 16.7 32.4 18.4 32 22C31.6 18.4 30.2 16.7 27 16.1C30.2 15.5 31.6 13.8 32 10.2Z" fill="url(#sb-hdr-spark)"/>
             </svg>
-            <span class="truncate text-[15px] font-semibold leading-none tracking-[-0.022em] ink-primary">Story Bank</span>
+            <span class="header-name whitespace-nowrap text-[15px] font-semibold leading-none tracking-[-0.022em] ink-primary">Story Bank</span>
           </div>
           <span id="mastery-pill" class="tabular hidden whitespace-nowrap text-xs font-medium ink-muted sm:inline">0 / 14</span>
           <span id="loop-burned-pill" class="hidden rounded-full px-2 py-0.5 text-xs font-semibold" style="background-color: var(--amber-soft); color: var(--amber);"></span>
@@ -317,7 +326,7 @@
 
       <!-- ==================== VIEW 2: UNIFIED BLIND DRILL & TMAY STUDIO ==================== -->
       <section id="view-practice" class="hidden space-y-5">
-        <div class="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3">
+        <div id="practice-modes" class="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3">
           <div class="surface-subtle inline-flex rounded-xl p-1 text-xs font-semibold">
             <button id="pmode-drill" data-pmode="drill" class="pmode-btn tab-pill-active rounded-lg px-3.5 py-2 transition">Blind Drill</button>
             <button id="pmode-mock" data-pmode="mock" class="pmode-btn tab-pill-idle rounded-lg px-3.5 py-2 transition">Live Mock</button>
@@ -389,15 +398,21 @@
               <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span id="pacer-status-note" class="ink-muted">Pick a story mentally in 3s, then speak out loud in English.</span>
                 <div id="pacer-mini-controls" class="hidden items-center gap-3">
-                  <button id="drill-peek-spine-btn" type="button" class="font-semibold ink-primary hover:underline">Peek 3 Beats</button>
                   <button id="pacer-pause-btn" type="button" class="font-semibold ink-secondary hover:underline">Pause</button>
                   <button id="pacer-reset-btn" type="button" class="font-semibold ink-secondary hover:underline">Reset</button>
                 </div>
               </div>
             </div>
 
-            <!-- Non-destructive Peek 3 Beats Strip while speaking -->
-            <div id="drill-peek-spine-box" class="surface-subtle mt-3 hidden rounded-xl border p-3.5 text-xs space-y-1.5"></div>
+            <!-- A hand while speaking: the next line when stuck, the beats, or the whole script (js/32) -->
+            <div id="drill-aid" class="mt-5 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span id="drill-aid-label" class="text-xs font-medium ink-secondary"></span>
+                <div id="drill-aid-kinds" class="surface-subtle flex rounded-xl border p-1" role="group" aria-labelledby="drill-aid-label"></div>
+              </div>
+              <p id="drill-aid-note" class="text-xs ink-muted"></p>
+            </div>
+            <div id="drill-prompter" class="prompter surface-subtle mt-3 hidden rounded-xl border"></div>
 
             <!-- Unified Primary Practice Actions (1 CTA + Mic Coach Toggle) -->
             <div id="drill-primary-actions" class="mt-6 flex flex-wrap items-center gap-2.5">
@@ -414,7 +429,7 @@
             </div>
 
             <!-- Active Recording Bar in Drill -->
-            <div id="drill-recording-bar" class="surface-subtle mt-4 hidden flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs">
+            <div id="drill-recording-bar" class="surface-subtle sticky z-10 mt-4 hidden flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs">
               <div class="flex items-center gap-2 font-semibold ink-primary">
                 <span class="rec-dot"></span>
                 <span>Recording</span>
@@ -442,6 +457,8 @@
                   <button id="reveal-edit-btn" type="button" class="btn-ghost h-9 rounded-lg px-3 text-xs font-medium">Open Card</button>
                 </div>
               </div>
+
+              <div id="drill-stuck" class="surface-subtle hidden space-y-2.5 rounded-xl border p-4"></div>
 
               <!-- AI Speech Coach Result (Top of Reveal so score/loading is immediately visible) -->
               <div id="drill-speech-panel" class="space-y-2.5"></div>
@@ -493,10 +510,11 @@
                   <button data-rate="1" class="rate-btn btn-ghost h-11 rounded-xl">2 · Solid (1d)</button>
                   <button data-rate="2" class="rate-btn btn-primary h-11 rounded-xl">3 · Locked (3d+)</button>
                 </div>
+                <p id="drill-rate-note" class="mt-2 text-xs ink-muted empty:hidden"></p>
               </div>
             </div>
           </article>
-          <p class="kbd-hint text-center text-xs ink-muted">Space: start / stop · H: LP hint · P: pause · S: script · 1 / 2 / 3: rate · ⌘K: jump</p>
+          <p id="drill-keys" class="kbd-hint text-center text-xs ink-muted"></p>
         </div>
 
         <!-- SUB-VIEW 2M: v20 IMMERSIVE VR INTERVIEW STUDIO (GREEN ROOM + COMMITTEE DEBRIEF) -->
@@ -716,6 +734,7 @@
                 </div>
                 <p id="health-summary" class="text-xs leading-relaxed ink-secondary sm:text-sm">連続面接でのSituation重複・5秒イメージ湧きやすさ・「I」オーナーシップ・16 LPの穴を一括診断します。</p>
                 <div id="health-meta-line" class="text-[11px] ink-muted"></div>
+                <div id="health-gold" class="tabular text-xs font-semibold" style="color: var(--amber);"></div>
               </div>
             </div>
             <div class="flex shrink-0 flex-col items-stretch gap-1.5 sm:items-end">
@@ -936,7 +955,7 @@
         <!-- TAB 2: POWER EDITOR (AUTO-SAVING LP ANGLES + ADD LP + QUICK PASTE) -->
         <form id="dpanel-edit" class="safe-bottom hidden space-y-4">
           <div class="surface-subtle sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs shadow-sm">
-            <span id="edit-word-stats" class="tabular font-medium ink-secondary">0 words · ~0:00</span>
+            <span class="min-w-0"><span id="edit-word-stats" class="tabular block font-medium ink-secondary">0 words · ~0:00</span><span id="edit-gold" class="tabular mt-0.5 block font-semibold" style="color: var(--amber);"></span></span>
             <button type="submit" class="btn-primary h-9 rounded-lg px-4 text-xs font-semibold">Save Changes</button>
           </div>
           <div class="grid gap-3 sm:grid-cols-3">
@@ -1145,19 +1164,18 @@
           </div>
         </div>
 
-        <!-- On-Device C++/Wasm Acceleration ($0 Cost · 0ms I/O) -->
+        <!-- The voice that reads aloud, and the microphone -->
         <div id="local-wasm-panel" class="surface-subtle space-y-2.5 rounded-2xl border p-3.5">
           <div class="flex items-center justify-between gap-2">
-            <span class="font-bold ink-primary">On-Device C++/WASM Engines</span>
-            <span class="pillar-olive-chip rounded-full border px-2 py-0.5 text-[10px] font-semibold">$0 · 0ms I/O</span>
+            <span class="font-bold ink-primary">Voice &amp; Microphone</span>
           </div>
-          <p id="local-tts-status-text" class="text-[11px] leading-relaxed ink-secondary">On-device Kokoro-82M neural voice ($0). Auto-downloads once (~86MB) on first Play or tap Preload.</p>
+          <p id="local-tts-status-text" class="text-[11px] leading-relaxed ink-secondary">A natural American voice by Gemini. Each text is made once and then stays on this device.</p>
           <div class="grid grid-cols-2 gap-2">
-            <button id="tts-engine-toggle-btn" type="button" class="btn-ghost h-9 rounded-xl px-2.5 text-[11px] font-semibold">Engine: Local WASM ($0)</button>
-            <button id="local-tts-preload-btn" type="button" class="btn-primary h-9 rounded-xl px-2.5 text-[11px] font-semibold">Preload Local Voice ($0)</button>
+            <button id="tts-engine-toggle-btn" type="button" class="btn-ghost h-9 rounded-xl px-2.5 text-[11px] font-semibold">Voice: Natural</button>
+            <button id="local-tts-preload-btn" type="button" class="btn-ghost h-9 rounded-xl px-2.5 text-[11px] font-semibold">Get offline voice (86 MB)</button>
           </div>
           <button id="rnnoise-toggle-btn" type="button" class="btn-ghost flex h-9 w-full items-center justify-between rounded-xl px-3 text-[11px] font-semibold">
-            <span>Studio Mic Denoise (RNNoise C/WASM)</span>
+            <span>Quiet background noise in recordings</span>
             <span id="rnnoise-toggle-label" style="color: var(--ready);">On</span>
           </button>
         </div>
@@ -1232,7 +1250,7 @@
       </div>
       <div class="flex shrink-0 items-center gap-1.5">
         <button id="vr-btn-cc" type="button" class="vr-glass-light h-8 rounded-full px-2.5 text-[11px] font-semibold text-white transition" title="Toggle live captions">CC</button>
-        <button id="vr-btn-peek" type="button" class="vr-glass-light h-8 rounded-full px-2.5 text-[11px] font-semibold text-white transition" title="1.5s emergency glance at matching Story Spine">Peek</button>
+        <button id="vr-btn-peek" type="button" class="vr-glass-light h-8 rounded-full px-2.5 text-[11px] font-semibold text-white transition" title="Show the beats and the script of a story that fits (H)">Peek</button>
         <button id="vr-btn-feed" type="button" class="vr-glass-light h-8 rounded-full px-2.5 text-[11px] font-semibold text-white transition" title="Show conversation transcript">Log</button>
         <button id="vr-btn-hud" type="button" class="vr-glass-light h-8 rounded-full px-2.5 text-[11px] font-semibold text-white transition" title="Pure Immersion (hide HUD)">HUD</button>
       </div>
@@ -1272,7 +1290,7 @@
       <!-- Subtle On-Device C++/Wasm Non-Verbal & Vocal Delivery HUD Pill -->
       <div id="vr-delivery-hud" class="vr-hud-el vr-glass mt-2.5 hidden items-center gap-2 rounded-full px-3.5 py-1 text-[11px] font-semibold text-white/90"></div>
 
-      <!-- Emergency 1.5s Story Spine Peek Overlay -->
+      <!-- The bones and the script of a story that fits, until Peek is pressed again -->
       <div id="vr-spine-peek-box" class="vr-glass absolute inset-x-4 top-4 z-30 mx-auto hidden max-w-lg rounded-2xl p-4 text-left text-xs text-white shadow-2xl"></div>
 
       <!-- Floating Self-Camera PiP (Local-Only) -->
@@ -1460,6 +1478,14 @@
   <script defer src="./js/25-castle-play.js"></script>
   <script defer src="./js/26-castle-map.js"></script>
   <script defer src="./js/27-castle-feel.js"></script>
+  <script defer src="./js/28-ai-patience.js"></script>
+  <script defer src="./js/29-voice.js"></script>
+  <script defer src="./js/30-voice-player.js"></script>
+  <script defer src="./js/31-castle-powers.js"></script>
+  <script defer src="./js/32-prompter.js"></script>
+  <script defer src="./js/33-text-work.js"></script>
+  <script defer src="./js/34-castle-dogu.js"></script>
+  <script defer src="./js/35-demo.js"></script>
   <script defer src="./js/12-boot.js"></script>
 </body>
 </html>
