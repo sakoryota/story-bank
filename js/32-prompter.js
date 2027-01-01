@@ -32,7 +32,7 @@ function prompterLines(story, bones = false) {
 }
 
 /** a prompter at the start of an answer */
-const newPrompter = (lines, aid) => ({ lines, aid, from: { line: 0, spoken: 0 }, spoken: 0, since: 9, quiet: 0, back: 0, levels: [], shown: '', stuck: [] });
+const newPrompter = (lines, aid) => ({ lines, aid, from: { line: 0, spoken: 0 }, spoken: 0, since: 9, quiet: 0, back: 0, levels: [], shown: '', stuck: [], helped: aid !== 'stuck' });
 
 /** the line one is about to say, reckoned from the seconds of voice since the last line that is known for certain */
 function prompterAt(p) {
@@ -47,7 +47,7 @@ function prompterPoint(p, line) { p.from = { line: Math.max(0, Math.min(p.lines.
 /** show the next line: 'quiet' when silence called it, 'asked' when a key or a press did, and then it stays until it is sent away */
 function prompterShow(p, why) {
   if (!p.lines.length) return false;
-  prompterPoint(p, prompterAt(p)); p.shown = why;
+  prompterPoint(p, prompterAt(p)); p.shown = why; p.helped = true;
   const line = p.lines[p.from.line]; if (p.aid === 'stuck' && !p.stuck.includes(line.text)) p.stuck.push(line.text);
   return true;
 }
@@ -71,7 +71,7 @@ function prompterHears(p, samples, rate) {
 let prompter = null; // the one that is running, while somebody answers in the blind drill
 
 const drillAidOf = saved => (saved && Object.hasOwn(DRILL_AIDS, saved.drillAid) ? saved.drillAid : 'stuck');
-const inDrillAnswer = () => state.view === 'practice' && state.practiceMode === 'drill' && state.drillPhase === 'speak';
+const inDrillAnswer = () => drillOnStage() && state.drillPhase === 'speak';
 
 /** it runs exactly as long as somebody is answering, and meanwhile the screen holds what the answer needs and nothing else */
 function syncPrompter() {
@@ -97,7 +97,7 @@ function prompterListens(p) {
 }
 function stopPrompter() {
   if (!prompter) return;
-  clearInterval(prompter.timer);
+  clearInterval(prompter.timer); state.drillHelped = prompter.helped;
   if (prompter.stuck.length) state.drillStuck = { id: state.currentPromptId, storyId: prompter.storyId, lines: prompter.stuck };
   prompter = null; renderPrompter();
 }
@@ -107,7 +107,7 @@ function setDrillAid(aid) {
   const p = prompter; state.drillAid = aid; savePersisted({ skipCloudSync: true });
   if (p && p.aid !== aid) {
     const bones = aid === 'beats', done = prompterAt(p) / Math.max(1, p.lines.length), lines = prompterLines(getStoryById(p.storyId), bones);
-    const same = bones === (p.aid === 'beats'); Object.assign(p, { aid, lines, shown: '' }); prompterPoint(p, same ? prompterAt(p) : Math.floor(done * lines.length));
+    const same = bones === (p.aid === 'beats'); Object.assign(p, { aid, lines, shown: '', helped: p.helped || aid !== 'stuck' }); prompterPoint(p, same ? prompterAt(p) : Math.floor(done * lines.length));
   }
   renderDrillAids(); renderPrompter();
 }
@@ -121,7 +121,7 @@ function askPrompter() {
 function movePrompter(by) {
   const p = prompter; if (!p || !p.lines.length) return;
   const now = p.aid === 'stuck' && p.shown === 'quiet' ? p.from.line : prompterAt(p); prompterPoint(p, now + by);
-  if (p.aid === 'stuck') p.shown = 'asked';
+  if (p.aid === 'stuck') { p.shown = 'asked'; p.helped = true; }
   renderPrompter();
 }
 

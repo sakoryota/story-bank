@@ -18,8 +18,8 @@ const DEG = 180 / Math.PI, FPS = 20, round = v => Math.round(v * 10) / 10, near 
 /** a player with the page open: `w` the town, `X` the page's functions, `me` whoever walks about */
 export class Player {
   static async open() {
-    const p = new Player(), page = paperPage(); p.page = page; Object.assign(p, loadCastle({ document: page.document, setTimeout: (f, ms = 0) => setTimeout(f, ms / 50) }));   // the page waits for its curtains; nobody watches here
-    const w = p.w = await openWorld(), V = p.V = p.X.castleView; await w.rooms.load(); Object.assign(V, { world: w, on: true, built: true }); w.lead = p.X.castleBestHouse;
+    const p = new Player(), page = paperPage(); p.page = page; Object.assign(p, loadCastle({ document: page.document, setTimeout: (f, ms = 0) => setTimeout(f, ms / 50) }, ['04-speech-coach.js', '32-prompter.js']));   // the page waits for its curtains; nobody watches here. Whoever asks for a story says what will help while it is told, and js/32 knows that
+    const w = p.w = await openWorld(), V = p.V = p.X.castleView; await w.rooms.load(); Object.assign(V, { world: w, on: true, built: true }); w.lead = p.X.castleBestHouse; p.ctx.castleClock = () => 12;      // the town asks the clock every twenty seconds, and after dark only four in ten people are about
     const wires = /w\.on = (\{.*?\}); w\.canvas/.exec(CODE['20-castle-ui.js']); assert(wires, 'js/20 no longer tells the town whom to call'); p.ctx.town = w; vm.runInContext(`town.on = ((w, V) => (${wires[1]}))(town, castleView)`, p.ctx); return p;
   }
   /** the town after n practices, at noon unless told otherwise */
@@ -244,6 +244,17 @@ async function asked(p) {
   none(bad, 'The people one is sent to'); assert.equal(met, 21); return `All ${met} people one is sent to can be found, speak of it first and give what they promised`;
 }
 
+/** whoever comes to call, with every kind of harbour, in the morning and towards evening: all of them stand on dry land, and nothing hides from the eye the one who speaks */
+function callers(p) {
+  const { w, X, ct } = p, bad = [], F = new Feet(w), was = ct.harborLevel, hour = w.hour, tan = Math.tan(18 / DEG); let n = 0;
+  for (const h of [0, 1, 2, 3]) { ct.harborLevel = h; w.apply({ ...X.castleWorldState(ct), ships: [] }, { animate: false }); for (const t of [9, 17]) { w.setHour(t, true); const seen = new Set(); for (const id of [...Object.keys(X.CASTLE_VISITORS), 'banto']) {
+    const fig = X.castleGuestFigure(id), where = (X.CASTLE_VISITORS[id] || { where: 'machi' }).where, key = where + fig[1], say = s => bad.push(`${id} (${where}), harbour ${h}, ${t}:00: ${s}`); if (seen.has(key)) continue; seen.add(key); n++; w.guest(fig, where, .02, .3); w.c.y0 = undefined; w.place(1); w.place(1); const G = w.stage3.folk, q = G[0], c = w.E.cam.position; assert.equal(G.length, 1 + fig[1]);
+    for (const g of G) { const [x, y, z] = g.a, k = { ...g, a: [...g.a], b: [...g.b] }; F.square(x, z); const on = Math.max(w.town.works.floor(x, z), F.planks(x, z)); if (y < .9 || Math.abs(y - on) > .35) say(`somebody stands at a height of ${round(y)} m where the ground is at ${round(on)}`); else if (!w.people.scout(k) || Math.hypot(k.a[0] - x, k.a[2] - z) > .05) say('there is no room for all of them'); }
+    const f = [w.T.x - c.x, w.T.y - c.y, w.T.z - c.z], l = Math.hypot(...f), [a, b, e] = f.map(v => v / l), g = Math.hypot(a, e), v = [q.a[0] - c.x, q.a[1] + 1.5 - c.y, q.a[2] - c.z], deep = v[0] * a + v[1] * b + v[2] * e, side = (v[2] * a - v[0] * e) / g / deep / tan / 1.6, up = (v[1] * g - b * (v[0] * a + v[2] * e) / g) / deep / tan; if (deep < 1.5 || deep > 4 || Math.abs(side) > .4 || up < -.2 || up > .8) say(`the face is ${round(deep)} m off, ${round(side)} to the side and ${round(up)} up`);
+    for (let s = .05; s < .85; s += .04) { const x = c.x + v[0] * s, z = c.z + v[2] * s; F.square(x, z); if ([-.5, 0].some(r => F.solid(x, c.y + (v[1] + r) * s, z)) || F.trees.some(o => Math.hypot(o[0] - x, o[1] - z) < o[2])) { say('something stands before their face'); break; } } w.stage3 = w.fly = w.back = null;
+  } } } ct.harborLevel = was; w.setHour(hour, true); w.apply({ ...X.castleWorldState(ct), ships: X.castleFleetList(ct) }, { animate: false }); w.view('machi', .01); w.place(1); none(bad, 'Those who come to call'); return `${n} calls, with every harbour, morning and evening: everybody stands on dry land, and one can look the guest in the eye`;
+}
+
 /** the hawk: she clears every roof, turns back at the edge of the world, and wherever she comes down one can walk away */
 function flight(p) {
   const { w, X, ct } = p, H = w.hawk, bad = []; ct.dogu = { taka: 3 }; let low = 99, far = 0, downs = 0; const fly = (keys, secs) => p.press(keys, secs, () => { if (H.t > 3) { const r = H.y - H.roof(H.x, H.z); if (r < low) low = r; } far = Math.max(far, Math.abs(H.x), Math.abs(H.z)); return false; });
@@ -266,6 +277,18 @@ const PARTS = {
     await T.check('Before our eyes', () => bodies(p));
     await T.check('In and out of houses', async () => { const L = p.items.filter(i => i.g === 1 && Math.abs(i.x - 20) < 90 && i.z > 380 && i.z < 700), open = L.find(i => OPENS.has(i.m)), shut = L.find(i => DOORS[i.m] && !OPENS.has(i.m)), told = []; for (const it of [open, shut]) { assert(it, 'No house by the main street'); const why = await p.enter(it); assert.equal(why, '', `The way into ${it.m} at ${round(it.x)}, ${round(it.z)}`); const { room } = p.w, name = p.X.castleRoomName(room); assert(room.folk.length, `Nobody is at home in ${it.m}`); assert.equal(await p.leave(), '', `The way out of ${it.m} at ${round(it.x)}, ${round(it.z)}`); told.push(name.trim()); } return `One walks into an open house (${told[0]}), goes in at a shut door with E (${told[1]}), and out again`; });
     await T.check('A word with somebody', async () => { const bad = []; let said = null; for (const q of p.w.people.list) { if (q.mute || q.sp > .01 || q.role || p.w.L.man.models[q.m].horse || p.meet(q)) continue; said = await speaks(p, q, q.m, bad); break; } assert(said, 'Nobody in town can be spoken to'); none(bad, 'A talk in the street'); return `${said.who} (${said.rank}) says “${said.line}”, answers and lets one go`; });
+    await T.check('Nobody in the way', () => {
+      const { w, me: s } = p, was = [s.x, s.z, s.y], L = w.people.list.filter(f => /^p_/.test(f.m) && f.sp < .01 && !w.L.man.models[f.m].horse).map(f => [f, p.at(f)]), bad = []; let n = 0;
+      for (const [f, a] of L) {      // one walks up to them from behind somebody else
+        if (n >= 120) break; const o = L.find(([g, b]) => g !== f && Math.abs(a.y - b.y) < 1 && near(a, b) > .7 && near(a, b) < 1.4); if (!o) continue; const k = 2 / near(a, o[1]), x = a.x + (o[1].x - a.x) * k, z = a.z + (o[1].z - a.z) * k, y = p.room(x, z); if (y === null) continue; n++; [s.x, s.z, s.y] = [x, z, y];
+        const [ex, , ez] = s.frame({ m: f.m, x: a.x, y: a.y, z: a.z, yaw: 0, s: f.s, seed: f.seed }).eye, d = Math.hypot(a.x - ex, a.z - ez), u = (a.x - ex) / d, v = (a.z - ez) / d; if (L.some(([g, b]) => { const t = (b.x - ex) * u + (b.z - ez) * v; return g !== f && Math.abs(a.y - b.y) < 1 && t > -.2 && t < d - .3 && Math.abs((b.x - ex) * v - (b.z - ez) * u) < .30; })) bad.push(f.m);
+      }
+      [s.x, s.z, s.y] = was; assert(n > 60, `Only ${n} people stand close to others`); assert(bad.length < n * .06, `${bad.length} of ${n} people are hidden behind somebody while one speaks with them`); return `${n} people were walked up to from behind somebody else, and ${n - bad.length} of them are seen in full`;
+    });
+    await T.check('In the middle of a talk', async () => {
+      const { w, X, V } = p, H = w.canvas.heard, at = (x, y) => ({ pointerId: 1, clientX: x, clientY: y, button: 0 }), q = w.people.list.find(f => !f.mute && f.sp < .01 && !f.role && !w.L.man.models[f.m].horse && !p.meet(f)); assert(q, 'Nobody in town can be spoken to'); X.castleTalkTo(q); assert(V.talk); H.pointerdown(at(200, 200)); X.castleTalkEnd(); H.pointermove(at(240, 210)); H.pointerup(at(240, 210));
+      X.castleTalkTo(q); assert(V.talk); X.onCastlePracticed({ totalGain: 1, lines: [''], best: null, aside: false }); assert(!V.talk, 'The eye has gone up to the town, and the talk is still open'); V.scene++; p.ct.news = []; if (!w.walk) p.down('ote'); return 'a finger held down when it ends does no harm, and news of a practice closes it before the eye goes up';
+    });
     await T.check('A dog', async () => {
       const { w, X, me: s } = p, far = () => { const d = w.shows.pals[0]; return d ? near(d.q, s) : 99; }, L = w.people.list.filter(q => q.pet === 'inu' && q.sp < .01).sort((a, b) => near(p.at(a), s) - near(p.at(b), s)); let dog = null;
       for (const q of L) { const a = p.at(q); for (let k = 0; k < 8 && !dog; k++) { const x = a.x + 1.2 * Math.sin(k * Math.PI / 4), z = a.z + 1.2 * Math.cos(k * Math.PI / 4), y = p.room(x, z); if (y === null) continue; p.stand(x, z, 0, y); p.face(a.x, a.z); p.wait(.2); if (p.label === '犬をなでる') dog = q; } if (dog) break; } assert(dog, 'No dog in town can be petted'); await p.act(); p.wait(6);
@@ -276,12 +299,13 @@ const PARTS = {
       await X.castleJump([560, 846, -60]); p.wait(.5); assert.equal(p.label, '', 'On an empty beach E still speaks of whoever was there before'); assert(!V.reach, 'Something is within reach on an empty beach'); const x = p.me.x, z = p.me.z; w.start = () => { w.running = true; }; w.running = true; X.castleRest(); assert(V.resting && !w.running && w.walk, 'The town does not rest while another tab is in front'); X.castleWake(); assert(w.running && w.walk && w.walk.x === x && w.walk.z === z, 'Back from another tab one does not stand where one stood'); w.running = false; return 'E falls silent where nobody is, and one comes back from another tab to the same step';
     });
     p.town(60); await T.check('The people one is sent to', () => asked(p)); await T.check('Flying with the hawk', () => flight(p));
-    p.town(12); await T.check('The rider with good news', () => courier(p));
+    p.town(12); await T.check('The rider with good news', () => courier(p)); await T.check('Whoever comes to call', () => callers(p));
     await T.check('The page for strangers', () => shown(p));
   },
   /** the great gates, bridges, steps and ways */
   async paths(p, T) {
     for (const n of [0, 12, 60, 160]) { p.town(n); await T.check(`The rider with good news after ${n} practices`, () => courier(p)); }
+    for (const n of [2, 24, 60, 160]) { p.town(n); await T.check(`Whoever comes to call after ${n} practices`, () => callers(p)); }
     for (const n of [0, 6, 24, 60, 210]) { p.town(n); p.down('ote'); await T.check(`The castle after ${n} practices`, () => castleWays(p)); if (n > 50) await T.check(`Gates after ${n} practices`, () => gates(p)); await T.check(`Behind the houses after ${n} practices`, () => behind(p)); if (n === 60) { await T.check('The view of the gates', () => row(p)); await T.check('Pointing at the great works', () => pointing(p)); p.town(n); p.down('ote'); await T.check('The long bridge', () => bridge(p)); await T.check('The river', () => quays(p)); } }
   },
   /** the whole map, pressed every nine metres */

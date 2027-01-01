@@ -188,13 +188,13 @@ function castleDoguOn(ct, k) { const w = castleView.world; return castleDoguHave
 const castleErrandWith = who => who.id[0] === '@' && castleErrands(ensureCastleTownState()).find(e => '@' + e.who === who.id) || null;
 /** the matter as one brings it up oneself */
 const castleErrandTopic = e => e.done ? ['uketoru', '「' + castleShinaJa(e) + '」を受けとる', 'is-main'] : ['tanomi', '「' + castleShinaJa(e) + '」を' + (e.gift ? 'ゆずってもらう' : '仕上げてもらう'), 'is-main'];
-const castlePic = (id, cls = '') => `<img class="ct-e${cls ? ' ' + cls : ''}" src="./assets/castle/dogu/${id}.webp" alt="" width="256" height="256" draggable="false">`;
+const castlePic = (id, cls = '') => `<img class="ct-e${cls ? ' ' + cls : ''}" src="${castleFile(`dogu/${id}.webp`)}" alt="" width="256" height="256" draggable="false">`;
 /** they say what they have, and what they would like for it: a story, in answer to a question of theirs. It stays the same question until it has been answered */
 function castleErrandAsk() {
   const T = castleView.talk, ct = ensureCastleTownState(), e = castleErrandWith(T.who); if (!e) { castleChat('', castleTopics()); return; } if (e.done) { castleErrandHand(); return; }
   const P = typeof BLIND_PROMPTS === 'undefined' ? [] : BLIND_PROMPTS, had = P.find(p => p.id === e.ask), s = had && (state.stories || []).find(q => q && q.id === e.story), q = T.ask = s ? { id: had.id, q: had.q, lp: had.lp, storyId: s.id, title: s.title } : castleQuestionFrom(T.who, ct, P, state.stories, state.mastery);
   const line = castleLines('dogu.' + e.k + '.' + e.n)[0], gift = `<p class="ct-rei">${castlePic(e.gift || e.k)}<span><small>語る礼に</small><b>${escapeHtml(castleShinaJa(e))}</b></span></p>`; if (!q) { castleChat(line, castleTopics().filter(p => p[0] !== 'tanomi'), gift + '<p class="ct-chat-ja">語る話を、まずひとつ書きとめる。</p>'); return; }
-  castleChat(line, [['tell', 'いま語る', 'is-main'], ['hint', '合う話を教えてもらう'], ['top', 'またの機会に']], `${gift}<blockquote class="ct-chat-q" lang="en" data-raw>${escapeHtml(q.q)}</blockquote>`); castleSpeakEnglish(q.q, T.q.m, T.q.seed);
+  T.own = false; T.gift = gift; castleKataAsk(line, gift);
 }
 /** they hold it out, and one takes it. Then comes the next name, or the first use of a tool that is whole */
 function castleErrandHand() {
@@ -208,7 +208,7 @@ function castleGotHtml(ct, e, r) {
   return `<figure class="ct-got-it${r.whole ? ' is-whole' : ''}">${castlePic(e.gift || e.k)}<figcaption><b>${escapeHtml(castleShinaJa(e))}</b>${r.whole ? `<span>${escapeHtml(castleLines('dogu.' + e.k)[1])}</span>` : `<span>「${escapeHtml(castleDoguJa(e.k))}」まで、あと${CASTLE_DOGU[e.k].from.length - r.n}人</span>${castleShirushi(r.n, CASTLE_DOGU[e.k].from.length)}`}${small}</figcaption></figure>`;
 }
 /** one mark for each of the people, filled once they have been seen */
-const castleShirushi = (n, max) => `<span class="ct-pips" aria-label="${max}人のうち${n}人">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'is-on' : ''}"></i>`).join('')}</span>`;
+const castleShirushi = (n, max, said = max + '人のうち' + n + '人') => `<span class="ct-pips" aria-label="${said}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'is-on' : ''}"></i>`).join('')}</span>`;
 /** what brings somebody to town */
 function castleComes(who) { const b = CASTLE_BRINGS[who], name = CASTLE_CAST[who][0]; return b ? '「' + CASTLE_BUILDINGS[b[0]].names[b[1] - 1] + '」が建つと、' + name + 'が来る' : '家が増えると、' + name + 'が来る'; }
 /** go to somebody, wherever in town they live, and stand before them. step: the matter one has come about; '' only goes there */
@@ -232,10 +232,12 @@ function castleTabiHtml(ct, e) {
   const s = e.story && !e.done && (state.stories || []).find(q => q && q.id === e.story), b = e.here ? null : CASTLE_BRINGS[e.who], say = e.here ? s ? e.name + 'に「' + s.title + '」を語る' : '' : castleComes(e.who);
   return `<section class="ct-tabi"><div class="ct-tabi-h">${castlePic(e.k, 'is-kage')}<div><b class="ct-su">${escapeHtml(castleDoguJa(e.k))}</b><p>${escapeHtml(castleLines('dogu.' + e.k)[1])}</p></div></div><ol>${CASTLE_DOGU[e.k].from.map(([who, gift], i) => `<li class="${i < e.n ? 'is-done' : i === e.n ? 'is-next' : ''}">${castlePic(gift || e.k, i < e.n || i === e.n && e.done ? '' : 'is-kage')}<em>${escapeHtml(castleShinaJa({ k: e.k, gift }))}</em><b>${escapeHtml(CASTLE_CAST[who][0])}</b><small>${escapeHtml(CASTLE_CAST[who][2])}</small></li>`).join('')}</ol>${say ? `<p class="ct-note">${escapeHtml(say)}</p>` : ''}<button type="button" class="ct-do is-wide is-now" data-act="errand" data-id="${e.k}" ${!e.here && !b ? 'disabled' : ''}>${b ? '「' + CASTLE_BUILDINGS[b[0]].ja + '」を建てる' : escapeHtml(e.name) + (!e.here ? 'を待つ' : e.done ? 'から受けとる' : 'に会いに行く')}</button></section>`;
 }
-function castleDoguHtml(ct) {
+/** the two things the town asks of its lord: a story for a thing they make, and an answer about one. V.errand is the page that is open */
+function castleTanomiHtml(ct) { const V = castleView, tabs = castleTabs('tanomi', [['yokai', '妖退治'], ['dogu', '七つ道具'], ['mondo', '問答']], V.errand); return V.errand === 'yokai' ? castleYokaiHtml(ct, tabs) : V.errand === 'mondo' ? castleMondoHtml(ct, tabs) : castleDoguHtml(ct, tabs); }
+function castleDoguHtml(ct, tabs = '') {
   const now = castleErrands(ct).find(e => e.k === castleView.tabi) || castleErrand(ct), K = Object.keys(CASTLE_DOGU), n = K.filter(k => castleDoguHave(ct, k)).length;
   const row = (k, i) => { const have = castleDoguHave(ct, k), L = castleLines('dogu.' + k), here = now && now.k === k; return `<button type="button" class="ct-row ct-dogu${have ? ' is-have' : ''}${here ? ' is-oi' : ''}" data-act="${have ? 'dogu' : 'oi'}" data-id="${k}">${castlePic(k, have ? '' : 'is-kage')}<span><b>${escapeHtml(L[0])}</b><small>${escapeHtml(L[1])}</small></span>${have ? `<i class="ct-press">${escapeHtml(castleDoguDo(ct, k))}</i><kbd data-raw>${i + 1}</kbd>` : castleShirushi(ct.dogu[k] || 0, CASTLE_DOGU[k].from.length)}</button>`; };
-  return castlePage('七つ道具', '話をひとつ語ると、町の人が品をひとつくれる', (now ? castleTabiHtml(ct, now) : '<section><p class="ct-note">殿の七つ道具が、すべてそろった</p></section>') + `<section><h3>殿の道具<small data-raw>${n} / ${K.length}</small></h3><div class="ct-list">${K.map(row).join('')}</div></section>`);
+  return castlePage('七つ道具', '話をひとつ語ると、町の人が品をひとつくれる', (now ? castleTabiHtml(ct, now) : '<section><p class="ct-note">殿の七つ道具が、すべてそろった</p></section>') + `<section><h3>殿の道具<small data-raw>${n} / ${K.length}</small></h3><div class="ct-list">${K.map(row).join('')}</div></section>`, tabs);
 }
 /** what a press on it does now */
 const castleDoguDo = (ct, k) => castleLines('dogu.' + k)[castleDoguOn(ct, k) ? 3 : 2];
@@ -295,9 +297,20 @@ function castleDoguKey(e) {
 // ==================== WHERE THEY ARE ====================
 /** the house of whoever comes next, looked up twice a second */
 function castleErrandPlace() { const V = castleView, w = V.world, now = performance.now(); if (now < (V.sakiAt || 0) && V.sakiOf === w.town.now) return V.saki; V.sakiAt = now + 500; V.sakiOf = w.town.now; const e = castleErrand(ensureCastleTownState()), it = e && e.here ? w.town.items.get(castleErrandHouse(e.who)) : null; return V.saki = it ? { ...e, it, x: it.x, z: it.z, y: it.y + w.L.man.models[it.m].max[1] * (it.s || 1) } : null; }
-/** a name over their roof from the sky, and over the door on foot. It is pressed to go there */
+/** what is written over the picture, looked up three times a second. On a narrow screen the lower right corner lies in the shade right across */
+function castleWritten(w) {
+  const V = castleView, now = performance.now(); if (now < (V.writAt || 0)) return V.writ; V.writAt = now + 300; const slim = castleSlim();
+  return V.writ = [...castleEl('view-castle').querySelectorAll('.ct-info, .ct-mihon, .ct-tools, .ct-place.is-on, .ct-caption.is-on, .ct-pop, #castle-goals, #castle-go, .ct-go-sub, .ct-menu, .ct-tana, .ct-keys, .ct-mini, .ct-oriru')].filter(e => !e.hidden && getComputedStyle(e).visibility !== 'hidden').map(e => [e.getBoundingClientRect(), slim && !w.walk && Boolean(e.closest('.ct-next'))]).filter(([r]) => r.width && r.height).map(([r, across]) => ({ x0: across ? 0 : r.left - 6, x1: across ? w.w : r.right + 6, y0: r.top - 6, y1: r.bottom + 6 }));
+}
+/** a name over a place, seen from the sky and on foot. It is pressed to go there. high, low: how far up it hangs, for the one and for the other; far: from how far away one still sees it from the sky. It never lies on anything that is written: from the sky it goes, on foot it comes down below it */
+function castleSakiPut(w, el, q) {
+  const s = w.walk; if (!q) { el.hidden = true; return null; } const far = s ? Math.hypot(q.x - s.x, q.z - s.z) : 0, p = w.project(q.x, s ? q.low : q.high, q.z); if (!p.ok || (s ? far <= 5 || far >= 260 || p.y <= -260 : p.d >= q.far)) { el.hidden = true; return null; }
+  el.hidden = false; if (el.dataset.t !== q.html) { el.dataset.t = q.html; el.dataset.id = q.k; el.innerHTML = q.html; } const half = el.offsetWidth / 2 + 8, h = el.offsetHeight, x = Math.max(half, Math.min(w.w - half, p.x)), b = q.under, W = castleWritten(w), on = r => x + half > r.x0 && x - half < r.x1 && y - 34 > r.y0 && y - 34 - h < r.y1; let y = p.y;
+  if (b && Math.abs(x - b.x) < half + b.half && Math.abs(y - b.y) < Math.max(h, b.h) + 10) y = b.y - b.h - 16; if (s) { y = Math.max(y, h + 40); for (const r of [...W].sort((m, n) => m.y0 - n.y0)) if (r.y1 < w.h * .5 && on(r)) y = r.y1 + h + 35; }
+  if (y - 34 - h < 4 || y > w.h - 6 || W.some(on)) { el.hidden = true; return null; } el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; return { x, y, half, h };
+}
+/** whoever is waiting: over their roof or their door the one who has a tool to give, and over its place the next of the seven */
 function castleSaki(w) {
-  const V = castleView, el = castleEl('castle-saki'), s = w.walk, off = V.talk || V.fading || V.replay || V.skip || V.panel || V.flags || V.bare || V.map && V.map.on || w.play || w.inner || w.hawk.on || s && (s.glass || s.boat) || castleEl('view-castle').classList.contains('is-story'), q = off ? null : castleErrandPlace(); if (!q) { el.hidden = true; return; }
-  const far = s ? Math.hypot(q.x - s.x, q.z - s.z) : 0, p = w.project(q.x, s ? Math.min(q.y, q.it.y + 4.4) + .6 : q.y + 1.5, q.z), on = p.ok && (s ? far > 5 && far < 260 && p.y > -260 : p.d < 2600 && p.y > 150 && !(p.y > w.h - 150 && (p.x < 540 || p.x > w.w - 380))); el.hidden = !on; if (!on) return;
-  const t = q.name + (q.done ? '1' : ''); if (el.dataset.t !== t) { el.dataset.t = t; el.dataset.id = q.k; el.innerHTML = `<b>${escapeHtml(q.name)}</b>${q.done ? '<small>待っている</small>' : ''}`; } const half = el.offsetWidth / 2 + 8; el.style.transform = `translate(${Math.max(half, Math.min(w.w - half, p.x)).toFixed(1)}px, ${(s ? Math.max(p.y, el.offsetHeight + (castleSlim() ? 204 : p.x - half < 330 ? castleLang() === 'both' ? 194 : 148 : 98)) : p.y).toFixed(1)}px)`;
+  const V = castleView, s = w.walk, off = V.talk || V.fading || V.replay || V.skip || V.panel || V.flags || V.bare || V.map && V.map.on || w.play || w.inner || w.hawk.on || s && (s.glass || s.boat) || castleEl('view-castle').classList.contains('is-story'), q = off ? null : castleErrandPlace();
+  const under = castleSakiPut(w, castleEl('castle-saki'), q && { k: q.k, x: q.x, z: q.z, high: q.y + 1.5, low: Math.min(q.y, q.it.y + 4.4) + .6, far: 2600, html: `<b>${escapeHtml(q.name)}</b>${q.done ? '<small>待っている</small>' : ''}` }), y = off ? null : castleYoPlace(w); castleSakiPut(w, castleEl('castle-kage'), y && { ...y, under });
 }

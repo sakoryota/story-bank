@@ -41,12 +41,13 @@ function loadSyncMeta() {
           rev: Number.isInteger(parsed.rev) && parsed.rev >= 0 ? parsed.rev : 0,
           lastSyncedAt: Number.isFinite(Number(parsed.lastSyncedAt)) ? Number(parsed.lastSyncedAt) : 0,
           dirty: Boolean(parsed.dirty),
+          base: parsed.base && typeof parsed.base === 'object' ? parsed.base : null,
           deviceId: typeof parsed.deviceId === 'string' && parsed.deviceId ? parsed.deviceId : getOrCreateSyncDeviceId()
         };
       }
     }
   } catch (e) {}
-  return { rev: 0, lastSyncedAt: 0, dirty: false, deviceId: getOrCreateSyncDeviceId() };
+  return { rev: 0, lastSyncedAt: 0, dirty: false, base: null, deviceId: getOrCreateSyncDeviceId() };
 }
 
 let syncMeta = loadSyncMeta();
@@ -56,9 +57,26 @@ function saveSyncMeta() {
       rev: syncMeta.rev || 0,
       lastSyncedAt: syncMeta.lastSyncedAt || 0,
       dirty: Boolean(syncMeta.dirty),
+      base: syncMeta.base || null,
       deviceId: syncMeta.deviceId || getOrCreateSyncDeviceId()
     }));
   } catch (e) {}
+}
+
+/** this browser's name in the ledger of the town (js/17). It has to be the same one tomorrow */
+function syncDeviceId() {
+  try { if (!localStorage.getItem(SYNC_META_STORAGE_KEY)) saveSyncMeta(); } catch (e) {}
+  return syncMeta.deviceId;
+}
+
+/** Remembers what the town of this revision counted. When a page on a version without ledgers has written the next one, the difference is what it has done */
+function noteCloudTown(rev, town) {
+  const t = typeof castleCounts === 'function' ? sanitizeCastleTownState(town) : null;
+  syncMeta.base = t ? { rev, mark: castleCounts(t) } : null;
+  saveSyncMeta();
+}
+function cloudTownMark() {
+  return syncMeta.base && syncMeta.base.rev === syncMeta.rev ? syncMeta.base.mark : null;
 }
 
 function bytesToHex(bytes) {
@@ -188,7 +206,7 @@ function mergePracticeHistoryLists(a, b) {
     .slice(-15);
 }
 
-function mergeSyncBundles(local, remote, lastSyncedAt = 0) {
+function mergeSyncBundles(local, remote, lastSyncedAt = 0, townMark = null) {
   const loc = (local && typeof local === 'object') ? local : {};
   const rem = (remote && typeof remote === 'object') ? remote : {};
   const locTs = Number(loc.localUpdatedAt) || 0;
@@ -310,7 +328,7 @@ function mergeSyncBundles(local, remote, lastSyncedAt = 0) {
   else healthAudit = deepClone(ha || hb || null);
 
   const castleTown = typeof mergeCastleTownStates === 'function'
-    ? mergeCastleTownStates(loc.castleTown, rem.castleTown)
+    ? mergeCastleTownStates(loc.castleTown, rem.castleTown, townMark)
     : deepClone(rem.castleTown || loc.castleTown || null);
 
   const tmay = remTs > locTs
@@ -346,6 +364,7 @@ function mergeSyncBundles(local, remote, lastSyncedAt = 0) {
 }
 
 function buildLocalSyncBundle() {
+  signTown();
   return {
     v: 1,
     localUpdatedAt: state.localUpdatedAt || 0,
@@ -428,7 +447,8 @@ function sanitizeSyncedAiChats(rawList) {
           role: m.role,
           content: m.content.slice(0, 20000),
           draft: (m.draft && typeof m.draft === 'object' && !Array.isArray(m.draft)) ? stripProtoKeys(m.draft) : null,
-          draftStoryId: typeof m.draftStoryId === 'string' ? m.draftStoryId.slice(0, 64) : null
+          draftStoryId: typeof m.draftStoryId === 'string' ? m.draftStoryId.slice(0, 64) : null,
+          by: typeof m.by === 'string' ? m.by.slice(0, 40) : ''
         }))
     }))
     .filter(s => s.messages.length > 0);
@@ -452,7 +472,7 @@ function sanitizeSyncedVrHistory(rawList) {
     }));
 }
 
-function applySyncBundleToLocal(bundle, newRev, { broadcast = true, keepDirty = false } = {}) {
+function applySyncBundleToLocal(bundle, newRev, { broadcast = true, keepDirty = false, exact = false } = {}) {
   const data = sanitizeImportedBackup(bundle);
   if (Array.isArray(data.stories) && data.stories.length > 0) {
     state.stories = mergeStoriesWithDefaults(data.stories, DEFAULT_STORIES, false);
@@ -463,8 +483,12 @@ function applySyncBundleToLocal(bundle, newRev, { broadcast = true, keepDirty = 
   if (data.srs) state.srs = data.srs;
   if (typeof data.globalMemo === 'string') state.globalMemo = data.globalMemo;
   if (data.healthAudit) state.healthAudit = sanitizeHealthAuditData(data.healthAudit);
-  if (data.castleTown && typeof sanitizeCastleTownState === 'function') {
-    state.castleTown = sanitizeCastleTownState(data.castleTown);
+  let townOwed = false;
+  if (data.castleTown && typeof castleReceive === 'function') {
+    const here = !syncMeta.rev && !keepDirty ? null : state.castleTown; // a device that has never synced has nothing of its own
+    const got = castleReceive(bundle.castleTown, here, { mark: cloudTownMark(), exact });
+    castleAdopt(got.town);
+    townOwed = got.more;
   }
   if (data.deletedStoryIds) state.deletedStoryIds = data.deletedStoryIds;
   if (Number.isFinite(Number(bundle && bundle.localUpdatedAt))) {
@@ -499,7 +523,13 @@ function applySyncBundleToLocal(bundle, newRev, { broadcast = true, keepDirty = 
   syncMeta.dirty = Boolean(keepDirty);
   saveSyncMeta();
 
+  const asked = { id: state.currentPromptId, story: state.drillPickedStoryId, done: state.drillSessionDone };
   buildDrillQueue();
+  if ((state.view === 'practice' || drillOnStage()) && state.drillQueue.includes(asked.id)) { // the question on the screen stays there
+    state.currentPromptId = asked.id;
+    state.drillPickedStoryId = asked.story;
+    state.drillSessionDone = asked.done;
+  }
   renderProgress();
   if (state.drawerStoryId && !getStoryById(state.drawerStoryId)) {
     drawerEditDirty = false;
@@ -516,6 +546,7 @@ function applySyncBundleToLocal(bundle, newRev, { broadcast = true, keepDirty = 
   if (broadcast && syncSession.broadcast) {
     try { syncSession.broadcast.postMessage({ type: 'sync-applied', rev: syncMeta.rev, deviceId: syncMeta.deviceId }); } catch (e) {}
   }
+  if (townOwed) markSyncDirtyAndSchedule();
 }
 
 function renderSyncStatusUi() {
@@ -734,6 +765,7 @@ async function pullAndSyncCloud({ interactive = false, mode = 'sync' } = {}) {
             throw new Error('Sync conflict retry limit reached');
           }
           syncMeta.rev = res.rev;
+          noteCloudTown(res.rev, localBundle.castleTown);
           syncMeta.lastSyncedAt = res.updatedAt || Date.now();
           if (syncSession.mutationSeq === snapSeq) {
             syncMeta.dirty = false;
@@ -761,6 +793,7 @@ async function pullAndSyncCloud({ interactive = false, mode = 'sync' } = {}) {
             throw new Error('Upload conflict — please retry');
           }
           syncMeta.rev = res.rev;
+          noteCloudTown(res.rev, localBundle.castleTown);
           syncMeta.lastSyncedAt = res.updatedAt || Date.now();
           if (syncSession.mutationSeq === snapSeq) {
             syncMeta.dirty = false;
@@ -790,7 +823,8 @@ async function pullAndSyncCloud({ interactive = false, mode = 'sync' } = {}) {
         }
 
         if (mode === 'force_pull') {
-          applySyncBundleToLocal(remoteBundle, remote.rev);
+          applySyncBundleToLocal(remoteBundle, remote.rev, { exact: true });
+          noteCloudTown(remote.rev, remoteBundle.castleTown);
           syncSession.paused = false;
           syncSession.pendingConflict = null;
           syncSession.status = 'synced';
@@ -804,6 +838,7 @@ async function pullAndSyncCloud({ interactive = false, mode = 'sync' } = {}) {
         const remoteIsNewer = remote.rev > (syncMeta.rev || 0);
         if (remoteIsNewer && !syncMeta.dirty && !mutatedDuringGet) {
           applySyncBundleToLocal(remoteBundle, remote.rev);
+          noteCloudTown(remote.rev, remoteBundle.castleTown);
           syncSession.paused = false;
           syncSession.status = 'synced';
           renderSyncStatusUi();
@@ -811,6 +846,7 @@ async function pullAndSyncCloud({ interactive = false, mode = 'sync' } = {}) {
           return true;
         }
 
+        if (remote.rev === syncMeta.rev && !cloudTownMark()) noteCloudTown(remote.rev, remoteBundle.castleTown);
         if (!remoteIsNewer && !syncMeta.dirty && !mutatedDuringGet) {
           syncMeta.lastSyncedAt = Date.now();
           saveSyncMeta();
@@ -826,7 +862,7 @@ async function pullAndSyncCloud({ interactive = false, mode = 'sync' } = {}) {
         const expectedRev = remote.rev;
 
         if (remoteIsNewer && (syncMeta.dirty || mutatedDuringGet)) {
-          const { merged, conflictingStoryIds } = mergeSyncBundles(localBundle, remoteBundle, syncMeta.lastSyncedAt || 0);
+          const { merged, conflictingStoryIds } = mergeSyncBundles(localBundle, remoteBundle, syncMeta.lastSyncedAt || 0, cloudTownMark());
           if (conflictingStoryIds.length > 0 && mode !== 'auto_merge') {
             openSyncConflictModal({
               isDecryptError: false,
@@ -839,6 +875,7 @@ async function pullAndSyncCloud({ interactive = false, mode = 'sync' } = {}) {
             return false;
           }
           applySyncBundleToLocal(merged, remote.rev, { broadcast: false, keepDirty: true });
+          noteCloudTown(remote.rev, remoteBundle.castleTown);
           bundleToPush = merged;
         }
 
@@ -852,6 +889,7 @@ async function pullAndSyncCloud({ interactive = false, mode = 'sync' } = {}) {
         }
 
         syncMeta.rev = putResult.rev;
+        noteCloudTown(putResult.rev, bundleToPush.castleTown);
         syncMeta.lastSyncedAt = putResult.updatedAt || Date.now();
         if (syncSession.mutationSeq === pushSnapSeq) {
           syncMeta.dirty = false;
@@ -926,6 +964,52 @@ async function deleteCloudSyncCopy() {
   }
 }
 
+/** Another tab of this browser has saved or synced. This one goes on from there: otherwise its next practice would write its older town over the new one */
+function followOtherTab() {
+  if (window.SB_DEMO || document.getElementById('app-shell').classList.contains('hidden')) return;
+  const latest = loadPersisted();
+  if (!latest || !Array.isArray(latest.stories) || !latest.stories.length) return;
+  syncMeta = loadSyncMeta();
+  if (syncMeta.dirty) syncSession.mutationSeq += 1; // a sync that is under way here has to count it as a change
+  state.stories = mergeStoriesWithDefaults(latest.stories, DEFAULT_STORIES, false);
+  if (latest.tmay) state.tmay = latest.tmay;
+  if (latest.mastery) state.mastery = latest.mastery;
+  if (latest.srs) state.srs = latest.srs;
+  if (latest.usedInLoop) state.usedInLoop = latest.usedInLoop;
+  if (typeof latest.globalMemo === 'string') state.globalMemo = latest.globalMemo;
+  if (latest.healthAudit) state.healthAudit = sanitizeHealthAuditData(latest.healthAudit);
+  if (latest.deletedStoryIds) state.deletedStoryIds = latest.deletedStoryIds;
+  if (latest.castleTown && typeof castleReceive === 'function') {
+    const got = castleReceive(latest.castleTown, state.castleTown);
+    castleAdopt(got.town);
+    if (got.more) savePersisted(); // that tab is on an older version, or had fallen behind
+  }
+  loadAiChatSessions();
+  loadVrHistory();
+  renderProgress();
+  if (state.drawerStoryId && getStoryById(state.drawerStoryId) && !drawerEditDirty && !hasActiveSpeechCapture()) renderDrawer();
+  if (state.view === 'memorize') renderMemorize();
+  else if (state.view === 'health') renderHealthView();
+  SB.runHooks('onDataSynced', { rev: syncMeta.rev });
+  renderSyncStatusUi();
+}
+window.addEventListener('storage', (e) => {
+  if (e.key === STORAGE_KEY && e.newValue) followOtherTab();
+  else if (e.key === SYNC_META_STORAGE_KEY && e.newValue && syncSession.encKey) syncMeta = loadSyncMeta();
+});
+
+/** Back at a page that was left open: first see whether another device has gone on from here */
+let lookedForNewsAt = 0;
+function lookForNews() {
+  if (document.hidden || !syncSession.encKey || syncSession.paused || syncSession.inflight || Date.now() - lookedForNewsAt < 20000) return;
+  if (hasActiveSpeechCapture() || mockSession.active) return; // nobody is interrupted while speaking
+  lookedForNewsAt = Date.now();
+  pullAndSyncCloud({ interactive: false, mode: 'sync' });
+}
+document.addEventListener('visibilitychange', lookForNews);
+window.addEventListener('pageshow', (e) => { if (e.persisted) followOtherTab(); }); // the back button has brought this page back as it was: nobody told it what happened meanwhile
+window.addEventListener('focus', lookForNews);
+
 async function initSyncSessionFromPassphrase(passphrase) {
   if (!passphrase) return;
   const myGen = ++syncSession.genId;
@@ -941,26 +1025,7 @@ async function initSyncSessionFromPassphrase(passphrase) {
     if (typeof BroadcastChannel !== 'undefined' && !syncSession.broadcast) {
       syncSession.broadcast = new BroadcastChannel(SYNC_BROADCAST_NAME);
       syncSession.broadcast.onmessage = (ev) => {
-        if (!ev || !ev.data || ev.data.type !== 'sync-applied') return;
-        if (document.getElementById('app-shell').classList.contains('hidden')) return;
-        const latest = loadPersisted();
-        if (latest && Array.isArray(latest.stories) && latest.stories.length) {
-          syncMeta = loadSyncMeta();
-          state.stories = mergeStoriesWithDefaults(latest.stories, DEFAULT_STORIES, false);
-          if (latest.tmay) state.tmay = latest.tmay;
-          if (latest.mastery) state.mastery = latest.mastery;
-          if (latest.srs) state.srs = latest.srs;
-          if (latest.usedInLoop) state.usedInLoop = latest.usedInLoop;
-          if (typeof latest.globalMemo === 'string') state.globalMemo = latest.globalMemo;
-          if (latest.healthAudit) state.healthAudit = sanitizeHealthAuditData(latest.healthAudit);
-          if (latest.deletedStoryIds) state.deletedStoryIds = latest.deletedStoryIds;
-          loadAiChatSessions();
-          loadVrHistory();
-          renderProgress();
-          if (state.view === 'memorize') renderMemorize();
-          else if (state.view === 'health') renderHealthView();
-          renderSyncStatusUi();
-        }
+        if (ev && ev.data && ev.data.type === 'sync-applied') followOtherTab();
       };
     }
     renderSyncStatusUi();

@@ -1,5 +1,6 @@
-const CACHE_NAME = 'story-bank-pwa-v30';
+const CACHE_NAME = 'story-bank-pwa-v31';
 // The castle town's models, textures and sound are large and change rarely: fetched when that view opens, then served from here.
+// Each is asked for by an address that says what it holds (js/36-castle-files.js), so this cache outlives a release and still never mixes two of them.
 const CASTLE_CACHE = 'story-bank-castle-3';
 const ASSETS = [
   './',
@@ -45,6 +46,11 @@ const ASSETS = [
   './js/33-text-work.js',
   './js/34-castle-dogu.js',
   './js/35-demo.js',
+  './js/36-castle-files.js',
+  './js/37-castle-mondo.js',
+  './js/38-ai-models.js',
+  './js/39-castle-katari.js',
+  './js/40-castle-yokai.js',
   './js/workers/kokoro-tts.worker.js'
 ];
 const ALLOWED_EXTERNAL_HOSTS = new Set([
@@ -72,7 +78,7 @@ self.addEventListener('activate', (event) => {
           .filter((k) => k !== CACHE_NAME && k !== CASTLE_CACHE && !k.startsWith('story-bank-tts-') && k !== 'transformers-cache' && k !== 'kokoro-voices')
           .map((k) => caches.delete(k))
       )
-    ).then(() => self.clients.claim())
+    ).then(dropUnstamped).then(() => self.clients.claim())
   );
 });
 
@@ -97,22 +103,25 @@ self.addEventListener('fetch', (event) => {
   }
 
   // The page and its scripts are asked for anew each time (a 304 when nothing changed), so that right after a release old and new files never run side by side.
-  const networkReq = (isSameOrigin && (event.request.mode === 'navigate' || /\.(?:js|css)$/.test(reqUrl.pathname)))
+  // Scripts carry the number of the release in their address (tools/castle/stamp.mjs), and are kept here by their bare name.
+  const isScript = isSameOrigin && /\.(?:js|css)$/.test(reqUrl.pathname);
+  const networkReq = (isScript || (isSameOrigin && event.request.mode === 'navigate'))
     ? new Request(event.request, { cache: 'no-cache' })
     : event.request;
+  const keptAs = isScript ? reqUrl.origin + reqUrl.pathname : event.request;
 
   event.respondWith(
     fetch(networkReq)
       .then((res) => {
         if (res && (res.status === 200 || (isAllowedExternal && res.type === 'opaque'))) {
           const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+          caches.open(CACHE_NAME).then((cache) => cache.put(keptAs, copy)).catch(() => {});
         }
         return res;
       })
       .catch(async () => {
         const cache = await caches.open(CACHE_NAME);
-        const cached = await cache.match(event.request);
+        const cached = await cache.match(keptAs);
         if (cached) return cached;
         if (event.request.mode === 'navigate') {
           return cache.match('./index.html');
@@ -127,6 +136,17 @@ async function castleAsset(request) {
   const hit = await cache.match(request);
   if (hit) return hit;
   const res = await fetch(request);
-  if (res && res.status === 200) cache.put(request, res.clone()).catch(() => {});
+  if (res && res.status === 200) {
+    const copy = res.clone();
+    // the file of an earlier release has another address, and nobody asks for that one again
+    if (new URL(request.url).search) cache.delete(request, { ignoreSearch: true }).then(() => cache.put(request, copy)).catch(() => {});
+  }
   return res;
+}
+
+/** up to v30 the town's files were kept by name alone, those of two releases side by side */
+async function dropUnstamped() {
+  const cache = await caches.open(CASTLE_CACHE);
+  const kept = await cache.keys();
+  await Promise.all(kept.filter((r) => !new URL(r.url).search).map((r) => cache.delete(r)));
 }

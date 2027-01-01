@@ -194,7 +194,7 @@ function createDefaultCastleTownState(stories, masteryMap, vrList) {
     plots: { P01: { type: 'rakuichi', level: 1, builtAt: now, at: [0] }, P10: { type: 'ta', level: 1, builtAt: now, at: [0] } },
     ships: [{ id: 'f1', type: 'kobune', name: '初風' }], voyages: [], voyageCount: 0, bonds: {}, pacts: {}, stock: {}, treasures: {}, boons: {}, kept: {}, health: {}, visitor: null, nextVisit: past + 1, met: {}, wish: null,
     festivalCount: 0, festivalUntil: 0, milestone: 0, news: [], chronicle: [], seen: null, dailyRehearseMap: {}, storyXp, lastStoryStep: {}, best: {}, famed: {},
-    folk: {}, asked: null, bag: {}, robes: {}, me: { f: 'tono', robe: 'ai' }, horse: null, fuda: CASTLE_FUDA.start, dogu: {}, tanomi: {}, oi: '', off: {}, hana: -1,
+    folk: {}, asked: null, bag: {}, robes: {}, me: { f: 'tono', robe: 'ai' }, horse: null, fuda: CASTLE_FUDA.start, dogu: {}, tanomi: {}, oi: '', off: {}, hana: -1, toi: {}, answers: 0, tachi: {}, yo: null,
     practiceStreakDays: 0, lastPracticeDay: '', lighting: 'auto', lang: 'ja', soundOn: true, volume: .7, musicVol: .7, townVol: .7, introDone: false, recentLog: [], updatedAt: now
   };
 }
@@ -254,40 +254,123 @@ function sanitizeCastleTownState(raw) {
   out.dogu = {}; for (const [k, v] of Object.entries(obj(c.dogu))) if (has(CASTLE_DOGU, k) && int(v, 0, CASTLE_DOGU[k].from.length)) out.dogu[k] = int(v, 0, CASTLE_DOGU[k].from.length);
   out.tanomi = {}; for (const [k, v] of Object.entries(obj(c.tanomi))) { const t = obj(v), n = out.dogu[k] || 0; if (has(CASTLE_DOGU, k) && t.story && int(t.n, 0, 9) === n && n < CASTLE_DOGU[k].from.length) out.tanomi[k] = { n, story: str(t.story, 64), ask: str(t.ask, 64), done: t.done ? 1 : 0 }; }
   out.oi = has(CASTLE_DOGU, c.oi) ? c.oi : ''; out.off = {}; for (const [k, v] of Object.entries(obj(c.off))) if (has(CASTLE_DOGU, k) && v) out.off[k] = 1; out.hana = int(c.hana, -1, 999999, -1);
+  out.answers = int(c.answers, 0, 999999); out.toi = {}; for (const [k, v] of Object.entries(obj(c.toi)).slice(-4000)) { const n = int(v, 0, 9999999); if (n > 9 && k.length <= 80) out.toi[k] = n - Math.max(0, n % 10 - 5); }
+  out.tachi = {}; for (const [k, v] of Object.entries(obj(c.tachi))) if (has(CASTLE_YOKAI, k) && int(v, 0, 99)) out.tachi[k] = int(v, 0, 99); { const y = obj(c.yo); out.yo = has(CASTLE_YOKAI, y.k) ? { k: y.k, story: str(y.story, 64), ask: str(y.ask, 64), kazu: str(y.kazu, 64), t: Number.isFinite(Number(y.t)) ? Number(y.t) : 0 } : null; }
   out.practiceStreakDays = int(c.practiceStreakDays, 0, 9999); out.lastPracticeDay = str(c.lastPracticeDay, 16);
   out.lighting = ['auto', 'morning', 'day', 'golden', 'dusk', 'night'].includes(c.lighting) ? c.lighting : 'auto'; out.lang = ['ja', 'both', 'en'].includes(c.lang) ? c.lang : 'ja';
   out.soundOn = c.soundOn !== false; for (const k of ['volume', 'musicVol', 'townVol']) out[k] = Number.isFinite(Number(c[k])) && c[k] !== null ? Math.max(0, Math.min(1, Number(c[k]))) : .7; out.introDone = Boolean(c.introDone) || old;
   out.recentLog = arr(c.recentLog).filter(x => x && typeof x === 'object').slice(0, 12).map(x => ({ ts: Number(x.ts) || now, label: str(x.label, 120), delta: int(x.delta, -99999, 99999) }));
   out.updatedAt = Number.isFinite(Number(c.updatedAt)) && c.updatedAt ? Number(c.updatedAt) : now;
   if (c.kept && typeof c.kept === 'object') { out.kept = {}; for (const [k, v] of Object.entries(obj(c.kept))) if (has(CASTLE_WORKS, k) || has(CASTLE_PORTS, k)) out.kept[k] = int(v, 0, 9); } else out.kept = castleKept(out);
+  const book = old ? null : castleCleanLedger(c.ledger); if (book) out.ledger = book;
+  if (!old) for (const k of Object.keys(c)) if (!(k in out) && k !== 'ledger') out[k] = c[k]; // written by a later version: carried along, so that a page still open on this one cannot erase it
   return out;
 }
 
-/** Two devices: never lose a building, a bond or gold earned. Running voyages follow the device that has practised more. */
-function mergeCastleTownStates(locRaw, remRaw) {
-  const loc = sanitizeCastleTownState(locRaw), rem = sanitizeCastleTownState(remRaw);
-  if (!loc || !rem) return loc || rem || null;
-  const lead = rem.steps !== loc.steps ? (rem.steps > loc.steps ? rem : loc) : (rem.updatedAt > loc.updatedAt ? rem : loc), back = lead === rem ? loc : rem, max = (a, b) => { const o = Object.assign({}, a); for (const [k, v] of Object.entries(b || {})) o[k] = Math.max(o[k] || 0, v); return o; };
-  const out = JSON.parse(JSON.stringify(lead));
-  for (const [id, b] of Object.entries(back.plots)) { const a = out.plots[id]; if (!a) out.plots[id] = Object.assign({}, b); else if (a.type === b.type) { if (b.level > a.level) out.plots[id] = Object.assign({}, b); } else if (b.builtAt > a.builtAt) out.plots[id] = Object.assign({}, b); }
-  for (const k of Object.keys(CASTLE_WORKS)) { if (back[k] > out[k]) { out[k] = back[k]; if (back.worksAt[k]) out.worksAt[k] = back.worksAt[k].slice(); } }
-  out.totalEarned = Math.max(loc.totalEarned, rem.totalEarned); out.totalSpent = Math.max(loc.totalSpent, rem.totalSpent); out.koku = Math.max(0, out.totalEarned - out.totalSpent);
-  for (const k of ['growth', 'totalPractices', 'steps', 'voyageCount', 'festivalCount', 'festivalUntil', 'milestone', 'nextVisit', 'practiceStreakDays', 'updatedAt']) out[k] = Math.max(loc[k], rem[k]);
-  for (const k of ['bonds', 'pacts', 'stock', 'treasures', 'boons', 'kept', 'met', 'storyXp', 'lastStoryStep', 'best', 'famed', 'health', 'dogu']) out[k] = max(lead[k], back[k]);
-  for (const [k, t] of Object.entries(back.tanomi)) { const o = out.tanomi[k]; if (!o || t.n > o.n || t.n === o.n && t.done > o.done) out.tanomi[k] = Object.assign({}, t); } // what is no longer the next errand for its tool is dropped by the last line
-  for (const [k, f] of Object.entries(back.folk)) { const g = out.folk[k]; if (!g || f.b > g.b || f.b === g.b && f.t > g.t) out.folk[k] = Object.assign({}, f); } out.robes = Object.assign({}, back.robes, lead.robes); out.horse = lead.horse || back.horse; if (!Object.keys(out.bag).length) out.bag = Object.assign({}, back.bag);
-  const have = new Set(out.ships.map(s => s.id)); for (const s of back.ships) if (!have.has(s.id) && out.ships.length < 6) out.ships.push(Object.assign({}, s));
-  out.dailyRehearseMap = Object.assign({}, back.dailyRehearseMap); for (const [k, v] of Object.entries(lead.dailyRehearseMap)) if (!(out.dailyRehearseMap[k] > v)) out.dailyRehearseMap[k] = v;
+// ==================== TWO DEVICES, TWO TABS ====================
+/** Everything that is counted. The town keeps a ledger of it, with a page for each device that only this device writes: what it has added (steps, stock.kiito) and what it has taken away (-stock.kiito). These numbers only ever rise. So two ledgers become one by taking the higher of each, however often and in whatever order they meet, and nothing is lost or counted twice. The page `old` holds what the town had when its ledger was opened, and what pages on a version without ledgers have done since */
+const CASTLE_SUMS = ['totalEarned', 'totalSpent', 'totalPractices', 'steps', 'growth', 'voyageCount', 'festivalCount', 'answers'], CASTLE_HEAPS = ['stock', 'boons', 'bonds', 'storyXp', 'tachi'];
+/** never lower than before. A town in which one of them is higher has gone on */
+const CASTLE_ONWARD = ['totalEarned', 'totalPractices', 'steps', 'voyageCount'];
+/** not counted, and only ever better: of two the best stands */
+const CASTLE_GROWS = ['pacts', 'treasures', 'kept', 'met', 'lastStoryStep', 'best', 'famed', 'health', 'dogu', 'toi'];
+const castleHigher = (a, b) => { const o = Object.assign({}, a); for (const [k, v] of Object.entries(b || {})) o[k] = Math.max(o[k] || 0, v); return o; };
+
+/** what a town counts, by flat names */
+function castleCounts(t) {
+  const n = v => castleInt(v, 0, 99999999), o = {}; for (const k of CASTLE_SUMS) o[k] = n(t[k]); o.totalEarned = Math.max(o.totalEarned, n(t.koku)); o.totalSpent = o.totalEarned - n(t.koku);
+  for (const h of CASTLE_HEAPS) for (const [k, v] of Object.entries(t[h] || {})) o[h + '.' + k] = n(v); return o;
+}
+const CASTLE_MOST = { bonds: 100, stock: 999, boons: 999, tachi: 99 };
+/** what the pages of a ledger come to, within the bounds a town has */
+function castleTally(L) {
+  const o = {}; for (const page of Object.values(L.by)) for (const [k, v] of Object.entries(page)) { const less = k[0] === '-', q = less ? k.slice(1) : k; o[q] = (o[q] || 0) + (less ? -v : v); }
+  for (const k of Object.keys(o)) o[k] = Math.max(0, Math.min(CASTLE_MOST[k.split('.')[0]] || 99999999, o[k])); return o;
+}
+/** the counts go back into the town. more: what has been done here and is on no page yet */
+function castleLay(t, sum, more = {}) {
+  const all = {}; for (const k of Object.keys(Object.assign({}, sum, more))) all[k] = Math.max(0, (sum[k] || 0) + (more[k] || 0)); for (const k of CASTLE_SUMS) t[k] = all[k] || 0; t.koku = Math.max(0, t.totalEarned - t.totalSpent);
+  for (const h of CASTLE_HEAPS) t[h] = {}; for (const [k, v] of Object.entries(all)) { const i = k.indexOf('.'); if (i > 0 && v) t[k.slice(0, i)][k.slice(i + 1)] = v; }
+}
+/** how far one set of counts is from another */
+const castleWay = (to, from) => { const o = {}; for (const k of Object.keys(Object.assign({}, to, from))) if ((to[k] || 0) !== (from[k] || 0)) o[k] = (to[k] || 0) - (from[k] || 0); return o; }, castleSome = o => Object.keys(o).length > 0;
+const castlePen = (page, k, d) => { if (d) { const q = d < 0 ? '-' + k : k; page[q] = (page[q] || 0) + Math.abs(d); } };
+const castleLedger = t => { if (t.ledger) return t.ledger; const old = {}; for (const [k, v] of Object.entries(castleCounts(t))) castlePen(old, k, v); return { id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7), by: { old } }; };
+/** a ledger off the line or out of a file */
+function castleCleanLedger(raw) {
+  const is = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v), out = { id: '', by: { old: {} } }; if (!is(raw) || !is(raw.by) || !/^[\w-]{1,40}$/.test(raw.id)) return null; out.id = raw.id;
+  for (const [p, page] of Object.entries(raw.by)) if (p.length <= 90 && is(page)) { out.by[p] = {}; for (const [k, v] of Object.entries(page)) { const m = /^-?(\w+)(\..+)?$/.exec(k); if (m && k.length <= 90 && (m[2] ? CASTLE_HEAPS : CASTLE_SUMS).includes(m[1]) && castleInt(v, 0, 99999999)) out.by[p][k] = castleInt(v, 0, 99999999); } } return out;
+}
+/** enters what has been done here since the last time on the page of this device. It is called whenever the town is saved (js/02) */
+function castleSign(t, device) {
+  const L = t.ledger = castleLedger(t), way = castleWay(castleCounts(t), castleTally(L)), me = device + '.' + L.id; if (castleSome(way)) { const page = L.by[me] = Object.assign({}, L.by[me]); for (const [k, d] of Object.entries(way)) castlePen(page, k, d); } return t;
+}
+const castleBothPages = (a, b) => Object.fromEntries([...new Set(Object.keys(a).concat(Object.keys(b)))].map(p => [p, castleHigher(a[p] || {}, b[p])]));
+/** does a hold anything that b has not heard of? */
+const castleAbove = (a, b) => Object.entries(a.by).some(([p, page]) => Object.entries(page).some(([k, v]) => v > ((b.by[p] || {})[k] || 0)));
+/** Two towns, one ledger. raw: the other town as it came. mark: what the town in the cloud counted when this device last heard of it. mine, theirs: which of them has gone on */
+function castleJoin(here, there, raw, mark) {
+  const H = castleLedger(here), T = there.ledger, had = castleTally(H), sent = castleCounts(there), more = castleWay(castleCounts(here), had), above = (a, b) => CASTLE_ONWARD.some(k => (a[k] || 0) > (b[k] || 0)); let L;
+  if (T && T.id === H.id) L = { id: T.id, by: castleBothPages(H.by, T.by) };
+  else if (T) { // opened on two devices apart: the one that came stands. Everything written here is added to it, and what was here before counts where it is more
+    const { old, ...own } = H.by, was = castleTally({ by: { old } }), theirs = castleTally(T); L = { id: T.id, by: castleBothPages(T.by, own) }; if (above(was, theirs)) for (const [k, v] of Object.entries(was)) castlePen(L.by.old, k, Math.max(0, v - (theirs[k] || 0)));
+  } else { // from a page that knows no ledger: what it has done is the way from the mark to where it stands now
+    const from = mark && CASTLE_ONWARD.every(k => sent[k] >= (mark[k] || 0)) ? mark : null; L = { id: H.id, by: castleBothPages(H.by, {}) };
+    for (const k of Object.keys(Object.assign({}, sent, from))) if (!k.includes('.') || raw && raw[k.split('.')[0]]) castlePen(L.by.old, k, from ? (sent[k] || 0) - (from[k] || 0) : Math.max(0, (sent[k] || 0) - (had[k] || 0)));
+  }
+  const sum = castleTally(L); return { L, more, mine: castleSome(more) || (T ? castleAbove(L, T) : castleSome(castleWay(sum, sent))), theirs: T && T.id === H.id ? castleAbove(L, H) : castleSome(castleWay(sum, had)) };
+}
+/** More spent than earned: the same gold went out on two devices. The debt is struck off, on a page that comes out alike wherever it is reckoned */
+function castleForgive(L) { const t = castleTally(L), debt = (t.totalSpent || 0) - (t.totalEarned || 0); if (debt > 0) castlePen(L.by['back.debt'] = Object.assign({}, L.by['back.debt']), 'totalSpent', -debt); }
+
+/** A page on an older version sends the town without what it has never heard of. There the word of the other side stands */
+function castleFill(raw, other) {
+  const is = t => Boolean(t) && typeof t === 'object' && !Array.isArray(t) && Number(t.v) === CASTLE_STATE_VERSION; if (!is(raw) || !is(other)) return raw;
+  const out = Object.assign({}, other, raw), Q = other.plots || {}; for (const k of ['kept', 'ledger']) if (!raw[k]) delete out[k]; // what was open before the powers came is worked out from the town that knows nothing of them, and a ledger belongs to the town it was written in
+  out.plots = Object.fromEntries(Object.entries(raw.plots || {}).map(([id, b]) => { const q = Q[id], same = b && q && b.type === q.type && b.level === q.level && b.paid === undefined && q.paid !== undefined; return [id, same ? Object.assign({}, b, { paid: q.paid }) : b]; })); return out;
+}
+/** a promise that `from` knows and `out` does not, or knows less far. One that has been settled is dropped when the town is read again */
+function castlePromises(out, from) { for (const [k, t] of Object.entries(from.tanomi)) { const o = out.tanomi[k]; if (!o || t.n > o.n || t.n === o.n && t.done > o.done) out.tanomi[k] = Object.assign({}, t); } }
+
+/** Both devices have gone on. `out` is the town that has told more stories. It takes in what the other one has built, bought, met and sent to sea, under numbers that follow its own. What was paid for twice is given back, on a page named after the thing, so that it is given back only once */
+function castleBlend(out, back, L) {
+  const sum = castleTally(L), on = k => (sum[k] || 0) - out[k], legs = on('steps'), sailed = back.voyageCount - on('voyageCount'), told = back.totalPractices - on('totalPractices'), told0 = out.totalPractices, copy = v => JSON.parse(JSON.stringify(v)), repay = (what, page) => { L.by['back.' + what] = page; };
+  for (const [id, b] of Object.entries(back.plots)) {
+    const a = out.plots[id]; if (!a) { out.plots[id] = copy(b); continue; } const wins = a.type === b.type && a.level !== b.level ? b.level > a.level : b.builtAt > a.builtAt, lost = wins ? a : b; if (a.builtAt !== b.builtAt) repay(id + '.' + lost.builtAt, { '-totalSpent': castleSunk(lost) }); if (wins) out.plots[id] = copy(b);
+  }
+  for (const [k, w] of Object.entries(CASTLE_WORKS)) { const A = out.worksAt[k] || [], B = back.worksAt[k] || []; w.steps.forEach((s, i) => { if (A[i] !== undefined && B[i] !== undefined && A[i] !== B[i]) repay(k + '.' + i, { '-totalSpent': s.cost }); }); if (back[k] > out[k]) { out[k] = back[k]; if (back.worksAt[k]) out.worksAt[k] = B.slice(); } }
+  const sails = {}; for (const s of back.ships) { if (out.ships.some(q => q.id === s.id && q.type === s.type && q.name === s.name)) sails[s.id] = s.id; else if (out.ships.length < 6) { let id = s.id, i = 1; while (out.ships.some(q => q.id === id)) id = 'f' + i++; sails[s.id] = id; out.ships.push(Object.assign({}, s, { id })); } }
+  for (const v of out.voyages) v.left = Math.max(1, v.left - legs); // the stories told over there have carried these ships as well
+  for (const v of back.voyages) { const n = Number(v.id.slice(1)) - sailed, ship = sails[v.ship]; if (!(n > 0)) continue; if (ship && !out.voyages.some(q => q.ship === ship || q.port === v.port)) out.voyages.push(Object.assign(copy(v), { id: 'v' + (out.voyageCount + n), ship, left: Math.max(1, v.left - (sum.steps - back.steps)) })); else repay(v.port + '.' + v.seed, { totalEarned: v.est }); } // its ship or its port is taken here: it is paid at once
+  for (const k of ['festivalUntil', 'milestone', 'nextVisit', 'practiceStreakDays', 'updatedAt']) out[k] = Math.max(out[k], back[k]); out.lastPracticeDay = out.lastPracticeDay > back.lastPracticeDay ? out.lastPracticeDay : back.lastPracticeDay; out.introDone = out.introDone || back.introDone;
+  for (const [k, f] of Object.entries(back.folk)) { const g = out.folk[k]; if (!g || f.b > g.b || f.b === g.b && f.t > g.t) out.folk[k] = Object.assign({}, f); } out.robes = Object.assign({}, back.robes, out.robes); out.horse = out.horse || back.horse; if (!Object.keys(out.bag).length) out.bag = Object.assign({}, back.bag);
+  for (const [k, v] of Object.entries(back.dailyRehearseMap)) if (!(out.dailyRehearseMap[k] >= v)) out.dailyRehearseMap[k] = v;
   const keep = (a, b, n, key, cmp) => { const s = new Set(), o = []; for (const e of a.concat(b)) { const q = key(e); if (!s.has(q)) { s.add(q); o.push(e); } } return o.sort(cmp).slice(-n); };
-  out.chronicle = castleFade(keep(lead.chronicle, back.chronicle, 9999, e => e.n + e.t, (a, b) => a.n - b.n || a.ts - b.ts));
-  out.hono = keep(lead.hono, back.hono, CASTLE_GATES.max, h => h[0], (a, b) => a[0] - b[0]);
-  out.recentLog = keep(lead.recentLog, back.recentLog, 12, e => e.ts + e.label, (a, b) => a.ts - b.ts).reverse();
-  out.lastPracticeDay = loc.lastPracticeDay > rem.lastPracticeDay ? loc.lastPracticeDay : rem.lastPracticeDay; out.introDone = loc.introDone || rem.introDone;
-  return sanitizeCastleTownState(out);
+  out.chronicle = castleFade(keep(out.chronicle, back.chronicle, 9999, e => e.n + e.t, (a, b) => a.n - b.n || a.ts - b.ts)); out.news = keep(out.news, back.news, 24, JSON.stringify, (a, b) => a.n - b.n); out.recentLog = keep(out.recentLog, back.recentLog, 12, e => e.ts + e.label, (a, b) => a.ts - b.ts).reverse();
+  out.hono = keep(out.hono, back.hono.map(h => h[0] > told ? [h[0] - told + told0, h[1], h[2]] : h), CASTLE_GATES.max, h => h[0], (a, b) => a[0] - b[0]);
+}
+/** One town of two: never lose a building, a bond or gold earned. When only one of them has gone on, that one stands as it is, so what was cleared away there stays away. heard: the second one has just arrived, and stands when neither has */
+function mergeCastleTownStates(locRaw, remRaw, mark = null, heard = false) {
+  const loc = sanitizeCastleTownState(castleFill(locRaw, remRaw)), rem = sanitizeCastleTownState(castleFill(remRaw, locRaw)); if (!loc || !rem) return loc || rem || null;
+  const { L, more, mine, theirs } = castleJoin(loc, rem, remRaw, mark), later = rem.updatedAt > loc.updatedAt, ahead = mine && theirs ? (rem.steps === loc.steps ? later : rem.steps > loc.steps) : theirs || !mine && (heard || later), lead = ahead ? rem : loc, back = ahead ? loc : rem, out = JSON.parse(JSON.stringify(lead));
+  if (mine && theirs) castleBlend(out, back, L); castleForgive(L); castleLay(out, castleTally(L), more); out.ledger = L; for (let i = out.trail.length; i <= Math.min(1199, out.steps); i++) out.trail[i] = out.growth;
+  for (const k of CASTLE_GROWS) out[k] = castleHigher(out[k], back[k]); castlePromises(out, back); return sanitizeCastleTownState(out);
+}
+
+/** The town as the cloud or another tab sends it. A sender who has not heard of the last practices here is joined, not believed. exact: the owner has asked for that very copy. more: this device knows something the sender does not, so it has to be sent on */
+function castleReceive(raw, here, { mark = null, exact = false } = {}) {
+  const sent = sanitizeCastleTownState(castleFill(raw, here)); if (!sent || !here || exact) return { town: sent || here || null, more: false };
+  const town = mergeCastleTownStates(here, raw, mark, true);
+  return { town, more: !sent.ledger || castleAbove(town.ledger, sent.ledger) || castleSome(castleWay(castleCounts(town), castleTally(town.ledger))) || Object.keys(here).some(k => !(k in raw)) || CASTLE_GROWS.some(k => Object.entries(town[k]).some(([q, v]) => v > ((raw[k] || {})[q] || 0))) || Object.keys(town.tanomi).some(k => !(raw.tanomi || {})[k]) };
+}
+/** The town of this page from now on. It stays the same object: a scene that is waiting for its next line goes on writing into it */
+function castleAdopt(town) {
+  const t = state.castleTown; if (t && town && t !== town) { for (const k of Object.keys(t)) if (!(k in town)) delete t[k]; Object.assign(t, town); } else state.castleTown = town;
+  if (state.castleTown) state.castleTown.ledger = castleLedger(state.castleTown); return state.castleTown;
 }
 
 function ensureCastleTownState() {
-  if (!state.castleTown || typeof state.castleTown !== 'object') state.castleTown = createDefaultCastleTownState(state.stories, state.mastery, typeof vrHistory !== 'undefined' ? vrHistory : []);
+  if (!state.castleTown || typeof state.castleTown !== 'object') { state.castleTown = null; castleAdopt(createDefaultCastleTownState(state.stories, state.mastery, typeof vrHistory !== 'undefined' ? vrHistory : [])); }
   else if (state.castleTown.v !== CASTLE_STATE_VERSION) state.castleTown = sanitizeCastleTownState(state.castleTown);
   return state.castleTown;
 }
@@ -307,7 +390,7 @@ function castlePowerParts(ct, meisho = castleMeisho(ct)) {
   for (const [id, b] of Object.entries(ct.plots)) if (CASTLE_BUILDINGS[b.type] && castlePlotOpen(id, ct)) for (const [k, n] of Object.entries(castlePowerAt(id, b.type, b.level))) add('施設', k, n);
   for (const q of Object.values(meisho)) { add('名所', 'akinai', q.gain); add('名所', 'meisei', q.level * CASTLE_FAME.meisho); }
   for (const [k, w] of Object.entries(CASTLE_WORKS)) add('大普請', 'meisei', (ct[k] - w.base) * CASTLE_FAME.work); add('宝物', 'meisei', Object.keys(ct.treasures).length * CASTLE_FAME.treasure);
-  for (const v of Object.values(ct.best)) add('話の出来', 'meisei', castleScoreFame(v)); for (const [k, f] of Object.entries(ct.folk || {})) if (k[0] === '@') add('なじみの店', 'akinai', f.b >= 5 ? 4 : f.b >= 3 ? 2 : 0); for (const [k, n] of Object.entries(ct.boons)) add('人の縁', k, n); for (const [k, d] of Object.entries(CASTLE_DOGU)) if (castleDoguHave(ct, k)) add('殿の道具', ...d.boon); return Object.entries(S);
+  for (const v of Object.values(ct.best)) add('話の出来', 'meisei', castleScoreFame(v)); for (const [k, f] of Object.entries(ct.folk || {})) if (k[0] === '@') add('なじみの店', 'akinai', f.b >= 5 ? 4 : f.b >= 3 ? 2 : 0); for (const [k, n] of Object.entries(ct.boons)) add('人の縁', k, n); for (const [k, d] of Object.entries(CASTLE_DOGU)) if (castleDoguHave(ct, k)) add('殿の道具', ...d.boon); for (const k of castleYoCalm(ct)) for (const b of castleYoBoon(k)) add('妖退治', ...b); return Object.entries(S);
 }
 /** everything the screens and the reward need to know, from the state alone */
 function computeCastleTownMetrics(ct) {
@@ -639,6 +722,7 @@ function castleGoals(ct, stories) {
   const G = [], gold = castleUsualGold(ct);
   if (ct.wish) { const s = (stories || []).find(x => x && x.id === ct.wish.storyId), v = CASTLE_VISITORS[ct.wish.from]; if (s) G.push({ k: 'wish', who: v ? v.who : '客人', t: (v ? v.who : '客人') + 'に「' + s.title + '」を語る', sub: '語ると 金 +' + castleWishGold(ct), why: castleWhy(ct.wish.why), left: 1, storyId: s.id }); }
   { const e = castleErrand(ct), s = e && e.story && !e.done ? (stories || []).find(x => x && x.id === e.story) : null; if (e && (e.done || s)) G.push(e.done ? { k: 'tanomi', t: e.name + 'が「' + castleShinaJa(e) + '」を用意した', sub: '会いに行って、受けとる', left: .5, id: e.k } : { k: 'tanomi', who: e.name, t: e.name + 'に「' + s.title + '」を語る', sub: '語ると「' + castleShinaJa(e) + '」', left: 1, id: e.k, storyId: s.id }); else if (e) G.push({ k: 'tanomi', t: '「' + castleDoguJa(e.k) + '」　' + (e.here ? e.name + 'に会いに行く' : castleComes(e.who)), sub: castleLines('dogu.' + e.k)[1], left: 1.5, id: e.k }); }
+  { const k = castleYoNow(ct); if (k) G.push({ k: 'yokai', t: '「' + castleYoName(k) + '」を鎮める', sub: ct.met.oku || castleView.failed ? 'お告げは「' + castleLines('rei.' + castleYoWord(ct, k))[0] + '」' : '山奥の宮で、お告げを聞く', left: .9, id: k }); }
   const V = ct.voyages.slice().sort((a, b) => a.left - b.left)[0]; if (V) G.push({ k: 'ship', t: CASTLE_PORTS[V.port].ja + 'からの船、あと' + V.left + '話で帰港', sub: '見込み 金 +' + V.est, left: V.left });
   const S = castleSuggestions(ct, 8), can = S.filter(x => x.can)[0], w = Object.keys(CASTLE_WORKS).map(k => castleWorkState(ct, k)).filter(q => !q.done && q.open && !q.can).sort((a, b) => a.cost - b.cost).map(q => ({ kind: 'work', id: q.key, ja: q.step.ja, cost: q.cost }))[0]; const nm = x => x.kind === 'work' ? x.ja : CASTLE_BUILDINGS[x.type].names[x.level - 1];
   if (can) G.push({ k: 'build', t: '「' + nm(can) + (can.kind === 'work' ? '」を築く' : '」を建てる'), sub: '金 ' + can.cost, left: 0, id: can.id, kind: can.kind });
@@ -688,6 +772,7 @@ function awardCastlePractice(reason, meta = {}) {
   const kokuGain = text ? text.gold : Math.round((scored ? castleAsideGold(ct, base, undefined, computeCastleTownMetrics(ct).does.meisei) : aside && !brief ? castleAsideGold(ct, base) : castlePracticeGold(ct, base)) * part); let streakBonus = 0;
   if (!scored && !text && ct.lastPracticeDay !== today) { const first = castleToday(ct); ct.practiceStreakDays = first.days; ct.lastPracticeDay = today; streakBonus = first.gold; }
   const m = computeCastleTownMetrics(ct), lines = [], totalGain = castleEarn(ct, kokuGain + streakBonus), sid = typeof meta.storyId === 'string' ? meta.storyId : '';
+  const yo = legs ? castleYoTold(ct, sid, { voice: meta.secs === undefined ? 0 : secs, secs: castleInt(meta.length, 0, 9999, meta.secs === undefined ? 0 : secs) }) : null; if (yo) lines.push(castleYoLine(yo));
   if (!aside) { ct.totalPractices++; ct.hono.push([ct.totalPractices, sid || (reason === 'vr_mock' ? '_vr' : reason === 'spoken' ? '_tmay' : ''), Number(today.replace(/-/g, ''))]); if (ct.hono.length > CASTLE_GATES.max) ct.hono.shift(); } ct.steps += legs; ct.growth += aside ? 2 : [4, 6, 6, 12][legs] + (lv === 2 ? 1 : 0); if (legs) { ct.fuda = Math.min(CASTLE_FUDA.max, (ct.fuda || 0) + CASTLE_FUDA.practice); if (ct.asked) ct.asked.done = 1; const e = castleErrandTold(ct, sid); if (e) lines.push(e.name + 'が「' + castleShinaJa(e) + '」を用意した'); } if (sid) { ct.storyXp[sid] = (ct.storyXp[sid] || 0) + xp; if (!aside) ct.lastStoryStep[sid] = ct.steps; }
   for (let i = ct.trail.length; i <= Math.min(1199, ct.steps); i++) ct.trail[i] = ct.growth;
   castleNews(ct, aside ? 'extra' : 'practice', { id: scored ? String(score) : '', a: totalGain, t: String(meta.storyTitle || '').slice(0, 40) }); let best = null;
@@ -701,8 +786,8 @@ function awardCastlePractice(reason, meta = {}) {
   const home = legs ? advanceCastleVoyages(ct, legs) : []; for (const h of home) lines.push(CASTLE_PORTS[h.port].ja + 'から船が戻った +' + h.gold); if (!aside && ct.yashiroLevel) lines.push('鳥居が1基ふえた（' + ct.totalPractices + '基め）'); if (!home.length && ct.voyages.length && legs) { const v = ct.voyages.slice().sort((a, b) => a.left - b.left)[0]; lines.push('あと' + v.left + '話で' + CASTLE_PORTS[v.port].ja + 'の船が着く'); }
   if (legs && inviteCastleVisitor(ct, state.stories, state.mastery)) lines.push(CASTLE_VISITORS[ct.visitor.id].who + 'が訪ねてきた');
   if (!lines.length) lines.push(brief ? CASTLE_SPOKEN.step + '秒話すと、稽古1回になる' : rated ? 'つぎに語る日が決まった' : !scored ? '城下に新しい家が建つ' : meta.late && meta.storyTitle ? '「' + String(meta.storyTitle).slice(0, 24) + '」の採点は' + score + '点' : score + '点の採点が届いた'); ct.recentLog = [{ ts: Date.now(), label: label + (meta.storyTitle ? ' · ' + String(meta.storyTitle).slice(0, 26) : ''), delta: totalGain }, ...ct.recentLog].slice(0, 12); ct.updatedAt = Date.now();
-  if (typeof savePersisted === 'function') savePersisted(); if (!meta.quiet && typeof onCastlePracticed === 'function') onCastlePracticed({ totalGain: totalGain + (meta.before || 0), lines, home, best, aside });
-  return { best, totalGain, kokuGain, streakBonus, xpGain: xp, koku: ct.koku, lines, label };
+  if (typeof savePersisted === 'function') savePersisted(); if (!meta.quiet && typeof onCastlePracticed === 'function') onCastlePracticed({ totalGain: totalGain + (meta.before || 0), lines, home, best, aside, yo });
+  return { yo, best, totalGain, kokuGain, streakBonus, xpGain: xp, koku: ct.koku, lines, label };
 }
 
 /** population has been counted by the 3D town: remember it, and celebrate the round numbers once */

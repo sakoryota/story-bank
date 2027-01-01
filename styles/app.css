@@ -278,6 +278,43 @@ p.recall-concealed { display: block; }
 }
 .recall-concealed:hover { background-color: var(--border); }
 
+/* AI Coach: which model answers. The button in the composer, the list above it, the line that waits, and the line below an answer (js/38) */
+#ai-chat-form { position: relative; }
+.ai-model-btn { display: inline-flex; align-items: center; gap: 3px; height: 36px; padding: 0 8px 0 12px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--ink-secondary); transition: background-color 150ms ease-out, color 150ms ease-out; }
+.ai-model-btn:hover, .ai-model-btn[aria-expanded="true"] { background-color: var(--bg-hover); color: var(--ink-primary); }
+.ai-model-btn svg { width: 14px; height: 14px; transition: transform 180ms ease-out; }
+.ai-model-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+#ai-model-menu { position: absolute; right: 8px; bottom: calc(100% + 8px); z-index: 5; width: min(330px, calc(100% - 16px)); max-height: 62vh; overflow-y: auto; padding: 6px; border: 1px solid var(--border-strong); border-radius: 20px; background-color: var(--bg-surface); box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.34); animation: aiMenuIn 150ms ease-out; }
+#ai-model-menu[hidden] { display: none; }
+@keyframes aiMenuIn { from { opacity: 0; transform: translateY(6px); } }
+#ai-model-menu button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; border-radius: 14px; text-align: left; }
+#ai-model-menu button:hover, #ai-model-menu button:focus-visible { outline: none; background-color: var(--bg-subtle); }
+#ai-model-menu b { font-size: 13px; font-weight: 600; color: var(--ink-primary); }
+#ai-model-menu i { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-style: normal; font-weight: 600; color: var(--p-indigo-ink); background-color: var(--p-indigo-bg); }
+#ai-model-menu small { display: block; margin-top: 1px; font-size: 11.5px; line-height: 1.45; color: var(--ink-muted); }
+.ai-mm-tick { flex: none; width: 18px; height: 18px; color: var(--accent); visibility: hidden; }
+[aria-checked="true"] > .ai-mm-tick { visibility: visible; }
+#ai-model-menu [data-ai-deep] { position: relative; margin-top: 13px; }
+#ai-model-menu [data-ai-deep]::before { content: ''; position: absolute; inset: -7px 12px auto; border-top: 1px solid var(--border); }
+.ai-mm-switch { flex: none; width: 36px; height: 22px; padding: 2px; border-radius: 999px; background-color: var(--border-strong); transition: background-color 160ms ease-out; }
+.ai-mm-switch::before { content: ''; display: block; width: 18px; height: 18px; border-radius: 999px; background-color: #FFFFFF; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: transform 160ms ease-out; }
+[aria-checked="true"] > .ai-mm-switch { background-color: var(--accent); }
+[aria-checked="true"] > .ai-mm-switch::before { transform: translateX(14px); }
+.ai-wait { display: flex; align-items: center; gap: 8px; color: var(--ink-secondary); }
+.ai-wait-dot { flex: none; width: 7px; height: 7px; border-radius: 999px; background-color: var(--p-indigo-bar); animation: aiWaitDot 1.5s ease-in-out infinite; }
+@keyframes aiWaitDot { 50% { opacity: 0.3; transform: scale(0.75); } }
+.ai-wait-secs { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.ai-md > .ai-wait-about { min-height: 1.6em; margin-top: 0.2rem; padding-left: 15px; font-size: 12px; line-height: 1.6; color: var(--ink-muted); }
+.ai-by { font-size: 11.5px; line-height: 1.6; color: var(--ink-muted); }
+.ai-by-note { color: var(--p-terra-ink); }
+.ai-by a { font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.ai-by summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; }
+.ai-by summary::after { content: ''; width: 5px; height: 5px; margin-top: -2px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); transition: transform 160ms ease-out; }
+.ai-by details[open] > summary::after { margin-top: 3px; transform: rotate(225deg); }
+.ai-by summary::-webkit-details-marker { display: none; }
+.ai-by summary:hover { color: var(--ink-primary); }
+.ai-by details > .ai-md { margin-top: 6px; padding-left: 12px; border-left: 2px solid var(--border-strong); font-size: 12px; color: var(--ink-secondary); }
+
 /* Clean Editorial Markdown for AI Coach Replies */
 .ai-sparkle {
   background: linear-gradient(135deg, #4F46E5, #0D9488);

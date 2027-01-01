@@ -1356,7 +1356,7 @@ M でひらく・とじる | M to open or close
 # whole sentences put together on the spot
 あと{#0}話ほど | about {#0|more story|more stories}
 ようこそ、城下へ | Welcome to your town
-右上の「英語」で、英語も一緒に読める | Click the button at the top right to switch languages
+音も、刻も、英語も、右上の「三」から | Sound, time of day and language are behind the three strokes at the top right
 {0}「{1}」が進水した | Launched the {1} ({0})
 {0}に「{=1}」を語った | You told “{=1}” to the {_0}
 {0}が{1}から戻った。{2} | The {0} is back from {1}. {2}
@@ -1372,9 +1372,12 @@ M でひらく・とじる | M to open or close
 {0}をおろす | Unload {_0}
 {#0}段のうち{#1}段 | {#1} of {#0}
 縁 {#0} | Friendship {#0} of 5
-町の人や客人のことばも、英語で読める。人を押すと、声で聞ける。 | You can also read what people say in English. Click a person to hear the line out loud.
+英語を出すと、町の人の声も聞ける | With English on, people in town speak aloud
 城下町の景色。ドラッグで動かし、ホイールで近づく | View of the castle town. Drag to move, scroll to zoom
 眺めと設定 | View and settings
+メニュー | Menu
+ことば | Language
+操作 | Controls
 城下の仕事 | Things to do in town
 墨をすっている | Grinding the ink
 町の絵を取りよせている。長くかかるのは、はじめの一度だけ | Fetching the pictures of the town. Only the first time takes this long
@@ -1577,6 +1580,65 @@ W で漕ぐ　A と D で舵をとる | W to row, A and D to steer
 町のうわさを聞く | Ask what’s new in town
 いまは、聞きたいことを胸にしまっておきます。 | For now, I’ll keep my question to myself.
 合う話を教えてもらう | Ask which story would fit
+満員の客席 | A Full House
+舞台を降りる | Step down from the stage
+約束の話を語る | Tell the story I promised
+語りはじめる | Begin
+語る話 | The story
+話す間の助け | Help while you speak
+詰まった時だけ | Only when stuck
+骨組み | The beats
+原稿 | The script
+声 | Voice
+録って、講評を受ける | Record it for a review
+録らずに、刻だけ計る | Only keep the time
+語りおえる | Finish
+次のひとこと | Next line
+やめる | Stop
+声を録れない。ブラウザの設定で、マイクを許すと使える。 | Your voice cannot be recorded. Allow the microphone in the browser’s settings.
+もう一度試す | Try again
+録らずに、刻だけ計って語る | Tell it with only the clock
+いまの語りは、どうだった？ | How was that, in your own eyes?
+もう一度 | Once more
+まずまず | Not bad
+身についた | I know it by heart
+次の話を語る | Tell the next story
+もう一度語る | Tell it again
+礼の品を受けとる | Take their gift
+声が、聞こえなかった | Your voice could not be heard
+短くて、語りにならなかった | Too short to be a story
+もう一度、相手に届く声で。減るものは、何もない。 | Once more, loud enough to reach them. Nothing is lost.
+3秒よりも長く、声に出して語る。 | Speak aloud for longer than three seconds.
+講評は、あとで届く | The review comes later
+採点のAIが混んでいる。届いたら、町に知らせが入る。次の話に進んでよい。 | The scoring AI is busy. Word reaches the town when it is ready, and you can go on to the next story.
+講評が、届かなかった | The review did not come
+語りの金は、もう受けとっている。 | The gold for telling it is already yours.
+もう一度、講評を頼む | Ask for the review again
+講評を待つ | Waiting for the review
+声を聞きかえしている。そのあいだに、自分で出来を決めてよい。 | Your words are being listened to. Meanwhile, judge them yourself.
+声を聞いている | Listening to your voice
+10秒に届かない | Less than ten seconds
+10秒よりも長く語ると、稽古になる。 | Tell it for longer than ten seconds and it is a practice.
+点 | pts
+自分の語りを聞く | Listen to yourself
+聞く | Listen
+よかった所 | What was good
+次のひと工夫 | What to try next
+言いなおすとよい所 | Words to say again
+問いに合っているか | Relevance
+話の骨組み | Structure
+発音となめらかさ | Pronunciation
+間と長さ | Pacing
+数と具体 | Specifics
+場面 | Scene
+結び | Close
+いつ、どこで、何を任されたか | When, where, and what was yours to do
+自分がどう決め、どう動いたか | What you decided, and what you did
+数で締め、学びをひとこと | A number, and one thing you learned
+2分をこえた | Past two minutes
+ひとことで、結ぶ | Close it in one sentence
+{0}秒黙ると、次のひとことが出る | Fall silent for {0} seconds and the next line appears
+「次のひとこと」を押すと、次の行が出る | Press “Next line” and it appears
 「{=0}」が、ぴったりだと思います。 | I think “{=0}” would be just right.
 やめておく | Not now
 ほかには | Anything else?
@@ -1696,10 +1758,110 @@ Shift で走る | Hold Shift to run
 もとの季節に戻った | The season is its own again
 W A S D で向きを変える　Shift で急ぐ | Steer with W A S D, hold Shift to go faster
 芝居が、はねた | The play is over
-満場の喝采 | The whole house is cheering
-「{=0}」が、城下の語り草になった | “{=0}” is the talk of the town
-あなたの話 | Your story
 金 −{#0} | Gold −{#0}
+問答 | Questions
+問答をする | Answer questions
+{0}問のうち{1}問 | {1} of {0} questions
+問答をする　金 +{#0} | Answer a question: +{#0} gold
+次の問い | Next question
+この話を、いま語る | Tell this story now
+忘れた | I forgot
+正解 | Right
+こたえ | Answer
+選んだのは、「{=0}」の答え | The one you chose belongs to “{=0}”
+名声が上がった | Your fame has grown
+名声まで、あと{#0}問 | {#0|more right answer|more right answers} to a point of fame
+今日は、もう答えた問い | Already answered today
+少しあとに、もう一度出る | It comes up again in a little while
+町の人の問いに、{0}問答えた | {0} questions from the townspeople answered
+町の人が、あなたの話の中身を聞いてくる | The townspeople ask you what is in your stories
+答えると、金と名声になる | A right answer brings gold and fame
+町の人の問いに答えると、金と名声になる | Answer what people ask, and earn gold and fame
+覚えている問い | Known by heart
+はじまり | How it began
+したこと | What you did
+結果 | What came of it
+町へ出て、問答をする | Go into town and be asked
+間違えても、減るものはない。答えを見て、少しあとにもう一度。 | A wrong answer costs nothing. You see the right one, and the question comes back a little later.
+話ごとの覚え | How well you know each story
+まだ問われていない | Not asked yet
+{#0}問が待っている | {#0|question|questions} waiting
+つぎは、{#0}日後 | Next in {#0|day|days}
+話を三つ書きとめると、町の人が問いかけてくる。 | Write down three stories, and people in town will begin to ask about them.
+妖と道具 | Yokai and tools
+{#0}問のうち{#1}問 | {#1} of {#0} questions
+# the seven yokai, and the shrine deep in the mountains
+妖退治 | Yokai hunt
+七体の妖 | The seven yokai
+妖 | Yokai
+祠 | Small shrine
+飲みこんだ言葉が、七体の妖になった | The words you swallowed have become seven yokai
+お告げを聞く | Hear the god’s word
+妖の前で話を語る | Tell a story in front of the yokai
+声が太刀になる | Your voice becomes the sword
+「{0}」を鎮める | Calm {0}
+{0}を鎮めに行く | Go and calm {0}
+{0}を鎮めた | You calmed {0}
+{0}が鎮まった | {0} is at peace
+{0}が、鎮まった | {0} is at peace
+{0}、鎮まる | {0} is at peace
+鎮まった | At peace
+「{0}」を鎮めると、姿を現す | It appears once you have calmed {0}
+七体すべてを鎮めると、黒い龍が、町を守る白い龍になる。 | Calm all seven, and the black dragon turns into a white one that guards the town.
+お告げは「{0}」 | The god says: “{0}”
+お告げ | The god’s word
+山奥の宮で、お告げを聞く | Hear the god’s word at the mountain shrine
+言霊の宮 | Shrine of the Spoken Word
+宮の参道 | Path to the shrine
+宮守 | Shrine keeper
+山奥の宮へ | To the mountain shrine
+山奥の宮へ参る | Visit the mountain shrine
+妖のもとへ | To the yokai
+「{0}」のもとへ | Go to {0}
+妖のことを聞く | Ask about the yokai
+お告げを受ける | Hear the god’s word
+話を語って、斬る | Tell a story, and strike
+話をひとつ書きとめると、妖に挑める | Write down a story first, and then you can face the yokai
+絵が動く端末で行ける | You can go there on a device that shows the moving town
+いる所 | Where it is
+鎮めると | If you calm it
+得たもの | What you gained
+語れば、かならず一太刀。お告げを守れば、会心の二太刀。 | Every story you tell is a stroke. Keep to the god’s word, and it is a perfect one, worth two.
+あと{#0}太刀 | {#0|stroke|strokes} to go
+太刀をとって、語る | Take up the sword, and speak
+ほかの話にする | Choose another story
+いまは退く | Withdraw for now
+一太刀 | One stroke
+会心 | Perfect
+会心の一太刀 | A perfect stroke
+{0}に、一太刀 | One stroke at {0}
+{0}に、会心の一太刀 | A perfect stroke at {0}
+つぎの一太刀 | The next stroke
+同じ話で、もう一太刀 | Another stroke, same story
+宮の灯籠を見る | See the lanterns at the shrine
+町へ戻る | Back to the town
+太刀は、届かなかった | The sword did not reach it
+出来を答えると、語りが太刀になる | Say how it went, and your story becomes the stroke
+{#0}秒より長く語ると、一太刀になる | Speak for more than {#0} seconds, and it is a stroke
+2分をこえた。ひとことで結ぶ | Over 2 minutes. End it in one sentence
+助けを見た。一太刀にはなる | You looked at the help. It is still a stroke
+一太刀にはなる | It is still a stroke
+六つの力が、みな +{#0} | All six powers +{#0}
+石灯籠に、灯がともった | The stone lanterns are lit
+宮の石灯籠に、灯がともった | The stone lanterns at the shrine are lit
+{#0}体が鎮まった | {#0|yokai is|yokai are} at peace
+{0}の祠 | Small shrine of {0}
+{0}の祠が、立った | A small shrine of {0} now stands here
+黒龍が、白い龍になった | The black dragon has turned white
+これからは、町の空を守る | From now on, it guards the sky over the town
+七体の妖は、みな鎮まった | All seven yokai are at peace
+黙りこむ | Falling silent
+原稿に頼る | Leaning on the script
+同じ話ばかり | Always the same story
+早口になる | Rushing
+話が長くなる | Going on too long
+数をぼかす | Leaving out the numbers
+言葉を飲みこむ | Swallowing your words
 `;
 
 const CASTLE_LANGS = { ja: '日本語', both: '日本語と英語', en: 'English' };
@@ -1738,6 +1900,7 @@ function castleEn(text) {
     const said = f.en.replace(/\{([_#%=~a]?)(\d)(?:\|([^|}]*)\|([^}]*))?\}/g, (_, kind, n, one, many) => many !== undefined ? got[n] + ' ' + (got[n] === '1' ? one : many) : kind === '_' ? castleMidSentence(got[n]) : kind === 'a' ? castleOneOf(castleMidSentence(got[n])) : kind === '~' && !names.has(raw[n]) ? 'the ' + castleMidSentence(got[n]) : got[n]);
     return f.en.startsWith('{a') ? said[0].toUpperCase() + said.slice(1) : said;
   }
+  if (ja.includes('。')) { const S = ja.split('。').map(s => s.trim()).filter(Boolean).map(castleEn); if (S.length && S.every(Boolean)) return S.map(t => /[.?!…]$/.test(t) ? t : t + '.').join(' '); }   // more than one sentence: each by itself
   for (const [mark, join] of [['　', a => a.join(', ')], ['、', castleListEn], ['・', castleListEn], ['と', castleListEn]]) { const a = ja.split(mark).filter(Boolean); if (a.length < 2) continue; const e = a.map(castleEn); if (e.every(Boolean)) return join(e); }
   return '';
 }

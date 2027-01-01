@@ -192,7 +192,7 @@ document.getElementById('import-json-input').addEventListener('change', (e) => {
       if (data.srs) state.srs = data.srs;
       if (typeof data.globalMemo === 'string') state.globalMemo = data.globalMemo;
       if (data.castleTown && typeof sanitizeCastleTownState === 'function') {
-        state.castleTown = sanitizeCastleTownState(data.castleTown);
+        castleAdopt(sanitizeCastleTownState(data.castleTown));
       }
       if (data.theme) { state.theme = data.theme; applyTheme(); }
       if (data.langMode) state.langMode = data.langMode;

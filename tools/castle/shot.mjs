@@ -36,12 +36,12 @@ export function serve(root, port = 0, transform) {
   return new Promise(r => server.listen(port, '127.0.0.1', () => r(server)));
 }
 
-export async function launch({ w = W, h = H, dpr = DPR } = {}) {
+export async function launch({ w = W, h = H, dpr = DPR, flags = [] } = {}) {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'castle-shot-'));
   const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
     '--headless=new', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--mute-audio',
     '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
-    '--hide-scrollbars', '--remote-debugging-port=0', `--user-data-dir=${prof}`, `--window-size=${w},${h}`, 'about:blank'
+    '--hide-scrollbars', '--remote-debugging-port=0', `--user-data-dir=${prof}`, `--window-size=${w},${h}`, ...flags, 'about:blank'
   ], { stdio: 'ignore' });
   process.on('exit', () => chrome.kill()); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGALRM']) process.once(s, () => process.exit(1));   // never leave one running behind us
   let wsUrl = '';

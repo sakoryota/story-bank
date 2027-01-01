@@ -1,5 +1,5 @@
 // Trees: full meshes near the camera, impostors baked on the GPU for everything further out. One season look per species.
-import { THREE, raw, gunzip, pixels, clamp, smooth } from './engine.js';
+import { THREE, raw, gunzip, json, pixels, clamp, smooth } from './engine.js';
 import { SURFACE, NOISE, WENT } from './glsl.js';
 import { HEIGHT, DRAWN } from './ground.js';
 const NV = 8, NE = 4, EL = [4, 24, 46, 76].map(a => a * Math.PI / 180), CELL = 128;
@@ -89,7 +89,7 @@ const G = (r, g, b) => [r, g, b]; const LOOK = {
 /* the fifth look: ash has been thrown on the wind, and whatever is not green all year stands in flower */ Object.assign(LOOK.sakura, { 4: [G(1.10, .96, 1.0), 1, G(1.06, .86, .93), .5, 0] }); LOOK.keyaki[4] = [G(1.10, 1.05, 1.02), 1, G(1.08, .97, .99), .4, 2]; LOOK.kashi[4] = [G(1.08, .86, .93), 1, G(1.05, .76, .86), .4, 2]; LOOK.momiji[4] = [G(1.04, .66, .78), 1, G(1.08, .82, .90), .4, 2];
 export class Flora {
   static async load(E, base) {
-    const [man, buf] = await Promise.all([fetch(base + 'trees.json').then(r => r.json()), gunzip(base + 'trees.bin.gz')]); const S = 512, L = man.layers.length, A = new Uint8Array(S * S * 4 * L), N = new Uint8Array(S * S * 4 * L);
+    const [man, buf] = await Promise.all([json(base + 'trees.json'), gunzip(base + 'trees.bin.gz')]); const S = 512, L = man.layers.length, A = new Uint8Array(S * S * 4 * L), N = new Uint8Array(S * S * 4 * L);
     await Promise.all(man.layers.map(async (k, i) => { const [a, n] = await Promise.all([pixels(`${base}tex/${k}_a.webp`), pixels(`${base}tex/${k}_n.webp`)]); A.set(a.data, i * S * S * 4); N.set(n.data, i * S * S * 4); })); return new Flora(E, man, buf, A, N, S, L);
   }
   constructor(E, man, buf, A, N, S, L) {

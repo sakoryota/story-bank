@@ -21,7 +21,7 @@ const workerSyncSrc = fs.readFileSync(path.join(REPO, 'cloudflare/src/routes/syn
 
 const jsDir = path.join(REPO, 'js');
 // Parse EXACT <script defer src="./js/..."> load order from index.html so VM boot matches real browser execution 1:1!
-const orderedJsFromHtml = [...html.matchAll(/<script\b[^>]*\bsrc=["']\.\/js\/([^"']+\.js)["']/gi)].map(m => m[1]);
+const orderedJsFromHtml = [...html.matchAll(/<script\b[^>]*\bsrc=["']\.\/js\/([^"'?]+\.js)[^"']*["']/gi)].map(m => m[1]);
 const diskJsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js')).sort();
 assert.deepEqual([...orderedJsFromHtml].sort(), diskJsFiles, 'Every js/*.js file on disk must be loaded by index.html');
 const jsFiles = orderedJsFromHtml;
@@ -39,6 +39,7 @@ for (const m of scriptMatches) {
   const attrs = m[1] || '';
   const code = m[2] || '';
   if (/\bsrc\s*=/.test(attrs)) continue;
+  if (/type="importmap"/.test(attrs)) { JSON.parse(code); continue; }
   inlineScripts++;
   new vm.Script(code, { filename: `index.html#inline-${inlineScripts}` });
   if (code.includes('ENCRYPTED_PAYLOAD')) vaultInlineScript = code;
@@ -147,8 +148,8 @@ console.log(`PASS: ${inlineScripts} inline scripts + ${jsFiles.length} modular j
 
 // Service Worker syntax + asset completeness check
 new vm.Script(swSrc, { filename: 'sw.js' });
-const localHrefAssets = [...html.matchAll(/<link\b[^>]*\bhref=["'](\.\/[^"']+)["']/gi)].map(m => m[1]);
-const localScriptAssets = [...html.matchAll(/<script\b[^>]*\bsrc=["'](\.\/[^"']+)["']/gi)].map(m => m[1]);
+const localHrefAssets = [...html.matchAll(/<link\b[^>]*\bhref=["'](\.\/[^"'?]+)[^"']*["']/gi)].map(m => m[1]);
+const localScriptAssets = [...html.matchAll(/<script\b[^>]*\bsrc=["'](\.\/[^"'?]+)[^"']*["']/gi)].map(m => m[1]);
 for (const asset of [...new Set([...localHrefAssets, ...localScriptAssets])]) {
   assert(swSrc.includes(`'${asset}'`) || swSrc.includes(`"${asset}"`), `sw.js ASSETS missing ${asset} (would break offline PWA!)`);
   const diskPath = path.join(REPO, asset.replace(/^\.\//, ''));
@@ -179,7 +180,6 @@ assert(!/AQ\.Ab8RN6/.test(allRepoText), 'API key leakage detected');
 assert(!/\bBOLDLY\b/.test(allRepoText), 'Plaintext personal story leakage detected');
 assert(!/iZFQfpnpi9o61Ykp/.test(allRepoText), 'Passphrase leakage detected');
 assert(!/\.hidden\s*\{\s*display:\s*none\s*!important/i.test(cssSrc + html), 'NEVER put !important on .hidden');
-assert(/CACHE_NAME\s*=\s*['"]story-bank-pwa-v30['"]/.test(swSrc), 'sw.js CACHE_NAME should be v30');
 assert(jsByFile['13-local-neural-tts.js'].includes('worker.terminate()') && jsByFile['13-local-neural-tts.js'].includes('localNeuralTts.worker = null'), 'Local TTS worker.onerror MUST terminate & reset dead worker handle for clean retries');
 assert(swSrc.includes('./js/workers/kokoro-tts.worker.js'), 'sw.js ASSETS must cache kokoro-tts.worker.js');
 assert(swSrc.includes('transformers-cache') && swSrc.includes('kokoro-voices'), 'sw.js activate MUST preserve transformers-cache & kokoro-voices across app updates');
@@ -251,6 +251,8 @@ const fnsToExtract = [
   'formatAiMarkdownSafe',
   'tryParseDraftJson',
   'extractStoryDraftBlock',
+  'buildFullBankContextForChat',
+  'chosenStoryNote',
   'validateWorkerOrigin',
   'stripProtoKeys',
   'sanitizeImportedStory',
@@ -330,6 +332,15 @@ assert.equal(r1.draft.hook, 'Strong');
 const r2 = fns.extractStoryDraftBlock('Intro\n```story-draft\n{"hook":"Broken\n```', true);
 assert.equal(r2.draft, null);
 assert(r2.displayText.includes('Broken'));
+
+// The coach once asked "which story?" with one chosen above the chat. That one is named beside the question, and is whole however large the bank is
+ctx.state = { tmay: {}, stories: Array.from({ length: 14 }, (_, i) => ({ id: 'S' + (i + 1), num: String(i + 1).padStart(2, '0'), title: 'Story ' + (i + 1), beats: ['x'.repeat(6000)], script: { open: 'Told ' + (i + 1) } })) };
+ctx.getStoryById = id => ctx.state.stories.find(s => s.id === id) || null;
+assert(/story 08 "Story 8" \(id S8\)[^\n]*これ/.test(fns.chosenStoryNote('S8')) && fns.chosenStoryNote('') === '' && fns.chosenStoryNote('gone') === '');
+const bankOf8 = JSON.parse(fns.buildFullBankContextForChat('S8', ''));
+assert(bankOf8.chosenStory.id === 'S8' && bankOf8.chosenStory.script.open === 'Told 8' && bankOf8.otherStories.length === 13 && !bankOf8.otherStories.some(s => s.id === 'S8' || s.script));
+assert.equal(JSON.parse(fns.buildFullBankContextForChat('', '')).stories.length, 14);
+assert(/text: chosenStoryNote\(targetId\) \+ userMessage/.test(jsByFile['07-ai-coach.js']), 'The question has to go out with the name of the chosen story');
 
 assert.equal(fns.validateWorkerOrigin('https://story-bank-ai.ryotasako.workers.dev/'), 'https://story-bank-ai.ryotasako.workers.dev');
 assert.equal(fns.validateWorkerOrigin('http://evil.com'), null);
@@ -534,6 +545,18 @@ assert.equal(normHealth.storyCards[0].imageryScore, 100);
 assert.equal(normHealth.storyCards[0].iOwnershipScore, 0);
 console.log('PASS: All modular Worker unit tests passed!');
 
+console.log('\n=== 4b. The Offline Worker, From One Release To The Next ===');
+{
+  const { default: offline } = await import('./offline.mjs');
+  assert.deepEqual(await offline(), [], 'Files of two releases side by side');
+}
+
+console.log('\n=== 4c. Two Devices, Two Tabs, One Cloud ===');
+{
+  const { default: sync } = await import('./sync.mjs');
+  assert.deepEqual(await sync(), [], 'Something is lost, or counted twice, between two devices');
+}
+
 console.log('\n=== 5. A Busy AI ===');
 {
   const { default: busy } = await import('./busy.mjs');
@@ -542,8 +565,8 @@ console.log('\n=== 5. A Busy AI ===');
 
 console.log('\n=== 5b. What Is Spoken And What Is Heard ===');
 {
-  const { default: practice } = await import('./practice.mjs'), { speechTests } = await import('./speech.mjs');
-  assert.deepEqual([...await practice(), ...(await speechTests()).bad], [], 'Speech paid for by the second, and the voice that reads aloud');
+  const { default: practice } = await import('./practice.mjs'), { speechTests } = await import('./speech.mjs'), { default: katari } = await import('./katari.mjs'), { default: yokai } = await import('./yokai.mjs');
+  assert.deepEqual([...await practice(), ...(await speechTests()).bad, ...await katari(), ...await yokai()], [], 'Speech paid for by the second, the voice that reads aloud, and the seven yokai');
 }
 
 console.log('\n=== 6. Castle Town ===');

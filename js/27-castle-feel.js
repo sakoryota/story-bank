@@ -7,7 +7,7 @@ const castleStill = () => typeof matchMedia === 'function' && matchMedia('(prefe
 /** presses that settle something gather for a moment before they land: milliseconds */
 const CASTLE_WEIGHTY = { practice: 170, mock: 170, build: 140, 'do-work': 160, festival: 160, sail: 140, 'buy-ship': 140, pact: 160, gift: 120, clear: 90 };
 /** an answer given to somebody: the brush only runs along the line that was chosen, and the talk goes on */
-const CASTLE_LIGHTLY = { say: 120, guest: 120 };
+const CASTLE_LIGHTLY = { say: 120, guest: 120, kata: 120 };
 
 // ==================== INK AND GOLD ON THE GLASS ====================
 /* bits: nami, a ring of ink opening out / hane, ink thrown from a stamped button / kona, a flake of gold leaf on its way to the purse.
@@ -35,11 +35,14 @@ function castleUku(text, x, y, kind = '') { if (!castleView.built) return; const
 function castleUkuHere(text, kind = 'paid') { const q = castleFeel.at || [innerWidth / 2, innerHeight / 2]; castleUku(text, q[0] + 26, q[1] - 16, kind); }
 /** where a number stands on the page, or null while it is out of sight */
 function castleStand(id) { const el = castleEl(id), r = el && el.getBoundingClientRect(); return r && r.width && getComputedStyle(el).visibility !== 'hidden' ? r : null; }
+/** gold leaf, the more of it the more there is, on its way from one place of the glass to another. land: what happens there as it arrives. Answers how many flakes there are */
+function castleFlakes(near, to, n, land) {
+  const m = Math.round(Math.min(34, 7 + 9 * Math.log10(1 + n))), t0 = castleNow(); castleThrow(Array.from({ length: m }, (_, i) => { const a = -1.57 + (Math.random() - .5) * 3.6, R = 60 + 130 * Math.random(), p = [near[0] + Math.cos(a) * R, near[1] + Math.sin(a) * R * .8]; return { k: 'kona', x: near[0] + 14 * (Math.random() - .5), y: near[1] + 10 * (Math.random() - .5), p, q: [p[0] * .35 + to[0] * .65 + 60 * (Math.random() - .5), to[1] + 90 + 70 * Math.random()], to, s: 3.4 + 4.6 * Math.random(), a: Math.random() * 6.28, spin: 5 + 9 * Math.random(), t0: t0 + .34 * i / m, d: .66 + .26 * Math.random(), land: i % 3 ? null : land }; })); return m;
+}
 /** gold leaves the place where it was earned and flies to the purse. Answers how long the number has to wait for the first of it */
 function castleGold(n) {
   const r = castleStand('castle-koku'), F = castleFeel, now = performance.now(); if (!r || !(n > 0)) return 0; const near = F.at && now - F.since < 2600 ? F.at : [innerWidth / 2, innerHeight * .60]; castleUkuTop('金 +' + castleNum(n), 'gain'); if (castleStill()) { castlePlaySound('kin', { n: 3 }); return 0; }
-  const m = Math.round(Math.min(34, 7 + 9 * Math.log10(1 + n))), t0 = castleNow(), to = [r.left + r.width * .5, r.top + r.height * .55]; castlePlaySound('kin', { n: Math.min(9, 3 + Math.round(m / 5)), late: .56 });
-  castleThrow(Array.from({ length: m }, (_, i) => { const a = -1.57 + (Math.random() - .5) * 3.6, R = 60 + 130 * Math.random(), p = [near[0] + Math.cos(a) * R, near[1] + Math.sin(a) * R * .8]; return { k: 'kona', x: near[0] + 14 * (Math.random() - .5), y: near[1] + 10 * (Math.random() - .5), p, q: [p[0] * .35 + to[0] * .65 + 60 * (Math.random() - .5), to[1] + 90 + 70 * Math.random()], to, s: 3.4 + 4.6 * Math.random(), a: Math.random() * 6.28, spin: 5 + 9 * Math.random(), t0: t0 + .34 * i / m, d: .66 + .26 * Math.random(), land: i % 3 ? null : () => castleBeat('castle-koku') }; })); return 640;
+  castlePlaySound('kin', { n: Math.min(9, 3 + Math.round(castleFlakes(near, [r.left + r.width * .5, r.top + r.height * .55], n, () => castleBeat('castle-koku')) / 5)), late: .56 }); return 640;
 }
 function castlePaid(n) { if (n > 0) castleUkuTop('金 −' + castleNum(n), 'paid'); }
 /** beside the line of numbers at the head of the screen, where nothing else is written */

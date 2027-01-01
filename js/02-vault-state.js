@@ -101,9 +101,12 @@ function mergeStoriesWithDefaults(savedStories, defaults, isLegacy = false) {
   return merged;
 }
 
+/** what this tab has last read or written. Anything else under that name is another tab's */
+let lastStored = '';
 function loadPersisted() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
+    lastStored = raw || '';
     if (raw) return JSON.parse(raw);
     for (const key of LEGACY_KEYS) {
       const leg = localStorage.getItem(key);
@@ -125,6 +128,21 @@ function loadPersisted() {
   } catch (e) { return null; }
 }
 
+/** the town as this version saved it last, untouched by pages on an older one */
+function loadTownCopy() {
+  try { return sanitizeCastleTownState(JSON.parse(localStorage.getItem(TOWN_COPY_STORAGE_KEY))); } catch (e) { return null; }
+}
+
+/** Enters in the town's ledger what has been done in this tab (js/17). Another tab may have written meanwhile. Then its town is taken in first, not written over */
+function signTown() {
+  if (!state.castleTown || typeof castleSign !== 'function') return;
+  try {
+    const now = localStorage.getItem(STORAGE_KEY);
+    if (lastStored && now && now !== lastStored) castleAdopt(castleReceive(JSON.parse(now).castleTown, state.castleTown).town);
+  } catch (e) {}
+  castleSign(state.castleTown, syncDeviceId());
+}
+
 let legacyKeysCleaned = false;
 function savePersisted(opts = {}) {
   // P0 Empty-Vault Guard: never persist empty state while locked or wiped
@@ -136,7 +154,8 @@ function savePersisted(opts = {}) {
     if (!(opts && opts.skipCloudSync)) {
       state.localUpdatedAt = Date.now();
     }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    signTown();
+    lastStored = JSON.stringify({
       schemaVersion: 8,
       localUpdatedAt: state.localUpdatedAt || Date.now(),
       vaultSyncedAt: state.vaultSyncedAt || 0,
@@ -149,6 +168,8 @@ function savePersisted(opts = {}) {
       ttsShadowMode: state.ttsShadowMode,
       drillMicOn: state.drillMicOn,
       drillAid: state.drillAid,
+      aiModel: state.aiModel,
+      aiDeep: state.aiDeep,
       stories: state.stories,
       tmay: state.tmay,
       mastery: state.mastery,
@@ -158,7 +179,10 @@ function savePersisted(opts = {}) {
       healthAudit: state.healthAudit || null,
       castleTown: state.castleTown || null,
       deletedStoryIds: state.deletedStoryIds || {}
-    }));
+    });
+    localStorage.setItem(STORAGE_KEY, lastStored);
+    // The town once more, under a name that older versions do not know. A page still open on one of them writes over the state above, not over this (js/12 reads both)
+    try { if (state.castleTown) localStorage.setItem(TOWN_COPY_STORAGE_KEY, JSON.stringify(state.castleTown)); } catch (err) {}
     if (!legacyKeysCleaned) {
       legacyKeysCleaned = true;
       LEGACY_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch (err) {} });
@@ -219,6 +243,7 @@ function getSrsUrgency(storyId) {
 
 let toastTimer = null;
 function showToast(msg) {
+  if (typeof castleTelling === 'function' && castleTelling()) return; // while a story is told in the town, the town says it in its own words (js/39)
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.classList.remove('opacity-0', 'translate-y-4');
@@ -304,6 +329,9 @@ const state = {
   drillMicOn: true,
   drillPickedStoryId: null,
   drillAid: 'stuck', // what helps while speaking: 'stuck' | 'beats' | 'script' (js/32)
+  // AI Coach: who answers, and whether they take longer over it (js/38)
+  aiModel: 'helium',
+  aiDeep: false,
   drillStuck: null, // the lines that were needed in the answer just given
   drillQueue: [],
   drillSessionTotal: 6,

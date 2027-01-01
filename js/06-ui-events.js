@@ -431,7 +431,7 @@ function rateCurrentDrill(level) {
   state.mastery[st.id] = level;
   updateSrsSchedule(st.id, level);
   const how = drillAnswerHow();
-  if (how && typeof awardCastlePractice === 'function') awardCastlePractice('drill', { storyId: st.id, storyTitle: st.title, level, spoken: how === 'voice' });
+  if (how && typeof awardCastlePractice === 'function') awardCastlePractice('drill', { storyId: st.id, storyTitle: st.title, level, spoken: how === 'voice', secs: state.pacerElapsed });
   savePersisted(); renderProgress();
   showToast(level === 0 ? 'Scheduled for immediate retry' : level === 1 ? 'Solid — review in 1 day' : 'Locked In — next review in ' + (state.srs[st.id].intervalDays || 3) + 'd');
   advancePrompt(level === 0);

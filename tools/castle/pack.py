@@ -160,7 +160,7 @@ def one(a):
         A = []; parts = []; n = at = 0
         for P, N, U, M, T in ps:
             P, N, U, M, T = weld(P, N, U, M, T); g = runs(U, M, T, e.get('fur')) if e.get('person') else pierced(M, T); T, o = ordered(T, len(P), g); A.append((P[o], N[o], U[o], M[o], T + n)); n += len(P); c = np.cumsum([0, *np.bincount(g, minlength=3)]) * 3; parts.append([int(at + q) for q in c]); at += T.size
-        P, N, U, M, T = (np.concatenate(q) for q in zip(*A))
+        P, N, U, M, T = (np.concatenate(q) for q in zip(*A)); assert not e.get('person') or np.isin(M[M[:, 3] == 229, 1], [PI[c] for c in ('skin', 'skinf', 'white')]).all(), f'{name}: cloth has the number of a bare neck'
         pos = np.zeros((n, 4), np.int16); pos[:, :3] = np.round(P / ext * 32767); pos[:, 3] = np.round(U[:, 2] * 32767) if U.shape[1] > 2 else 0; U = U[:, :2]; nr = np.zeros((n, 4), np.int8); nr[:, :3] = np.round(N * 127); nr[:, 3] = strand(P, N, U, T) if e.get('person') else 0
         b, c = written(pos, nr, U.astype(np.float16), M.astype(np.uint8), T) if n else (b'', [0, 0]); out.append(dict(v=n, i=int(T.size), o=len(blob), w=int(n > 65535), c=c, **(dict(parts=parts) if len(parts) > 1 or parts[0][1] < T.size else {}))); blob += b
     if ROOMS: out *= 3 // len(out); e = {**e, **getattr(ms[0], 'meta', {})}

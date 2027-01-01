@@ -30,6 +30,6 @@ export class Comers {
     const w = this.w, R = w.rooms; if (!w.walk || !R.homes.size || w.inner) { this.on.length = 0; return; } const live = h => R.homes.get(h.key) === h; this.on = this.on.filter(p => { if (!live(p.room)) return false; if (!live(p.to)) { p.hide = true; return false; } if (p.i >= p.way.length) { this.settle(p); return false; } this.walk(p, dt); return true; });
     for (const h of R.homes.values()) for (const p of h.folk) if (p.rest !== undefined && !(w.chat && w.chat.q === p)) { p.go *= Math.exp(-dt * 7); if (this.turn(p, p.rest, dt, 5) < .02) { p.rest = undefined; p.go = 0; } w.poke(.2); }
     const P = this.plan; if (P) { const r = P.way.next(); if (!r.done) return; this.plan = null; const { p, h, t, end } = P; if (r.value && live(h) && live(t) && p.room === h && !(w.chat && w.chat.q === p)) { Object.assign(p, { way: r.value, i: 1, to: t, end, pace: .95 + .3 * Math.random() }); p.post[0] = 1e9; this.on.push(p); } else this.at = .2; return; }
-    if ((this.at -= dt) < 0) { this.at = 1.1 + Math.random() * 1.5; if (this.on.length < MOST) this.send(); }
+    if ((this.at -= dt) < 0) { this.at = 1.1 + Math.random() * 1.5; if (this.on.length < MOST && !w.hearers.heads.length) this.send(); }   /* nobody leaves in the middle of a story */
   }
 }

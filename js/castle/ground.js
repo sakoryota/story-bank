@@ -1,5 +1,5 @@
 // Terrain: nested height maps, CDLOD patches, ground materials, fields, streets mask. Also answers height queries for everything else.
-import { THREE, raw, gunzip, pixels, dataTex, clamp, smooth, lerp } from './engine.js';
+import { THREE, raw, gunzip, json, pixels, dataTex, clamp, smooth, lerp } from './engine.js';
 import { SURFACE, NOISE, MIRROR } from './glsl.js';
 const HEIGHT = /* glsl */`
 uniform highp sampler2D uHN, uHM, uHF; 
@@ -150,7 +150,7 @@ export function furrows(x0, z0, w, h, f) {
 const reach = l => 2 ** (l > 5 ? l + 1 : l);
 export class Ground {
   static async load(E, base) {
-    const [W, buf] = await Promise.all([fetch(base + 'world.json').then(r => r.json()), gunzip(base + 'terrain.bin.gz')]); const names = ['g_grass', 'g_forest', 'g_dirt', 'g_rock', 'g_sand', 'g_soil', 'g_gravel', 'g_moss'], S = 512, A = new Uint8Array(S * S * 4 * 8), N = new Uint8Array(S * S * 4 * 8);
+    const [W, buf] = await Promise.all([json(base + 'world.json'), gunzip(base + 'terrain.bin.gz')]); const names = ['g_grass', 'g_forest', 'g_dirt', 'g_rock', 'g_sand', 'g_soil', 'g_gravel', 'g_moss'], S = 512, A = new Uint8Array(S * S * 4 * 8), N = new Uint8Array(S * S * 4 * 8);
     await Promise.all(names.map(async (k, i) => { const [a, n] = await Promise.all([pixels(`${base}tex/${k}_a.webp`, S, S), pixels(`${base}tex/${k}_n.webp`, S, S * 3)]); const o = i * S * S * 4, s2 = S * S * 4, d = n.data; A.set(a.data, o); for (let q = 0; q < s2; q += 4) { N[o + q] = d[q]; N[o + q + 1] = d[q + s2]; N[o + q + 2] = d[q + 2 * s2]; N[o + q + 3] = 255; } })); return new Ground(E, W, buf, A, N, S);
   }
   constructor(E, W, buf, A, N, S) {

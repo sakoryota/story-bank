@@ -18,7 +18,7 @@ function blindCard(canvas) {
 }
 /** a sheet of paper that can be drawn on and stays white */
 const paper = () => new Proxy({}, { get: (t, k) => k in t ? t[k] : t[k] = k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }) : k === 'measureText' ? s => ({ width: 10 * s.length }) : /^create.*Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'canvas' ? { width: 1, height: 1 } : () => null });
-class Sheet { constructor(width = 300, height = 150) { Object.assign(this, { width, height, clientWidth: 1280, clientHeight: 800, style: {} }); } getContext(kind) { return this.card ||= /webgl/.test(kind) ? blindCard(this) : paper(); } addEventListener() {} removeEventListener() {} focus() {} getBoundingClientRect() { return { left: 0, top: 0, width: 1280, height: 800 }; } }
+class Sheet { constructor(width = 300, height = 150) { Object.assign(this, { width, height, clientWidth: 1280, clientHeight: 800, style: {} }); } getContext(kind) { return this.card ||= /webgl/.test(kind) ? blindCard(this) : paper(); } addEventListener(k, f) { (this.heard ||= {})[k] = f; } removeEventListener() {} setPointerCapture() {} focus() {} getBoundingClientRect() { return { left: 0, top: 0, width: 1280, height: 800 }; } }
 
 let ready;
 /** the world, before any town has been put on it. w.run(seconds, frames) lets time pass, sixty frames to the second unless fewer will do */

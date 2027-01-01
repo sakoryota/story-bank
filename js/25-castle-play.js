@@ -127,13 +127,3 @@ async function castleShowPlay() {
   if (V.on && w.room === N) { castleSay('芝居が、はねた'); const h = N.folk.find(f => f.role === 'host'); if (h) castleTalkTo(h, 'after'); }
 }
 function castleSkipPlay() { const w = castleView.world; if (w && w.play) { castleHush(); w.curtain(); } }
-/** tell one's own story from the boards */
-function castleTellOnStage() {
-  const V = castleView, w = V.world, N = w && w.room, ct = ensureCastleTownState(); if (!N) return; const q = castleQuestionFrom({ id: '@stage', lp: CASTLE_CAST.shibai[1] }, ct, BLIND_PROMPTS, state.stories, state.mastery); if (!q) return; const s = N.R.spots.stage[0], p = N.at(s[0], s[1], s[2] + 1.2);
-  ct.asked = { id: '@shibai', name: CASTLE_CAST.shibai[0], m: 'p_banto', trade: 'shibai', role: 'stage', k: N.tag.item.k, u: 0, top: 0, x: Math.round(p[0] * 10) / 10, z: Math.round(p[2] * 10) / 10, yaw: 0, story: q.storyId, at: ct.steps, done: 0, t: Date.now() }; castleSave(); startCastlePractice(q.storyId, q.id);
-}
-/** the house rises */
-async function castleOvation() {
-  const V = castleView, w = V.world, N = w && w.room, ct = ensureCastleTownState(); if (!N || !w.walk) return; const s = N.R.spots.stage[0], p = N.at(s[0], s[1], s[2] + 1.4), me = w.walk; Object.assign(me, { x: p[0], y: p[1], h: p[1], z: p[2], goal: null, v: [0, 0], back: 3.1 }); me.yaw = me.gy = N.rot * 180 / Math.PI + 180; me.me.yaw = N.rot; me.pitch = me.gp = -9; for (const f of N.folk) if (f.role === 'actor') f.hide = true; w.poke(3);
-  castlePlaySound('kassai'); castlePlaySound('matsuri'); castleCaption('満場の喝采', '「' + ((state.stories || []).find(q => q && q.id === (V.told || '')) || { title: 'あなたの話' }).title + '」が、城下の語り草になった', 6000); N.folk.filter(f => f.role === 'crowd').forEach((f, i) => { w.rooms.bow(f, .34, .3 + (i * .37) % 1.6); }); castleKnow(ct, castlePerson({ m: 'p_banto', role: 'host', trade: 'shibai', home: N.tag.item.k, hid: '' }, true), 1); castleSave(); await castleWait(6200); for (const f of N.folk) if (f.role === 'actor') f.hide = false;
-}

@@ -162,8 +162,8 @@ def armholes(P, how, at=.200, deep=.222):
         out[name] = X, unit(N), F
     return out
 def weights(name, F, how, held=(False, False)):
-    """flags for a piece: which arm it goes with, and how much of the way (js/castle/folk.js, walk). held: right, left: this arm holds something, and does not swing"""
-    s = np.sign(F[..., 0]); x = np.abs(F[..., 0]); x = np.where(x > .9, np.abs(x - 1.3), x) if name != 'back' else x; x = np.where((name in ('left', 'right')) & (F[..., 0] * (1 if name == 'left' else -1) < 1.3), 0, x); k = np.round(with_arm(x, F[..., 1], how['side']) * 29).astype(int); return np.where(k > 0, np.where(s < 0, 200 if held[0] else 140, 200 if held[1] else 170) + k, 0)
+    """flags for a piece: which arm it goes with, and how much of the way (js/castle/folk.js, walk). held: right, left: this arm holds something, and does not swing. At most 228: 229 is a bare neck (figures.py, NECKS)"""
+    s = np.sign(F[..., 0]); x = np.abs(F[..., 0]); x = np.where(x > .9, np.abs(x - 1.3), x) if name != 'back' else x; x = np.where((name in ('left', 'right')) & (F[..., 0] * (1 if name == 'left' else -1) < 1.3), 0, x); k = np.round(with_arm(x, F[..., 1], how['side']) * 29).astype(int); return np.where(k > 0, np.minimum(np.where(s < 0, 200 if held[0] else 140, 200 if held[1] else 170) + k, 228), 0)
 def put(m, P, how, pal, held=(False, False), keep=.075, skip=(), shut=None, seen=None):
     """the pieces as cloth of colour pal: the hidden part of the right front left out. shut: the front closes at the side of the neck, and the right one goes no further than this from its seam; seen(name, points, flat cloth): which points something worn over it leaves in sight"""
     for name, (X, N, F) in P.items():

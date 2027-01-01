@@ -1635,6 +1635,8 @@ const CASTLE_HANDS = { dojo: ['弟子'], kaji: ['弟子'], nagaya: ['見習い',
 function castlePerson(p, best) {
   const m = p.m, trade = p.trade && CASTLE_CAST[p.trade] ? p.trade : '', lead = p.role === 'host' || p.role === 'karo', known = Boolean(trade && lead && best), r = castleHash(p.hid || m + ':' + (p.seed || 0).toFixed(5));
   const kind = /onna|kasa$/.test(m) ? 'woman' : /samurai|ashigaru|uma|haya/.test(m) ? 'samurai' : /_so|biwa/.test(m) ? 'so' : /hime/.test(m) ? 'hime' : /kuge/.test(m) ? 'kuge' : /kodomo/.test(m) ? p.girl ? 'musume' : 'kodomo' : /nanban|bateren/.test(m) ? 'nanban' : /min$/.test(m) ? 'min' : /joseon/.test(m) ? 'joseon' : 'man';
+  if (p.role === 'miyamori') return { id: '@miya', name: '宮守', rank: '言霊の宮', trade: '', known: true, lead: false, lp: '', role: 'miyamori', sells: '', m, kind };
+  const caller = p.guest && CASTLE_VISITORS[p.guest]; if (caller) return { id: 'v' + p.guest, name: caller.who, rank: '', trade: '', known: true, lead: true, lp: '', role: 'guest', sells: '', m, kind };
   const name = known ? CASTLE_CAST[trade][0] : p.role === 'actor' ? castleLines('name.yakusha')[{ p_ara: 0, p_aka: 1, p_aku: 2 }[m] ?? 3] : castlePickBy(castleLines('name.' + kind), r);
   const hand = CASTLE_HANDS[trade] || ['手代', '仲居'], rank = p.sells ? CASTLE_STALLS[p.sells] : trade && lead ? trade === 'gei' && CASTLE_FOLK[m] || CASTLE_CAST[trade][3] : { hand: trade ? kind === 'woman' && hand[1] || hand[0] : '', guest: '客', retainer: '家臣', crowd: '見物人', mimono: '見物人', kyaku: '客', actor: '役者', band: '囃子方' }[p.role] || CASTLE_FOLK[castleFigure(m)] || '町人';
   return { id: known ? '@' + trade : p.hid ? 'h' + Math.floor(r * 1e9).toString(36) : 's' + Math.floor(r * 1e9).toString(36), name, rank, trade, known, lead, lp: trade && lead ? CASTLE_CAST[trade][1] : '', role: p.role || 'street', sells: p.sells, m, kind };
@@ -1650,13 +1652,13 @@ function castleKnow(ct, who, bond = 0, extra = {}) {
 function castleOwn(who, kind) { const L = castleLines(who.trade + '.' + kind + '.' + who.m); return L.length ? L : castleLines(who.trade + '.' + kind); }
 /** the small phrases of any conversation, in the words of whoever says them: a child, a swordsman, a priest; the rest talk like townsfolk */
 const CASTLE_KIN = { musume: 'kodomo', hime: 'kuge' };
-function castleSaid(who, key) { const L = castleLines(key + '.' + (CASTLE_KIN[who.kind] || who.kind)); return L.length ? L : castleLines(key); }
+function castleSaid(who, key) { for (const k of /^(guest|stage|miyamori)$/.test(who.role) ? [who.id, who.role] : [CASTLE_KIN[who.kind] || who.kind]) { const L = castleLines(key + '.' + k); if (L.length) return L; } return castleLines(key); }
 /** somebody with eyes for the stage only */
 const castleRapt = who => /^(crowd|actor|mimono)$/.test(who.role);
 /** what they say on meeting you */
 function castleGreeting(who, ct, { hour = 12, salt = 0 } = {}) {
   const f = ct.folk && ct.folk[who.id], b = f ? f.b : 0, r = castleHash(who.id + ct.steps + salt); if (castleRapt(who)) return castlePickBy(castleLines('me.' + who.role), r); if (f && f.n > 1 && b >= 1 && r < .55) return castleUnheard(castleSaid(who, 'hello.again'), r * 1.8, who.id + ':' + salt);
-  if (who.sells) return castlePickBy(castleLines('yobi.' + who.sells), r); if (who.lead && who.trade) return castlePickBy(castleOwn(who, 'hello'), r); return castleUnheard(castleSaid(who, (hour < 5 || hour >= 18.8) && r < .6 ? 'hello.night' : 'hello.street'), r * 7 % 1, who.id + ':' + salt);
+  if (who.role === 'guest') return castlePickBy(CASTLE_VISITORS[who.id.slice(1)].say, r); if (who.sells) return castlePickBy(castleLines('yobi.' + who.sells), r); if (who.lead && who.trade) return castlePickBy(castleOwn(who, 'hello'), r); return castleUnheard(castleSaid(who, (hour < 5 || hour >= 18.8) && r < .6 ? 'hello.night' : 'hello.street'), r * 7 % 1, who.id + ':' + salt);
 }
 /** about themselves or their work; opens up as you grow closer */
 function castleAbout(who, ct, turn = 0) {

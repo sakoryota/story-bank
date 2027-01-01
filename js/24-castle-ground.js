@@ -62,7 +62,8 @@ function castleTapWalk(x, y) {
 function castleGroundKey(e) {
   const V = castleView, w = V.world, k = e.key.toLowerCase(), use = () => { e.preventDefault(); e.stopPropagation(); return true; }; if (!w || !w.walk || /^(input|textarea|select)$/i.test(e.target.tagName)) return false;
   if (w.play) { if (k === 'escape' || k === 'e' || k === 'enter' || k === ' ') castleSkipPlay(); return use(); }
-  if (V.talk) { if (k === 'escape') { castleTalkEnd(); return use(); } return castlePickKey(e) || (k !== 'tab' && k !== 'enter' && k !== ' ' ? use() : false); }
+  if (V.kata) return castleKataKey(e);
+  if (V.talk) { if (k === 'escape') { const T = V.talk; if (castleYoOf(T.who)) { if (!e.repeat) castleYoLeave(); return use(); } castleTalkEnd(); if (T.kata) castleKataLeave(); return use(); } return castlePickKey(e) || (k !== 'tab' && k !== 'enter' && k !== ' ' ? use() : false); }
   if (k === 'e' || k === 'enter' && V.reach && !(e.target.closest && e.target.closest('button'))) { if (!e.repeat) { castleKeyed(castleEl('castle-act')); castleAct(); } return use(); } if (k === 'v') { if (!w.walk.boat) w.walk.range(w.walk.back ? 0 : 3.4); return use(); } if (k === 'j') { castleCallHorse(); return use(); } if (k === 'r') { if (!e.repeat && !w.walk.boat) { w.walk.auto = !w.walk.auto; w.poke(1); } return use(); } return false;
 }
 function castleEnter(it, u = 0) { const V = castleView; return castleThrough(() => { V.world.enter(it, { u }); castleRoomTone(); }, /^(tenshu|goten|shibai|nanbanji|hondo)/.test(it.m) ? 'tobira' : 'to'); }
@@ -99,16 +100,17 @@ function castleAudience(q) { const w = castleView.world, N = w.room, s = w.walk;
 function castleBestHouse(trade) { const V = castleView, w = V.world; if (!V.bestAt || V.bestOf !== w.town.now) { V.bestOf = w.town.now; V.bestAt = {}; for (const it of w.town.items.values()) { const t = w.tradeOf(it); if (!t) continue; const d = Math.hypot(it.x - 20, it.z - 600), b = V.bestAt[t]; if (!b || d < b[1]) V.bestAt[t] = [it.k, d]; } } return (V.bestAt[trade] || [''])[0]; }
 function castleWho(p) { const q = p.of || p, w = castleView.world; if (q.girl === undefined && /kodomo/.test(q.m)) q.girl = Boolean(w && w.people && w.people.girl(q)); return castlePerson(q, q.star ?? (q.home && q.trade ? ['', q.home].includes(castleBestHouse(q.trade)) : Boolean(q.trade))); }
 /** start talking to somebody. step: go straight to one matter */
-function castleTalkTo(p, step = '') {
-  const V = castleView, w = V.world, ct = ensureCastleTownState(); if (!w || !w.walk || V.talk || !p) return; castleReach(null); castleEl('castle-bubble').hidden = true; V.cap++; castleEl('castle-caption').classList.remove('is-on'); V.hover = null; V.greet = 0; const who = castleWho(p), q = w.converse(p), known = ct.folk && ct.folk[who.id], fresh = !known || known.at !== ct.steps; V.talk = { p, q, who, turn: 0, step: '' };
+function castleTalkTo(p, step = '', stage = null) {
+  const V = castleView, w = V.world, ct = ensureCastleTownState(); if (!w || !w.walk || V.talk || !p) return; castleReach(null); castleEl('castle-bubble').hidden = true; V.cap++; castleEl('castle-caption').classList.remove('is-on'); V.hover = null; V.greet = 0; const who = stage ? stage.who : castleWho(p), q = w.converse(p, stage && stage.view), known = ct.folk && ct.folk[who.id], fresh = !known || known.at !== ct.steps; V.talk = { p, q, who, turn: 0, step: '' };
   castleEl('view-castle').classList.add('has-chat'); castlePlaySound('koe'); if (fresh) castleKnow(ct, who, known ? .1 : .3); castleSave();
-  if (step) castleTalkStep(step); else castleChat(castleGreeting(who, ct, { hour: castleHourNow(ct), salt: V.salt = (V.salt || 0) + 1 }), castleTopics());
+  if (who.role === 'miyamori' && !step) step = 'yo:miya:-1'; if (step) castleTalkStep(step); else castleChat(castleGreeting(who, ct, { hour: castleHourNow(ct), salt: V.salt = (V.salt || 0) + 1 }), castleTopics());
 }
 /** what this person can be asked about */
 function castleTopics() {
-  const T = castleView.talk, { who, q } = T, ct = ensureCastleTownState(), L = [], tr = who.trade; if (castleRapt(who)) return [['about', 'もうすこし聞く', T.turn ? '' : 'is-main'], ['bye', '失礼する', T.turn ? 'is-main' : '']];
+  const T = castleView.talk, { who, q } = T, ct = ensureCastleTownState(), L = [], tr = who.trade; if (who.role === 'guest') return [['ask', castleKataWish(who, ct) ? '約束の話を語る' : '英語の問いを受ける', T.ask ? '' : 'is-main'], ['bye', '失礼する', T.ask ? 'is-main' : '']]; if (castleRapt(who)) return [['about', 'もうすこし聞く', T.turn ? '' : 'is-main'], ['bye', '失礼する', T.turn ? 'is-main' : '']];
   if (who.lead && CASTLE_COINS[tr]) L.push(['coin', CASTLE_COINS[tr][0] + '　金 ' + CASTLE_COINS[tr][1]]); if (who.lead && castleSells(tr).length) L.push(['shop', tr === 'gofuku' || tr === 'gofuku_o' ? '着物をえらぶ' : '手土産をえらぶ']); if (tr === 'toba' && (who.lead || who.role === 'hand')) L.push(['dice', '丁半で遊ぶ']); if (tr === 'shibai' && who.lead) L.push(['play', '芝居を見る'], ['stage', '舞台で、自分の話を語る', 'is-main']); if (tr === 'maki' && who.lead || tr === 'umaya' && who.lead) L.push(['horse', ct.horse ? ct.horse.name + 'のようすを聞く' : '仔馬をえらぶ']); if (/nanban|bateren/.test(q.m) && who.lead) L.push(['english', '英語でおしゃべりする']);
-  if (typeof BLIND_PROMPTS !== 'undefined' && BLIND_PROMPTS.length && (who.lead || castleHash(who.id + ct.steps) < .6)) L.push(['ask', '英語の問いを受ける']); L.push(['about', who.lead ? '仕事の話を聞く' : 'あなたのことを聞く'], ['news', '町のうわさを聞く']); if (Object.values(ct.bag || {}).some(n => n > 0) && who.role !== 'karo') L.push(['gift', '手土産をわたす']); const e = castleErrandWith(who), M = (e ? [castleErrandTopic(e), ...L.filter(p => p[0] !== 'ask').map(p => p.slice(0, 2))] : L).slice(0, 6); M.push(['bye', '失礼する']); if (!M.some(p => p[2])) (!T.ask && M.find(p => p[0] === 'ask') || (T.turn ? M[M.length - 1] : M[0]))[2] = 'is-main'; return M;
+  if (typeof BLIND_PROMPTS !== 'undefined' && BLIND_PROMPTS.length && (who.lead || castleHash(who.id + ct.steps) < .6)) L.push(['ask', '英語の問いを受ける']); L.push(['about', who.lead ? '仕事の話を聞く' : 'あなたのことを聞く'], ['news', '町のうわさを聞く']); if (Object.values(ct.bag || {}).some(n => n > 0) && who.role !== 'karo') L.push(['gift', '手土産をわたす']); const Q = castleToiTopic(who); if (Q) L.splice(who.lead ? L.findIndex(p => p[0] === 'about') : 0, 0, Q);
+  const e = castleErrandWith(who), M = (e ? [castleErrandTopic(e), ...L.filter(p => p[0] !== 'ask').map(p => p.slice(0, 2))] : L).slice(0, castleSlim() ? 6 : 7), find = k => M.find(p => p[0] === k), ask = !T.ask && find('ask'), toi = !T.asked && find('toi'); M.push(['bye', '失礼する']); if (!M.some(p => p[2])) ((who.lead ? ask || toi : toi || ask) || (T.turn ? M[M.length - 1] : M[0]))[2] = 'is-main'; return M;   // whoever keeps a house asks for a story, whoever passes by has a question about one
 }
 /** put a line on the screen with what can be answered. body: extra markup between the two */
 function castleChat(line, picks, body = '') {
@@ -120,17 +122,21 @@ function castleChat(line, picks, body = '') {
 function castleTalkStep(id) {
   const V = castleView, T = V.talk, ct = ensureCastleTownState(), w = V.world; if (!T) return; const { who } = T, back = () => castleTopics(), [k, a] = id.split(':'); T.step = k; T.turn++; castlePlaySound('fumi');
   switch (k) {
-    case 'bye': castleTalkEnd(); if (!castleRapt(who) && who.role !== 'karo') { castleSpeak(T.p, true, castlePickBy(castleSaid(who, 'bye'), castleHash(who.id + ct.steps))); V.hover.met = V.hover.bye = true; V.greet = performance.now() + 2800; castlePin(); } return;      // a word over the shoulder as you part
+    case 'bye': if (castleYoOf(who) || who.role === 'miyamori' && castleOwed(ensureCastleTownState())) { castleYoLeave(); return; } castleTalkEnd(); if (T.kata && castleKataLeave()) return; if (!castleRapt(who) && who.role !== 'karo') { castleSpeak(T.p, true, castlePickBy(castleSaid(who, 'bye'), castleHash(who.id + ct.steps))); V.hover.met = V.hover.bye = true; V.greet = performance.now() + 2800; castlePin(); } return;      // a word over the shoulder as you part
     case 'top': castleChat('', castleTopics()); return;
     case 'about': castleKnow(ct, who, T.told ? 0 : .3); T.told = 1; castleChat(castleAbout(who, ct, T.turn), back()); break;
     case 'news': castleChat(castleRumour(who, ct, T.turn), back()); break;
-    case 'ask': { const q = T.ask = castleQuestionFrom(who, ct, BLIND_PROMPTS, state.stories, state.mastery); if (!q) { castleChat('いまは、聞きたいことを胸にしまっておきます。', back()); break; } castleChat(castleAskLine(who, ct, q), [['tell', 'いま語る', 'is-main'], ['hint', '合う話を教えてもらう'], ['top', 'またの機会に']], `<blockquote class="ct-chat-q" lang="en" data-raw>${escapeHtml(q.q)}</blockquote>`); castleSpeakEnglish(q.q, T.q.m, T.q.seed); break; }
-    case 'hint': castleChat('「' + T.ask.title + '」が、ぴったりだと思います。', [['tell', 'いま語る', 'is-main'], ['top', 'またの機会に']], `<blockquote class="ct-chat-q" lang="en" data-raw>${escapeHtml(T.ask.q)}</blockquote>`); break;
+    case 'ask': { const A = V.asks || castleKataWish(who, ct); V.asks = null; const q = T.ask = A ? A : castleQuestionFrom(who, ct, BLIND_PROMPTS, state.stories, state.mastery); T.own = Boolean(A); if (!q) { castleChat('いまは、聞きたいことを胸にしまっておきます。', back()); break; } castleKataAsk(castleAskLine(who, ct, q)); break; }
+    case 'hint': T.own = true; castleKataAsk('「' + T.ask.title + '」が、ぴったりだと思います。', T.gift || ''); break;
+    case 'kataru': { const p = T.ask && castlePromptFor(T.ask.storyId, T.ask.id); if (!p) { castleTalkEnd(); startCastlePractice(T.ask ? T.ask.storyId : ''); return; } V.asks = { id: p.id, q: p.q, lp: p.lp, storyId: T.ask.storyId, title: T.ask.title }; castleTalkStep('ask'); return; }
+    case 'yo': castleYoStep(id); return;
     case 'tanomi': castleErrandAsk(); break;
+    case 'toi': castleToiAsk(); break;
+    case 'kotae': castleToiAnswer(Number(a)); break;
     case 'uketoru': castleErrandHand(); break;
     case 'next': castleTalkEnd(); castleErrandGo(); return;
     case 'dogu': castleTalkEnd(); castleDogu(a, true); return;
-    case 'tell': castleTellHere(); return;
+    case 'tell': castleKataBegin(); return;
     case 'coin': castleCoin(T); return;
     case 'shop': castleShop(who.trade); break;
     case 'buy': castleBuy(a); break;
@@ -143,10 +149,10 @@ function castleTalkStep(id) {
     case 'stage': castleTalkEnd(); castleTellOnStage(); return;
     case 'horse': if (castlePickHorse(a)) castleHorse(); else castleHorse(a); break;
     case 'after': castleChat(castlePickBy(castleLines('shibai.near'), 0), castleTopics()); break;
-    case 'hyojo': castleChat(castleCouncil(ct, T.turn), [['hyojo', 'ほかには'], ['ask', '英語の問いを受ける'], ['bye', 'あいわかった']]); break;
+    case 'hyojo': castleChat(castleCouncil(ct, T.turn), [['hyojo', 'ほかには'], ['ask', '英語の問いを受ける'], castleToiTopic(who), ['bye', 'あいわかった']].filter(Boolean)); break;
   }
 }
-function castleTalkEnd() { const V = castleView; if (!V.talk) return; V.talk = null; castleHush(); const el = castleEl('castle-chat'); el.hidden = true; el.innerHTML = ''; castleEl('view-castle').classList.remove('has-chat'); if (V.world) { V.world.hush(); V.world.touch.now = null; V.world.touch.at = .35; } V.metAt = performance.now() + 9000; castleSave(); }
+function castleTalkEnd() { const V = castleView; if (!V.talk) return; if (V.kata) castleKataEnd(); V.talk = null; V.toi.only = ''; castleHush(); const el = castleEl('castle-chat'); el.hidden = true; el.innerHTML = ''; castleEl('view-castle').classList.remove('has-chat'); if (V.world) { V.world.hush(); V.world.touch.now = null; V.world.touch.at = .35; } V.metAt = performance.now() + 9000; castleSave(); }
 /** the best news in town: what is nearly done, who is waiting, what would go well where */
 function castleRumour(who, ct, turn) {
   const G = castleGoals(ct, state.stories).filter(g => g.t && g.k !== 'tanomi').slice(0, 4).map(g => g.t + '。' + (g.sub ? g.sub + '。' : '')), P = castleTalk({ ...castleRumourPlace(who), seed: castleHash(who.id + turn) }, ct, { hour: castleHour(ct), festival: castleIsFestival(ct), stories: state.stories || [], pop: castleView.shown.pop, salt: turn + ct.steps }).line; return turn % 3 === 1 && G.length ? G[Math.floor(turn / 3) % G.length] : P;
@@ -155,17 +161,23 @@ function castleRumourPlace(who) { const tag = { shibai: 'shibai', yado: 'yado', 
 function castleCouncil(ct, turn) { const G = castleGoals(ct, state.stories).filter(g => g.t && g.k !== 'tanomi'); if (!G.length) return '城下は、いたって平穏にござりまする。'; const g = G[turn % G.length]; return g.t + '。' + (g.sub ? g.sub + '。' : ''); }
 
 // ==================== A QUESTION, THEN THE STORY ====================
-/** go and tell it; the person waits, and hears about it afterwards */
-function castleTellHere() {
-  const V = castleView, T = V.talk, ct = ensureCastleTownState(), w = V.world, q = T.ask; if (!q) return; const { who } = T, room = T.q.room || w.room; ct.asked = { id: who.id, name: who.name, m: T.q.m, trade: who.trade || '', role: who.role, k: room && room.tag ? room.tag.item.k : '', u: room && room.tag ? room.tag.u || 0 : 0, top: room && room.tag && room.tag.top ? 1 : 0, x: Math.round(w.walk.x * 10) / 10, z: Math.round(w.walk.z * 10) / 10, yaw: Math.round(w.walk.yaw), story: q.storyId, at: ct.steps, done: 0, t: Date.now() };
-  { const e = castleErrandWith(who); if (e && !e.done) castleErrandPromise(ct, e.k, q); } castleTalkEnd(); castleSave(); startCastlePractice(q.storyId, q.id);
+/** who is waiting for the story, and where: whoever closes the page in the middle of it finds them again */
+function castleAsked(T, q) {
+  const ct = ensureCastleTownState(), w = castleView.world, { who } = T, room = T.q.room || w.room; ct.asked = { id: who.id, name: who.name, m: T.q.m, trade: who.trade || '', role: who.role, ...castleStood(room), story: q.storyId, at: ct.steps, done: 0, t: Date.now() };
+  const e = castleErrandWith(who); if (e && !e.done) castleErrandPromise(ct, e.k, q);
+}
+/** where one stands now, and in which room */
+function castleStood(room = castleView.world.room) { const s = castleView.world.walk, t = room && room.tag; return { k: t ? t.item.k : '', u: t ? t.u || 0 : 0, top: t && t.top ? 1 : 0, x: Math.round(s.x * 10) / 10, z: Math.round(s.z * 10) / 10, yaw: Math.round(s.yaw) }; }
+/** stand there again: through the dark, or, into the street, gliding down from above */
+async function castleStandAgain(a, alive, glide = false) {
+  const w = castleView.world, it = a.k ? w.town.items.get(a.k) : null; if (!it && glide) return castleWalk([a.x, a.z], a.yaw); const F = castleEl('castle-fade'); await w.rooms.load().catch(() => {}); if (!alive()) return false; F.classList.add('is-on'); await castleWait(260); if (!alive()) { F.classList.remove('is-on'); return false; }
+  castleWalk(it ? [it.x, it.z] : [a.x, a.z]); if (!w.walk) { F.classList.remove('is-on'); return false; } w.mix = null; w.walk.yaw = w.walk.gy = a.yaw; if (it) { w.enter(it, { u: a.u, top: Boolean(a.top) }); castleRoomTone(); } await castleWait(150); F.classList.remove('is-on'); return true;
 }
 /** back from telling it: stand where you stood, and hear what they made of it */
 async function castleBackToThem(alive) {
-  const V = castleView, w = V.world, ct = ensureCastleTownState(), a = ct.asked; if (!w || !a) return false; ct.asked = null; castleSave(); V.told = a.story; if (ct.steps - a.at > 12 || !a.done && Date.now() - a.t > 36e5) return false; const it = a.k ? w.town.items.get(a.k) : null;
-  await w.rooms.load().catch(() => {}); if (!alive()) return false; const F = castleEl('castle-fade'); F.classList.add('is-on'); await castleWait(260); if (!alive()) { F.classList.remove('is-on'); return false; }
-  castleWalk(it ? [it.x, it.z] : [a.x, a.z]); if (!w.walk) { F.classList.remove('is-on'); return false; } w.mix = null; w.walk.yaw = w.walk.gy = a.yaw; if (it) { w.enter(it, { u: a.u, top: Boolean(a.top) }); castleRoomTone(); } await castleWait(150); F.classList.remove('is-on');
-  const r = w.room, p = r ? r.folk.find(f => castleWho(f).id === a.id) || r.folk.find(f => f.role === a.role) || r.folk[0] : castleStillThere(a) || castleSummon(a); if (!a.done || !p) return true; if (a.role === 'stage') { castleOvation(); return true; } await castleWait(500); if (!w.walk) return true; const own = castleErrandWith(castleWho(p)); if (own && own.done) { castleTalkTo(p, 'uketoru'); return true; } castleTalkTo(p); const T = V.talk; if (!T) return true; const who = T.who; castleKnow(ct, who, who.lead ? 1 : .6); castlePlaySound('koto'); castleSave(); castleChat(castleThanksLine(who, ct), castleTopics()); return true;
+  const V = castleView, w = V.world, ct = ensureCastleTownState(), a = ct.asked; if (!w || !a) return false; ct.asked = null; castleSave(); if (ct.steps - a.at > 12 || !a.done && Date.now() - a.t > 36e5) return false; const it = a.k ? w.town.items.get(a.k) : null;
+  if (!await castleStandAgain(a, alive)) return false;
+  const r = w.room, p = r ? r.folk.find(f => castleWho(f).id === a.id) || r.folk.find(f => f.role === a.role) || r.folk[0] : castleStillThere(a) || castleSummon(a); if (!a.done || !p) return true; await castleWait(500); if (!w.walk) return true; const own = castleErrandWith(castleWho(p)); if (own && own.done) { castleTalkTo(p, 'uketoru'); return true; } castleTalkTo(p); const T = V.talk; if (!T) return true; const who = T.who; castleKnow(ct, who, who.lead ? 1 : .6); castlePlaySound('koto'); castleSave(); castleChat(castleThanksLine(who, ct), castleTopics()); return true;
 }
 /** whoever works in the street has not gone anywhere */
 function castleStillThere(a) { const w = castleView.world; return w.people.list.concat(w.shows.acts).find(p => { const q = w.people.at(p); return Math.hypot(q[0] - a.x, q[2] - a.z) < 6 && castleWho(p).id === a.id; }); }

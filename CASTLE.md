@@ -1,12 +1,12 @@
 # Castle Town: how it is made and what breaks easily
 
-Read this before you change `js/17-…` to `js/27-…`, `js/31-…`, `js/34-…`, `js/castle/`, `tools/castle/`, `assets/castle/` or `styles/castle.css`. `ARCHITECTURE.md` covers the rest of Story Bank.
+Read this before you change `js/17-…` to `js/27-…`, `js/31-…`, `js/34-…`, `js/37-…`, `js/castle/`, `tools/castle/`, `assets/castle/` or `styles/castle.css`. `ARCHITECTURE.md` covers the rest of Story Bank.
 
 ## What the game is for
 
 Castle Town exists so that its owner practices interview stories. These rules follow from that, and the owner has agreed to each of them.
 
-- Gold comes only from work on the stories: telling them aloud, improving their text, and raising their check-up. Pastimes, guests and gifts never pay gold. The gaming house is played with wooden tags.
+- Gold comes only from work on the stories: telling them aloud, knowing what is in them, improving their text, and raising their check-up. Pastimes, guests and gifts never pay gold. The gaming house is played with wooden tags.
 - Work on a text (`edited`, `audited`, `js/33-text-work.js`) pays gold and lets houses go up, but no time passes and no gate is added: only a voice does that. The words of one story bring at most `CASTLE_TEXT.most` a day, and a check-up pays only for points beyond the best ones so far (`ct.health`).
 - Nothing moves while the player is away. Ships, guests and seasons advance by one step per practice.
 - Nothing is taken away. A voyage that goes badly brings a delay or a smaller profit.
@@ -32,14 +32,21 @@ Castle Town exists so that its owner practices interview stories. These rules fo
 | `js/27-castle-feel.js` | How a press is answered: ink, sound, gold that travels to the purse. |
 | `js/31-castle-powers.js` | How the six powers and what a building does are drawn: marks, the table of all buildings, the hexagon. No rules. |
 | `js/34-castle-dogu.js` | The errands and the seven tools: who asks for what, every line of it, the page 頼み, and using a tool. |
+| `js/37-castle-mondo.js` | The townspeople ask what is in the stories: the rules, the questions made from the stories, every line of it, the page 問答. |
+| `js/39-castle-katari.js` | A story told in the town: who it is told to, what one sees while speaking, what comes of it, the lines of the visitors and of the full house. |
+| `js/40-castle-yokai.js` | The seven yokai: who they are and what they say, how the word of the god is kept, what a stroke is worth, the way to them and home again, the page 妖退治. |
 | `js/35-demo.js` | The door for visitors (`?demo=1`): twelve made-up stories, a town that has already grown, and the line in the corner that makes it grow. |
 | `js/castle/main.js` | `World`, the only door from the screens into the 3D town. |
 | `js/castle/engine.js`, `glsl.js` | Renderer, light, shadows, and the shader functions that every surface shares. |
 | `js/castle/ground.js`, `water.js`, `flora.js`, `grass.js`, `rice.js` | Land, water, trees, grass, rice. |
 | `js/castle/plan.js`, `town.js`, `prune.js`, `works.js`, `shore.js`, `sato.js` | Where things stand, putting them there, trees that share small yards, the castle and harbour works, the river bank, the farmland the town grows out of. |
 | `js/castle/yashiro.js`, `nagisa.js`, `garan.js` | The shrine at the foot of the mountain and its path of gates, the shrine on the beach with the gate in the sea, the temple of the great pagoda. |
+| `js/castle/okumiya.js` | The shrine deep in the mountains with its lanterns, and the small shrines where the yokai stood. |
+| `js/castle/ayakashi.js` | The seven yokai and the white dragon: their shapes, how they are cut, how the dragon flies. |
 | `js/castle/skyline.js` | What the houses near the walker hide, so that it is not drawn. |
 | `js/castle/life.js`, `folk.js`, `shows.js`, `comers.js` | People and animals, how they move and look, street performers and stalls, customers. |
+| `js/castle/guest.js` | Where a guest is met, and where everybody of the party stands. |
+| `js/castle/kikite.js` | The passers-by who stop to hear a story that is being told, and how listeners nod and bow. |
 | `js/castle/walk.js`, `touch.js`, `insides.js`, `rooms.js`, `sail.js`, `stage.js`, `sheet.js` | Walking, what can be done here, which room is behind which door, going in, the boat, the theatre, the drawing under the map. |
 | `js/castle/dogu.js` | The hawk one flies with and the lantern one carries, models included. |
 
@@ -95,12 +102,68 @@ Seven rare tools, three people for each, one story for every person (`CASTLE_DOG
 - An errand is only a reason to practise. It has no time limit, it cannot fail, and it pays no gold of its own.
 - `ct.dogu[k]` counts the people who have given something for the tool `k`. `ct.tanomi[k]` holds the promise: which story, which question, and whether it has been told. Both are kept when the page is closed. When two devices meet, the higher count wins and a promise that has been settled is dropped.
 - The story that was promised settles the errand wherever it is told. Told before the person who asked, any story does. An answer without ten seconds of voice settles nothing.
-- What a tool adds to a power is read from `ct.dogu` in `castlePowerParts`. It is not written into `ct.boons`, where one of two devices would lose it.
+- What a tool adds to a power is read from `ct.dogu` in `castlePowerParts`. It is not written into `ct.boons`, which would count it twice when two devices meet.
 - `CASTLE_BRINGS` says which building brings somebody to town. Everybody else comes as the town grows. `castleErrand` prefers people who are there, and the button on the page builds or goes, whichever leads on.
 - `castleMeet(who)` takes one there: it darkens the picture, lands in front of the best house of that trade, goes in and begins to talk. The look-out has no house. He stands at the top of the keep.
 - What each tool does: sandals make one faster (`w.swift`), the glass goes to the eye (`walk.peer`), the lantern lights what is ahead (`w.lamp`), the dumplings bring a dog that stays at heel (`shows.keep`), the firework goes up at any hour, the ash puts every tree in flower until the next story (`setStage(k, true)`), the hawk flies (`w.hawk`).
 - By day the lantern and the firework borrow a night: `V.minute = Infinity` stops the clock and `castleOwnHour` gives it back. The hour on the screen comes from `castleHourNow`, so that it never says noon over a night sky.
 - The pictures in `assets/castle/dogu/` are drawn from solid models by `tools/castle/dogu.py`. One that is still missing is shown as its own shadow.
+
+## Telling a story in the town
+
+The practice screen looks like an app. The owner said that jumping to it from the town broke the spell, so a story is now told where one stands, to somebody's face (js/39). The question, the recording, the prompter, the score and the pay are the ones of the practice screen. Nothing of them is written twice.
+
+- `startCastlePractice(id)` is the one door. `castleKataGo` takes the story into the town when there is a town to walk in: to the person whose errand it is, to somebody near, to a house whose trade goes with the question, or to the street below the castle. Otherwise it gives false and the practice screen opens as before. A story that no question leads to opens its own page.
+- `castleView.kata` holds the telling from the press that begins it to the last choice. `castleTelling()` says whether there is one, and `drillOnStage()` (js/04) whether the blind drill is before one's eyes, here or there. Code that asked for `state.view === 'practice'` asks for that.
+- The town makes no sound while the microphone is open (`castleShizuka`). Music on the recording would reach the AI as words.
+- js/04 calls `castleKataSync()` whenever a recording or a score changes, and `onCastlePracticed` brings the pay. A score of an earlier story that arrives while one speaks is paid at once and ends nothing.
+- Someone joins the listeners after 20, 45, 70 and 95 seconds (`CASTLE_KATA.come`), and the one who asked nods when a breath follows a few words. The line of the brush is the voice itself, set against the loudest it has been.
+- One gives thanks for ten seconds of speech or more, or for a judgement after the clock alone. Less than that, and silence, are told for what they are and cost nothing.
+- A telling ends in many ways: a button, Escape, walking off, leaving the town, a locked page. All of them pass through `castleKataEnd`, which stops the recording, lifts the silence and lets go of `ct.asked`. Only the lock clears by itself, because nothing may stay on the screen.
+- Whoever goes on afterwards rises above the town, sees what the story has made of it, and stands again where they stood (`castleKataLeave`). `castleBackToThem` does the same for a story that was begun here and told after a reload.
+- In the theatre one stands on the boards before a full house. The house is one listener, `role: 'stage'`, and `world.converse(p, view)` takes a view in place of a face. Visitors have `role: 'guest'` and the id `v<name>`. Both talk about nothing but the story.
+- `castleSaid(who, 'ask.street')` looks for `ask.street.<id>`, then for the role, then for the kind of person. A new visitor who comes for a story needs the lines `ask.street.v<name>` and `thanks.street.v<name>`.
+- `tests/katari.mjs` presses every button of it, with a microphone that hears what it is told to.
+
+## The seven yokai
+
+The owner wanted a quest with an aim that one sees at once: something is defeated, in a holy place far up in the forest, and what one does for it is the practice itself. So the words that people swallow in interviews have become seven yokai round the town. Each is a habit that stops one from speaking, and a story told aloud in front of it is a stroke of the sword (`CASTLE_YOKAI` in js/40).
+
+- The first way leads to the shrine in the mountains. Its keeper says in three steps where one is, what has happened and what one can do. They are then met one after another, always in the same order.
+- For each of them the god has one word, and it is the skill that the habit lacks: thirty seconds of voice, nothing read from the screen, a story that has rested, a whole minute, no more than two, the number named first. The dragon asks for the first five of these again, one for each stroke.
+- Every story of ten seconds or more is one stroke, and two when the word was kept (`CASTLE_YO`). It cannot fail. The story is paid as it would be anywhere else.
+- The words on the screen, the line that fills below them and the count all read the same `rei`. What the screen says when the last word is said holds (`K.reiAt`). `castleKataFrame` judges nothing after the recording has stopped, because the prompter is gone by then and with it the memory of any help.
+- `ct.tachi[k]` counts the strokes. Two devices add theirs together (`CASTLE_HEAPS`). `ct.yo` says before whom one stands and with which story, and lapses after an hour. What each of them gives back to the town is read from `ct.tachi` in `castlePowerParts`.
+- Without a microphone the stroke comes once one has said how it went. Without 3D the page opens the practice screen, and the good news tells of the stroke.
+- A story is paid the moment it ends, but the town grows before one's eyes. While there is news of a practice that nobody has seen (`castleOwed`), neither walking nor the map may call `apply`. `castleYoLeave` and `castleOffStreet` go and show it.
+- Each of them leaves something to see: one more pair of lanterns on the way up, a small shrine where it stood, and after the last one the white dragon, which flies round above the town for good. Nothing may be built on the small shrines (`HOKORA`), whatever stands on the plots.
+- Over the place where the next one waits hangs its name (`castleYoPlace`), seen from the sky and on foot, and it is pressed to go there. Neither this name nor that of an errand ever lies on anything that is written on the screen (`castleWritten`). A column of black smoke was tried instead. It looked as if the town were on fire.
+- They are met by night. `V.minute = Infinity` borrows it, and `castleYoLeave` gives the hour back while the picture is dark.
+- They are not models. `ayakashi.js` has a formula for each that says how far a point is from its skin, and the picture is found by walking along every ray inside a box (`BODY`). Far from the skin the small ripples are left out. With them, the echo cost half as much again.
+- `w.haunt(kind, look)` sets one up in front of the walker and gives the view. `lift` is a share of the height of the picture, so that the face stays above the words on a phone as well.
+- `tests/yokai.mjs` checks all of it: the rules, a whole fight with the buttons that are there, and in the real town that one can stand before each of them and see its eyes.
+
+## What the townspeople ask
+
+The owner forgets what is in the stories, and asked for a quiz. Anybody in the street can put a question (`CASTLE_TOI` and `CASTLE_TOI_KINDS` in js/37). Nothing is sent to an AI: every question is cut from the text of the stories, so it is right as long as the story is.
+
+- A question is one story and one of twelve kinds, `'<story>|<kind>'`: what set it off, the result, the next step, which story fits an interview question, a number, a strength, the first and the last line, and the four probes. `castleToiMake` returns it with exactly one right answer and no two alike, or null when the story lacks that part.
+- Who asks decides what is asked. Children ask for the steps, foreigners for the English, samurai for what was given up.
+- A right answer brings gold, and every fifth one a point of fame. A wrong answer costs nothing: one reads the right one with the story in three lines, and the same question comes back a little later.
+- What is known comes back after 1, 3, 7, 16 and 35 days. `ct.toi[key]` holds that as one number, ten times the day and how often in a row it was known, so that two devices are joined by taking the higher one (`CASTLE_GROWS`). A question is paid once a day.
+- An answer is not a practice. No time passes, no gate is added, no ship moves. After every answer the story can be told on the spot.
+- While a question is open no answer is marked, and E and Enter choose nothing: a marked answer would look like the right one.
+
+## Two devices, two tabs, one ledger
+
+The same town is played on a PC and a phone, in two tabs, and on a page that was left open over a release. Whatever is practised, built or sent to sea in any of them is in all of them afterwards, and once.
+
+- Everything that is counted (`CASTLE_SUMS`, `CASTLE_HEAPS`) has a ledger, `ct.ledger`. Every device writes on its own page what it has added and what it has taken away. These numbers only rise, so two ledgers are joined by taking the higher of each, and joining them twice changes nothing.
+- Change `ct.koku`, `ct.steps` and the rest directly, as ever. `savePersisted()` calls `signTown()`, which finds the difference and enters it. To have something new counted, add its name to one of the two lists.
+- A page of a version without ledgers sends its town without one. What it has done is the way from the numbers the cloud had before (`syncMeta.base`) to the numbers that have come.
+- What is not counted follows the device that has told more stories (`castleBlend`), and only when both have gone on. When only one has, its town stands as it is. `CASTLE_GROWS` lists what is always kept at its best.
+- `castleAdopt()` puts the new town into the old object. A scene that is waiting for its next line goes on writing into the same town.
+- `tests/sync.mjs` opens the whole site on pages of paper, three devices and a second tab against the real Worker code, and lets them do anything at random while the line comes and goes. It takes seven seconds. Run it after every change to the town's state or to `js/10-cloud-sync.js`.
 
 ## The picture
 
@@ -197,6 +260,7 @@ Trees come from `trees.py` and their leaf cards from `cards.py`. Far woods are k
 - `People.veil` makes whoever comes right before the camera fade out whole, so no cut-off sleeve hangs in a corner of the picture. Fading is a matter of time, not of distance. By distance, whoever stands just there is a ghost.
 - Cloth is flat triangles, legs bend. What somebody wears underneath is named in `under` in `models_people.py`, and `folk.js` moves its depth back. Without that line, legs come through the skirts of a runner.
 - Skin, neck and hand of one body are one colour in every light. `skinLit` therefore takes the darkness that is baked into the model at half strength.
+- Every corner carries a number that says what moves it. A sleeve has 141 to 228 (`weights` in `robe.py`), a bare neck 229 (`NECKS` in `figures.py`). Both once had 229, and every sleeve that holds something was painted as skin.
 - `wear` in `life.js` picks clothes. `KIN` lists dyes that look alike from across a street, so that robe and sash differ.
 - What a kind of person says (child, swordsman, priest, foreigner) is `key.kind` in js/23, read by `castleSaid`. Without such a line everybody says the common one.
 - Children have four ways to wear their hair, and boys and girls are told apart by `People.girl`.
@@ -231,6 +295,9 @@ Fifty-six people lend the town their faces. `tools/castle/people.py` describes e
 - An open front lets one in at one place only (`WAY` in `insides.js`), and `threshold` leads there.
 - Whoever mounts a horse, comes off a boat or leaps from the map is turned towards open ground (`clearing`, `gateway`, `aside`).
 - A horse needs more room than a person: `steed` in `walk.js`.
+- The light held up to the one spoken to (`held` in `glsl.js`) is a lantern out of doors after dark: warm and six times as strong, by `uLit.z`. By the moon alone a face is blue and grey. The gloss of the hair takes only a part of it.
+- In a talk the eye stands where neither a wall nor somebody else is in front of the one spoken to (`frame` in `walk.js`). It goes through `People.list` and not `close`, for after a leap the camera is still on its way.
+- A guest is met wherever `meeting` in `guest.js` finds dry, level ground for the whole party, with nothing between them and the eye and no roof over it. Never give a scene a fixed point: the shore moves with the harbour and the streets fill with houses. `callers` in `tests/castle-play.mjs` meets every kind of guest with every kind of harbour.
 - The camera asks `Feet` anew in every frame, or it sinks into a wall that was built, opened or closed meanwhile.
 - When the page is hidden, the town and its sound stop (`castleRest`) and go on where they were (`castleWake`).
 - A leap from the map lands in front of the door that was pressed, or on the nearest spot from which one can walk away.
@@ -251,7 +318,7 @@ Fifty-six people lend the town their faces. `tools/castle/people.py` describes e
 
 ## Sound
 
-- The bar beside 音 sets the loudness of everything; music and town have a bar each in its menu (`CASTLE_FADERS`). All three stand at .7 until they are moved, and there they change nothing (`castleLoud`).
+- The first bar in the menu (三) sets the loudness of everything; music and town have a bar each under it (`CASTLE_FADERS`). All three stand at .7 until they are moved, and there they change nothing (`castleLoud`).
 - People speak English with Gemini's voices (`castleAloud`, `CASTLE_VOICES`), the same person always with the same one. A line is made once and kept on the device. When no voice comes, the line on the screen has to do: never fall back to the computer's own voice, which is why the owner asked for this.
 The recordings are in the public domain, listed in `assets/castle/CREDITS.md`. The answers to a press (`CASTLE_AT_ONCE`) are made by Web Audio on the spot. One button silences all of it.
 
@@ -295,7 +362,7 @@ The site opens with a passphrase, so somebody who gets the link sees nothing. `?
 | check rules, words, screens and the town itself | `npm test`, about a minute |
 | check every door, path and place on the map as well | `npm test -- --long`, several minutes |
 | see how long the town keeps growing | `node tools/castle/pace.mjs` |
-| run only one part | `node tests/castle.mjs`, or `node tests/castle-play.mjs quick`, `paths`, `map1` … `map3`. `quick` also makes sure that everybody who stands in plain view is drawn |
+| run only one part | `node tests/castle.mjs`, `node tests/katari.mjs`, `node tests/yokai.mjs`, or `node tests/castle-play.mjs quick`, `paths`, `map1` … `map3`. `quick` also makes sure that everybody who stands in plain view is drawn |
 | let somebody walk the town without a screen | `openWorld()` in `tests/castle-world.mjs`. It runs the page's own 3D code with a graphics card that draws nothing |
 | hear it as WAV files | `node tools/castle/listen.mjs` |
 | find words in a recording | `tools/castle/hear.swift`, its first lines say how |
@@ -316,6 +383,7 @@ Run these from `tools/castle/`, with a Python that has numpy.
 | land | `cc -O3 -shared -o erode.dylib erode.c`, then `python terrain.py <dir> erode.dylib` |
 | trees and leaf cards | `python trees.py <dir>`, `python cards.py <dir>` |
 | pictures of the tools | `blender --background --python dogu.py -- ../../assets/castle/dogu [name …]`, with Blender 5 |
+| pictures of the yokai | `node yokai.mjs [out folder] [name …]`, with Chrome and `cwebp`. The shader of the town draws them |
 | pictures for surfaces | `textures_town.py`, `textures_rooms.py`, `textures_ground.py`, `leaves.py`, then `encode_tex.sh` |
 | heads and what makes them differ | `python heads.py <makehuman/data> <unpacked assets> <work dir> data`, then `pack.py` with every person |
 | skins, brows, beards | the same with `face_m … face_k hada hige` in place of `data`, then `encode_tex.sh`. The assets are MakeHuman's own pack, `makehuman_system_assets_cc0.zip`: every file of its `eyebrows` and `eyelashes` in one folder `brows/`, its `skins` as `skin/` |
@@ -323,7 +391,7 @@ Run these from `tools/castle/`, with a Python that has numpy.
 | sound | `python sound.py fetch <work dir>`, then `python sound.py build <work dir> <dir>` |
 | music | the same `fetch`, a copy of [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) (1.5 GB), then `python music.py <work dir> <VSCO 2 CE> <dir> [name … or calls]`. Two minutes for a piece |
 
-With names, `pack.py` replaces only those models. `GZ=1` packs faster and larger, for trying things out. When a file in `assets/castle/` changes after the game has been published, raise `CASTLE_CACHE` in `sw.js`, or returning players keep the old one.
+With names, `pack.py` replaces only those models. `GZ=1` packs faster and larger, for trying things out. After any change in `assets/castle/` run `node tools/castle/stamp.mjs`. It writes what every file holds into `js/36-castle-files.js`, `styles/castle.css` and `castle/index.html`, and a changed file is then asked for by another address. Ask for such files only through `castleFile()`, or `file()` and `json()` in `js/castle/engine.js`. An address without a stamp once gave the heads of one release to the scripts of the next, and everybody in town had a black bar over the face.
 
 ## The rider with good news
 

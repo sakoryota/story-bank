@@ -31,7 +31,7 @@ uniform vec4 uFog;           // density, falloff, mist density, mist top
 uniform vec4 uCloudSh;       // offset xz, scale, strength
 uniform float uTime, uNight, uSnow, uSunSoft, uFr, uMip;
 uniform vec4 uChat;                                            // the one we are talking to: where the face is, and how far that light is up
-uniform vec4 uLit;                                             // how bright a thing must be to look white right now, and whether the lamps of the room are lit
+uniform vec4 uLit;                                             // how bright a thing must be to look white right now, whether the lamps of the room are lit, and how dark it is outside
 uniform vec4 uGan, uGanD;                                      // the lamp one carries: where it is and how brightly it burns; which way it points, and the cosine of its edge
 uniform vec4 uRoomP[ROOMS], uRoomS[ROOMS], uRoomE[ROOMS];      // the rooms that stand open: x, z, cos, sin; half width, floor, half depth, height; how far their light is lifted for an eye outside, up to what, how far the front is out of the way, how much light falls into the street
 uniform vec4 uRoomO; uniform int uRoomN;                      // a circle round them all (centre, radius squared, the same with the street before them), how many
@@ -180,8 +180,10 @@ float melt(float sh, vec3 lamp){ if (uNight < .01) return sh; float a = lum(lamp
 float gOpen = -1.;
 /** does the sun reach the ground about here? only then does the ground throw light back up at a body (a stage has light of its own) */
 float opened(vec3 wp){ if (gOpen < 0.) gOpen = mix(sunAbout(wp + uSunDir * .95) * cloudShade(wp), 1., smoothstep(.2, .4, uKey)); return gOpen; }
-/** the light held up to whoever we are talking to: soft, from beside us and a little above, and a paler one behind the shoulder */
-vec3 held(vec3 wp, vec3 n){ if (uChat.w < .01) return vec3(0.); float k = uChat.w * smoothstep(1.20, .30, distance(wp, uChat.xyz)); if (k < .005) return vec3(0.); vec3 to = normalize(uCam - uChat.xyz), sd = normalize(vec3(to.z, 0., -to.x)); float a = clamp(dot(n, normalize(to * .60 + sd * .62 + vec3(0., .50, 0.))) * .74 + .26, 0., 1.), b = max(dot(n, normalize(vec3(0., .42, 0.) - to * .70 - sd * .60)), 0.); return (a * a * vec3(1.02, .93, .82) * .62 + b * vec3(.86, .93, 1.) * .50) * uLit.x * k; }
+/** how far the light held up in a talk is a lantern: out of doors, after dark */
+float torch(vec3 wp){ return indoors(wp) ? 0. : uLit.z; }
+/** the light held up to whoever we are talking to: soft, from beside us and a little above, and a paler one behind the shoulder. Out of doors after dark it is a lantern: warm, and strong enough to read a face by. The moon alone left every face blue and grey */
+vec3 held(vec3 wp, vec3 n){ if (uChat.w < .01) return vec3(0.); float k = uChat.w * smoothstep(1.20, .30, distance(wp, uChat.xyz)); if (k < .005) return vec3(0.); vec3 to = normalize(uCam - uChat.xyz), sd = normalize(vec3(to.z, 0., -to.x)); float a = clamp(dot(n, normalize(to * .60 + sd * .62 + vec3(0., .50, 0.))) * .74 + .26, 0., 1.), b = max(dot(n, normalize(vec3(0., .42, 0.) - to * .70 - sd * .60)), 0.); float e = torch(wp); return (a * a * mix(vec3(1.02, .93, .82), vec3(1.34, .88, .50), e) * .62 * (1. + 5. * e) + b * vec3(.86, .93, 1.) * .50) * uLit.x * k; }
 /** the round pool of light from the lamp in one's belt. It has no shadows of its own; what lies behind a wall is far enough down the beam to pass */
 vec3 gando(vec3 wp, vec3 n){ if (uGan.w < .004) return vec3(0.); vec3 d = uGan.xyz - wp; float r = length(d); if (r > 60.) return vec3(0.); d /= max(r, .05); float c = dot(-d, uGanD.xyz), k = smoothstep(uGanD.w, .965, c) * (.80 + .20 * smoothstep(.955, .975, c) * smoothstep(.992, .975, c)) * smoothstep(60., 26., r); return vec3(1., .71, .41) * (uGan.w * k * clamp(dot(n, d) * .56 + .44, 0., 1.) * 11. / (1. + r * r * .011) * uLit.x); }
 #ifndef SHEEN

@@ -4,6 +4,10 @@ import {
   GEMINI_MODELS,
   GEMINI_BUSY,
   MIN_TRY_MS,
+  CHAT_MODELS,
+  CHAT_TOKENS,
+  CHAT_SILENCE_MS,
+  CHAT_BEAT_MS,
   MAX_TEXT_CHARS,
   MAX_MESSAGES,
   UPSTREAM_TIMEOUT_MS,
@@ -32,6 +36,16 @@ import {
   normalizeHealthAudit
 } from '../schemas.js';
 
+const postGemini = (model, action, body, env, signal) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${action}`, {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'x-goog-api-key': env.GEMINI_API_KEY
+  },
+  body,
+  signal
+});
+
 // Ask the models in turn until one is not too busy to answer. Gives the first answer that is not about being busy; when all of them are, the first one's, which is the one the page is meant to use.
 async function fetchGemini(action, geminiRequestBody, env, { controller = new AbortController(), timeoutMs }) {
   const body = JSON.stringify(geminiRequestBody);
@@ -42,15 +56,7 @@ async function fetchGemini(action, geminiRequestBody, env, { controller = new Ab
     if (first && left < MIN_TRY_MS) break;
     let res;
     try {
-      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${action}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': env.GEMINI_API_KEY
-        },
-        body,
-        signal: makeAbortSignalWithTimeout(controller, left)
-      });
+      res = await postGemini(model, action, body, env, makeAbortSignalWithTimeout(controller, left));
     } catch (error) {
       if (first) break;
       throw error;
@@ -465,6 +471,141 @@ export async function handleHealthAudit(payload, env, corsHeaders) {
   return jsonResponse({ text: JSON.stringify(normalized) }, 200, corsHeaders);
 }
 
+/** Why a model did not answer, in one word for the page. 'plan': this key may not use it */
+function whyNot(status, said) {
+  if (status === 429) return /limit: 0\b/.test(said) ? 'plan' : 'quota';
+  if ([402, 403, 404].includes(status) || /FAILED_PRECONDITION|billing/i.test(said)) return 'plan';
+  return status >= 500 ? 'busy' : 'refused';
+}
+
+/** Ask one after another until somebody begins to answer: { res, who, why }, why being the reason it is not the first. When nobody does: { said, retryable } */
+async function firstToSpeak(list, bodyFor, env, stop, why) {
+  let told = null;
+  for (const who of list) {
+    const late = new AbortController();
+    const timer = setTimeout(() => late.abort(), why ? CHAT_SILENCE_MS.next : CHAT_SILENCE_MS.first);
+    let not = 'busy';
+    let said = '';
+    try {
+      const res = await postGemini(who.model, 'streamGenerateContent?alt=sse', JSON.stringify(bodyFor(who)), env, AbortSignal.any([stop.signal, late.signal]));
+      if (res.ok && res.body) return { res, who, why };
+      const text = await res.text();
+      not = whyNot(res.status, text);
+      try { said = JSON.parse(text).error.message; } catch (e) { said = `Gemini API returned HTTP ${res.status}.`; }
+    } catch (error) {
+      if (stop.signal.aborted) throw error;
+      if (late.signal.aborted) not = 'slow';
+      said = late.signal.aborted ? 'Gemini API timed out. Please retry.' : 'Could not connect to Gemini API.';
+    } finally {
+      clearTimeout(timer);
+    }
+    why ||= not;
+    const retryable = ['quota', 'busy', 'slow'].includes(not);
+    if (!told || (retryable && !told.retryable)) told = { said, retryable };
+    if (/api key/i.test(said)) break; // the same key opens every door
+  }
+  return told;
+}
+
+async function* dataLines(body) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let rest = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      const lines = (rest + (done ? decoder.decode() : decoder.decode(value, { stream: true }))).split(/\r?\n/);
+      rest = done ? '' : lines.pop();
+      for (const line of lines) if (line.startsWith('data:')) yield line.slice(5).trim();
+      if (done) return;
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
+
+/** The answer while it is written. The page hears who answers, what they are thinking about, the words, and what it took; and something every few seconds, because a browser hangs up on silence */
+function streamChat(list, bodyFor, env, corsHeaders) {
+  const stop = new AbortController();
+  const encoder = new TextEncoder();
+  let out;
+  const write = text => { if (!stop.signal.aborted) out.enqueue(encoder.encode(text)); };
+  const tell = event => write(`data: ${JSON.stringify(event)}\n\n`);
+
+  /** What one of them says, word by word. Who breaks off before the first word has said nothing yet: then the reason comes back, and the next one is asked */
+  const pass = async ({ res, who, why }) => {
+    tell({ model: who.name, by: who.id, why });
+    const cut = { said: 'Stream interrupted. Please retry.', retryable: true };
+    let begun = false;
+    let end = '';
+    let took = null;
+    try {
+      for await (const line of dataLines(res.body)) {
+        let chunk;
+        try { chunk = JSON.parse(line); } catch (e) { continue; }
+        if (chunk.error) {
+          const broke = { said: chunk.error.message || cut.said, retryable: GEMINI_BUSY.has(chunk.error.code) };
+          return broke.retryable && !begun ? broke : tell({ error: broke.said, retryable: broke.retryable });
+        }
+        if (chunk.promptFeedback?.blockReason) return tell({ error: `Gemini blocked the prompt (${chunk.promptFeedback.blockReason}).`, retryable: false });
+        const candidate = chunk.candidates?.[0];
+        if (candidate?.finishReason) end = String(candidate.finishReason);
+        if (chunk.usageMetadata) took = chunk.usageMetadata;
+        for (const part of candidate?.content?.parts || []) {
+          if (!part || typeof part.text !== 'string' || !part.text) continue;
+          begun ||= !part.thought;
+          tell(part.thought ? { thought: part.text } : { delta: part.text });
+        }
+      }
+    } catch (error) {
+      if (begun || stop.signal.aborted) throw error;
+      return cut;
+    }
+    if (!begun && !end) return cut;
+    if (['MAX_TOKENS', 'SAFETY', 'RECITATION'].includes(end)) tell({ finishReason: end });
+    if (took) tell({ tokens: { read: took.promptTokenCount || 0, known: took.cachedContentTokenCount || 0, thought: took.thoughtsTokenCount || 0, said: took.candidatesTokenCount || 0 } });
+  };
+
+  const speak = async () => {
+    let rest = list;
+    let why = '';
+    let told = null;
+    while (rest.length) {
+      const first = await firstToSpeak(rest, bodyFor, env, stop, why);
+      if (!first.res) { told ||= first; break; }
+      const broke = await pass(first);
+      if (!broke) return;
+      told ||= broke;
+      why = first.why || 'busy';
+      rest = rest.slice(rest.indexOf(first.who) + 1);
+    }
+    tell({ error: told.said, retryable: told.retryable });
+  };
+
+  const readable = new ReadableStream({
+    start(controller) {
+      out = controller;
+      const beat = setInterval(() => write(': still here\n\n'), CHAT_BEAT_MS);
+      speak()
+        .catch(() => tell({ error: 'Stream interrupted. Please retry.', retryable: true }))
+        .finally(() => {
+          clearInterval(beat);
+          write('data: [DONE]\n\n');
+          if (!stop.signal.aborted) controller.close();
+        });
+    },
+    cancel() { stop.abort(); }
+  });
+  return new Response(readable, {
+    status: 200,
+    headers: {
+      ...corsHeaders,
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform'
+    }
+  });
+}
+
 export async function handleChat(payload, env, corsHeaders) {
   if (!payload || !hasTextParts(payload.systemInstruction) ||
       !Array.isArray(payload.contents) || payload.contents.length === 0 ||
@@ -489,128 +630,24 @@ export async function handleChat(payload, env, corsHeaders) {
     parts: m.parts.map(p => ({ text: p.text }))
   }));
   const usePlainText = payload.plainText === true;
-  const geminiRequestBody = {
+  const bodyWith = config => ({
     systemInstruction: sanitizedSystem,
     contents: sanitizedContents,
-    generationConfig: usePlainText
-      ? { responseMimeType: 'text/plain', maxOutputTokens: 8192 }
-      : { responseMimeType: 'application/json', maxOutputTokens: 8192 }
-  };
+    generationConfig: { responseMimeType: usePlainText ? 'text/plain' : 'application/json', maxOutputTokens: 8192, ...config }
+  });
 
   if (payload.stream === true) {
-    const upstreamAbort = new AbortController();
-    let streamUpstream;
-    try {
-      streamUpstream = await fetchGemini('streamGenerateContent?alt=sse', geminiRequestBody, env, { controller: upstreamAbort, timeoutMs: 55000 });
-    } catch (error) {
-      if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
-        return messageResponse('Gemini API timed out. Please retry.', 504, corsHeaders);
-      }
-      return messageResponse('Could not connect to Gemini API.', 502, corsHeaders);
-    }
-
-    if (!streamUpstream.ok || !streamUpstream.body) {
-      let errMsg = `Gemini API returned HTTP ${streamUpstream.status}.`;
-      try {
-        const errJson = await streamUpstream.json();
-        if (errJson?.error?.message) errMsg = errJson.error.message;
-      } catch (e) {}
-      return geminiErrorResponse(errMsg, streamUpstream.status, corsHeaders);
-    }
-
-    const encoder = new TextEncoder();
-    const decoder = new TextDecoder();
-    const reader = streamUpstream.body.getReader();
-    let lineBuf = '';
-    let cancelled = false;
-    let lastFinishReason = '';
-    let blockReason = '';
-
-    const parseLineToEvents = (rawLine, outEvents) => {
-      const line = rawLine.trim();
-      if (!line.startsWith('data:')) return;
-      const jsonStr = line.slice(5).trim();
-      if (!jsonStr || jsonStr === '[DONE]') return;
-      try {
-        const chunk = JSON.parse(jsonStr);
-        if (chunk?.promptFeedback?.blockReason) {
-          blockReason = String(chunk.promptFeedback.blockReason);
-        }
-        const cand = chunk?.candidates?.[0];
-        if (cand?.finishReason) lastFinishReason = String(cand.finishReason);
-        const parts = cand?.content?.parts;
-        if (Array.isArray(parts)) {
-          const delta = parts
-            .filter(p => p && !p.thought && typeof p.text === 'string')
-            .map(p => p.text)
-            .join('');
-          if (delta) outEvents.push({ delta });
-        }
-      } catch (e) {}
-    };
-
-    const readable = new ReadableStream({
-      async pull(controller) {
-        if (cancelled) return;
-        try {
-          while (true) {
-            const { value, done } = await reader.read();
-            if (cancelled) return;
-            if (done) {
-              lineBuf += decoder.decode();
-              const tailEvents = [];
-              if (lineBuf.trim()) parseLineToEvents(lineBuf, tailEvents);
-              for (const ev of tailEvents) {
-                controller.enqueue(encoder.encode(`data: ${JSON.stringify(ev)}\n\n`));
-              }
-              if (blockReason) {
-                controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: `Gemini blocked the prompt (${blockReason}).` })}\n\n`));
-              } else if (lastFinishReason === 'MAX_TOKENS' || lastFinishReason === 'SAFETY' || lastFinishReason === 'RECITATION') {
-                controller.enqueue(encoder.encode(`data: ${JSON.stringify({ finishReason: lastFinishReason })}\n\n`));
-              }
-              controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-              controller.close();
-              return;
-            }
-            lineBuf += decoder.decode(value, { stream: true });
-            const lines = lineBuf.split(/\r?\n/);
-            lineBuf = lines.pop() || '';
-            const batch = [];
-            for (const l of lines) parseLineToEvents(l, batch);
-            if (batch.length) {
-              for (const ev of batch) {
-                controller.enqueue(encoder.encode(`data: ${JSON.stringify(ev)}\n\n`));
-              }
-              return;
-            }
-          }
-        } catch (err) {
-          try { await reader.cancel(); } catch (e) {}
-          upstreamAbort.abort();
-          if (!cancelled) {
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: 'Stream interrupted. Please retry.' })}\n\n`));
-            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-            controller.close();
-          }
-        }
-      },
-      async cancel() {
-        cancelled = true;
-        try { await reader.cancel(); } catch (e) {}
-        upstreamAbort.abort();
-      }
-    });
-
-    return new Response(readable, {
-      status: 200,
-      headers: {
-        ...corsHeaders,
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-cache, no-transform'
-      }
-    });
+    // A page from before the models could be chosen names none, and is answered as it always was
+    const at = CHAT_MODELS.findIndex(m => m.id && m.id === payload.model);
+    const how = payload.deep === true ? 'deep' : 'plain';
+    if (at < 0) return streamChat(GEMINI_MODELS.map(model => ({ id: '', name: model, model })), () => bodyWith({}), env, corsHeaders);
+    return streamChat(CHAT_MODELS.slice(at), who => bodyWith({
+      maxOutputTokens: CHAT_TOKENS[how],
+      thinkingConfig: { includeThoughts: true, thinkingLevel: who[how] }
+    }), env, corsHeaders);
   }
 
+  const geminiRequestBody = bodyWith({});
   const res = await callGeminiGenerateContent(geminiRequestBody, env, corsHeaders, {
     stripFences: !usePlainText
   });

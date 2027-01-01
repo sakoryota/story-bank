@@ -8,6 +8,7 @@ const ways = {
   'spoken, scored 70 each time, marked': { score: () => 70 },
   'spoken, scores climbing from 58 to 96, marked': { score: n => Math.min(96, 58 + Math.round(n * .18) + (n * 7) % 17) },
   'only marked, nothing said aloud': { score: () => 0 },
+  'spoken, scored 70, and ten questions answered between two stories': { score: () => 70, asked: 10 },
 };
 
 /** what somebody sensible does between two stories: ships out, then the best thing the purse allows */
@@ -27,7 +28,7 @@ for (const [name, way] of Object.entries(ways)) {
   for (let n = 1; n <= 220; n++) {
     const storyId = 'S' + (1 + n % 14), score = way.score(n), e = n % 3 ? null : X.castleErrand(ct); if (e) X.castleErrandPromise(ct, e.k, { id: 'q', storyId });   // every third story is told for somebody
     if (score) { practise(ct, 'spoken', { secs: 60, storyId }); practise(ct, 'scored', { score, storyId }); }
-    practise(ct, 'drill', { level: 1, spoken: Boolean(score), storyId }); if (e && X.castleErrandTake(ct, e.k) && !X.castleErrand(ct)) tools = n; spend(X, ct, n);
+    practise(ct, 'drill', { level: 1, spoken: Boolean(score), storyId }); if (e && X.castleErrandTake(ct, e.k) && !X.castleErrand(ct)) tools = n; for (let i = 0; i < (way.asked || 0); i++) { const k = `S${1 + (n * 10 + i) % 14}|${i % 12}`, day = X.castleDayNo(); X.castleToiKeep(ct, k, (n + i) % 5 > 0); if (ct.toi[k] >= day * 10) ct.toi[k] -= 400; } spend(X, ct, n);   // of ten answers eight are right, and a question is due again when it comes round
     if (!full && Object.values(ct.plots).filter(b => b.level === 3).length === Object.keys(X.CASTLE_PLOTS).length) full = n;
     if (n % 40 === 0) { const m = X.computeCastleTownMetrics(ct); rows.push(`  ${n}: ${ct.koku} gold, ${Object.entries(m.power).map(([k, v]) => k + ' ' + v).join(', ')}\n     waits for ${Object.keys(X.CASTLE_WORKS).map(k => X.castleWorkState(ct, k, m)).filter(w => !w.done).map(w => w.step.ja + (w.lack.length ? `（${w.lack.join('、')}）` : ` 金${w.cost}`)).join('　') || 'nothing'}`); }
   }

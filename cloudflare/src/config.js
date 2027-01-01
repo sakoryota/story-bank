@@ -5,6 +5,22 @@ export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 
 export const GEMINI_BUSY = new Set([429, 500, 503, 504]);
 export const MIN_TRY_MS = 6000;
 
+// Who can answer in the coach's chat, the strongest first. The page offers the first four by their id (AI_MODELS in js/38-ai-models.js).
+// A model thinks at `plain`, or at `deep` when that is asked for. When it cannot answer, the next in the list does: never one that costs more.
+export const CHAT_MODELS = [
+  { id: 'carbon', name: 'Gemini Carbon', model: 'gemini-4-carbon', plain: 'medium', deep: 'high' },
+  { id: 'neon', name: 'Gemini Neon', model: 'gemini-4-neon', plain: 'high', deep: 'xhigh' },
+  { id: 'helium', name: 'Gemini Helium', model: 'gemini-helium', plain: 'high', deep: 'xhigh' },
+  { id: 'lite', name: 'Gemini 3.5 Flash-Lite', model: 'gemini-3.5-flash-lite', plain: 'minimal', deep: 'high' },
+  { id: '', name: 'Gemini 3.1 Flash-Lite', model: 'gemini-3.1-flash-lite', plain: 'minimal', deep: 'high' }
+];
+// Thinking counts as writing, so there is room for both.
+export const CHAT_TOKENS = { plain: 32768, deep: 65536 };
+// How long a model may stay silent before the next one is asked. Once it has begun it may take as long as it needs.
+export const CHAT_SILENCE_MS = { first: 120000, next: 40000 };
+// A sign of life while a model thinks: a browser hangs up on silence, and it is only by writing that we notice somebody has left and stop paying for the answer.
+export const CHAT_BEAT_MS = 4000;
+
 export const GEMINI_TTS_MODELS = [
   'gemini-3.8-flash-lite-tts',
   'gemini-3.8-flash-tts',

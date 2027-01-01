@@ -31,15 +31,20 @@
 | `js/14-wasm-mic-dsp.js` | Studio-quality microphone pipeline using `RNNoise` (109KB compiled C/WASM SIMD in `AudioWorklet` via same-origin Blob URL) + HighPass 85Hz + DynamicsCompressor + graceful native fallback. |
 | `js/15-vr-avatar-engine.js` | 60fps Audio-Driven Interviewer Lip-Sync & Micro-Expression Rig (multi-band FFT viseme solver, natural blinking, saccades, mood postures, live candidate-turn reactions). |
 | `js/16-wasm-delivery-coach.js` | 100% On-Device Non-Verbal & Vocal Coach (`MediaPipe FaceLandmarker` C++/WASM Eye-Contact % & facial warmth + Web Audio autocorrelation F0 pitch variety / monotone detector). |
-| `js/17-castle-town.js` | Castle Town (`#view-castle`) **rules and state**, no DOM and no 3D: buildings, plots, great works, ships, ports, clans, visitors, pay for practice (`awardCastlePractice`), save checks (`sanitizeCastleTownState`) and two-device merge (`mergeCastleTownStates`). Gold comes from practice only; nothing moves while the user is away. Six powers (`CASTLE_POWERS`) grow with the town, each changes one stream of gold, and they open the great works and the far ports. Two buildings side by side can make a famous place (`CASTLE_MEISHO`, neighbours in `CASTLE_BESIDE`); a guest asks for the story the interview needs most (`castleWeakSpots`); `castlePull` is the one line shown on the study and practice screens. |
+| `js/17-castle-town.js` | Castle Town (`#view-castle`) **rules and state**, no DOM and no 3D: buildings, plots, great works, ships, ports, clans, visitors, pay for practice (`awardCastlePractice`), save checks (`sanitizeCastleTownState`) and two-device merge (`mergeCastleTownStates`, with a ledger page for each device). Gold comes from practice only; nothing moves while the user is away. Six powers (`CASTLE_POWERS`) grow with the town, each changes one stream of gold, and they open the great works and the far ports. Two buildings side by side can make a famous place (`CASTLE_MEISHO`, neighbours in `CASTLE_BESIDE`); a guest asks for the story the interview needs most (`castleWeakSpots`); `castlePull` is the one line shown on the study and practice screens. |
 | `js/18-…` to `js/27-…`, `js/31-…`, `js/34-…`, `js/castle/`, `styles/castle.css` | The rest of Castle Town: screens, sound, English, the people and what they say, walking about, the map, and the 3D town itself (ES modules over `vendor/three.module.min.js`, fetched only when that tab opens). **Read `CASTLE.md` first**: it says which file holds what and which rules are easy to break. |
-| `assets/castle/`, `tools/castle/` | Generated town data and the programs that make it. Cached on first visit under `CASTLE_CACHE` in `sw.js`; **raise that number when a published file here changes**. |
+| `assets/castle/`, `tools/castle/` | Generated town data and the programs that make it. Cached on first visit under `CASTLE_CACHE` in `sw.js`, by an address that says what each file holds; **run `node tools/castle/stamp.mjs` when a file here changes**. |
 | `js/28-ai-patience.js` | What to do while the AI is busy. `askAi(path, body, …)` waits and asks again; use it for every Worker route that answers with text. `speechTakes` holds the takes that still wait for a score, sealed in IndexedDB with `syncSession.encKey`. |
 | `js/29-voice.js` | How much of a recording is speech (`hearRecording`, `measureVoice`): seconds in which something louder than the room has the pitch of a voice. Silence, fans and knocks are no speech, are not paid for and are not sent to be scored. |
 | `js/30-voice-player.js` | Playing a voice well: `sayable()` turns written English into what one says, `speechStretcher()` changes the speed and leaves the pitch, `voicePlayer()` plays while the rest is still arriving, `fetchVoice()` asks the Worker. The site and the castle town both use it. |
 | `js/32-prompter.js` | Help in the middle of a blind drill. It counts the seconds of voice, so it knows which line of the script comes next, and shows that line after four seconds of silence, on `H`, or all the time as beats or full script (`state.drillAid`). While somebody answers, `#view-practice.is-answering` hides everything the answer does not need. The live mock interview's `Peek` uses the same lines. |
 | `js/33-text-work.js` | Gold for work on a text: how many words an edit changed, how far the check-up rose, and the line in the editor that says what the changes will bring. The sums are in `js/17` (`castleTextGold`). Every save of a story's text goes through `commitDrawerEditForm()`. |
 | `js/35-demo.js` | The app without a passphrase (`?demo=1`), for somebody who only wants to look: made-up stories, a store in memory, no AI and no sync. `window.SB_DEMO` is set by the first script of `index.html`. |
+| `js/36-castle-files.js` | What every file of the town holds, in eight letters (written by `tools/castle/stamp.mjs`). `castleFile(name)` gives its address. |
+| `js/37-castle-mondo.js` | The townspeople ask what is in the stories (see `CASTLE.md`, "What the townspeople ask"). No AI. |
+| `js/38-ai-models.js` | Which Gemini answers in the AI Coach: the list in the composer (`AI_MODELS`, `state.aiModel`, `state.aiDeep`, kept per device; until somebody chooses it is `AI_DEFAULT`, the strongest that a key without billing may use), reading the answer while it is written (`askCoach`, `readCoach`), the line that counts the seconds while it thinks, and the line below every answer that says who gave it and why it was not the one that was chosen. |
+| `js/39-castle-katari.js` | The blind drill, told in the castle town to whoever asked for the story, instead of on the practice screen (see `CASTLE.md`, "Telling a story in the town"). It draws and it listens. The question, recording, prompter, score and pay stay in `js/04`, `05`, `06`, `32` and `17`, and ask `drillOnStage()` whether the drill is in front of one. |
+| `js/40-castle-yokai.js` | The quest of the castle town: seven habits that stop one from speaking, as seven yokai, and every story told before one of them is a stroke (see `CASTLE.md`, "The seven yokai"). `castleYoTold` counts it from `awardCastlePractice`, wherever the story was told. |
 | `castle/index.html` | The page to send to somebody who has never seen the town (`/castle/`): a film, five towns on one dial, what was decided and how it was made, and the way into `?demo=1`. One file with its pictures beside it, in English and Japanese. |
 | `js/12-boot.js` | `bootAppWithPayload`, vault sync banner, hard `Lock Vault` wipe, `visibilitychange`/`pagehide`, `reencrypt-export-btn`, `unlock-form`, `initVault`. |
 
@@ -48,12 +53,12 @@
 | --- | --- |
 | `cloudflare/wrangler.toml` | Worker bindings (`SYNC_KV`, `AI_LIMITER`, `TTS_LIMITER`, `SYNC_LIMITER`, `ALLOWED_ORIGIN`). |
 | `cloudflare/worker.js` | Thin entrypoint: CORS check, route dispatch, payload size & rate-limit enforcement. |
-| `cloudflare/src/config.js` | Models in the order they are asked (`GEMINI_MODELS`: when one is overloaded the next one answers), size/timeout limits, allowed TTS voices, audio MIME map, `VR_PERSONAS`, enums. |
+| `cloudflare/src/config.js` | Models in the order they are asked (`GEMINI_MODELS`: when one is overloaded the next one answers; `CHAT_MODELS`: the coach's, from the strongest down, with how deeply each thinks. The ids are the page's `AI_MODELS`), size/timeout limits, allowed TTS voices, audio MIME map, `VR_PERSONAS`, enums. |
 | `cloudflare/src/http.js` | `jsonResponse`, `messageResponse`, bounded request reader, timeout signal helper, base64/audio validators. |
 | `cloudflare/src/schemas.js` | Gemini JSON response schemas + defensive normalizers (`normalizeEvaluation`, `normalizeMockTurn`, `normalizeMockDebrief`, `normalizeHealthAudit`). |
 | `cloudflare/src/routes/sync.js` | Zero-Knowledge E2E Sync (`GET`/`PUT`/`DELETE /sync`, CAS `409`, constant-time `SHA-256(X-Sync-Auth)`, `Cache-Control: no-store`). |
 | `cloudflare/src/routes/tts.js` | Neural TTS (`/tts-stream` raw PCM SSE pipe & `/tts` WAV fallback). |
-| `cloudflare/src/routes/ai.js` | AI endpoints (`/chat` incl. SSE, `/transcribe`, `/evaluate-speech`, `/mock-interview`, `/health-audit`). An error carries `retryable`: whether the page may ask again by itself. |
+| `cloudflare/src/routes/ai.js` | AI endpoints (`/chat` incl. SSE: `{model, by, why}`, then `{thought}` and `{delta}`, then `{tokens}`; a failure comes as `{error, retryable}` inside the stream; `/transcribe`, `/evaluate-speech`, `/mock-interview`, `/health-audit`). An error carries `retryable`: whether the page may ask again by itself. |
 
 ---
 
@@ -73,6 +78,7 @@
    - `Lock Vault` (`js/12-boot.js`) MUST clear `memoSaveTimer` and call `wipeSyncSessionOnLock()` BEFORE setting `state.stories = []`.
    - `savePersisted()` (`js/02-vault-state.js`) MUST refuse writes when `#app-shell` is hidden or `state.stories.length === 0`.
    - `pullAndSyncCloud()` (`js/10-cloud-sync.js`) MUST retry CAS `409` iteratively inside a single `navigator.locks` acquisition (never recursive), pass `cache: 'no-store'`, and pass `keepDirty: true` on pre-PUT merges.
+   - The castle town is never replaced by a copy that has not heard of the last practices here: every way in (`applySyncBundleToLocal`, `followOtherTab`, `signTown`, boot) goes through `castleReceive()`.
    - Worker `/sync` MUST set `Cache-Control: no-store` on every response and never store or log plaintext/passphrases.
 6. **A recording never touches the disk in the clear.** `keepTake()` (`js/28-ai-patience.js`) writes nothing without the passphrase's key, and locking the vault drops every take from memory.
 
@@ -86,6 +92,10 @@ npm test
 # 2. Deploy Cloudflare Worker FIRST when backend routes change
 npx wrangler deploy --config cloudflare/wrangler.toml
 
-# 3. Push to GitHub Pages (auto-deploys from main root)
+# 3. Raise APP_RELEASE in js/01-constants.js, then write that number into sw.js and index.html.
+#    Scripts are asked for by it, so that nobody runs old scripts beside new ones right after a release
+node tools/castle/stamp.mjs
+
+# 4. Push to GitHub Pages (auto-deploys from main root)
 git push origin main
 ```

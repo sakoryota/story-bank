@@ -2,7 +2,7 @@
 import { THREE, clamp, lerp, smooth } from './engine.js';
 import { ROOMS, ROOM_ROW } from './glsl.js';
 import { Instances, OPEN, ROOM } from './models.js';
-import { DOORS, OPENS, unitsOf, inside } from './insides.js';
+import { DOORS, OPENS, unitsOf, inside, latecomers } from './insides.js';
 import { Comers } from './comers.js';
 const RAD = Math.PI / 180, lum = c => c[0] * .3 + c[1] * .55 + c[2] * .15, FAR = 32, MOST = 12;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
@@ -22,8 +22,12 @@ export class Rooms {
   build({ m, x, y, z, rot = 0, s = 1, put = [], folk = [], hide = null, tag = null, key = '', open = false }) {
     const w = this.w, M = w.L.man.models, R = M[m].room, c = Math.cos(rot), n = Math.sin(rot), row = this.rows.indexOf(null), at = (a, b, e) => [x + s * (c * a + n * e), y + s * b, z + s * (c * e - n * a)], items = new Map(); let k = 0;
     const add = (m, a, b, e, r = 0, o = {}) => { if (!M[m]) return; const p = at(a, b, e), id = 'in' + row + '.' + k++; items.set(id, { k: id, m, x: p[0], y: p[1], z: p[2], rot: rot + r, s: (o.s || 1) * s, seed: o.seed ?? (k * .37 % 1), g: o.g ?? 1, col: typeof o.col === 'string' ? w.L.pal[o.col] | w.L.pal[o.col2 || 'white'] << 6 : o.col || 0 }); }; add(m, 0, 0, 0, 0, { seed: .31, col: tag?.col || 'indigo', g: open ? ROOM + row : 1 }); for (const p of [...R.put, ...put]) add(...p);
-    const h = { key, m, R, x, y, z, s, rot, c, n, at, row, open, items, hide, tag, hw: R.w / 2 * s, hd: R.d / 2 * s, k: open ? 0 : 1, gone: [], felled: [] }; h.folk = folk.map((p, i) => { const q = at(p.x, p.y, p.z); return { st: 0, go: 0, v: .01, s: 1.04, seed: (i * .37 + .11) % 1, ...p, x: q[0], y: q[1], z: q[2], yaw: rot + (p.yaw || 0), room: h, post: [q[0], q[2], .12] }; }); h.posts = h.folk.map(p => p.post); this.rows[row] = h; this.relight(h); return h;
+    const h = { key, m, R, x, y, z, s, rot, c, n, at, row, open, items, hide, tag, hw: R.w / 2 * s, hd: R.d / 2 * s, k: open ? 0 : 1, gone: [], felled: [] }; h.folk = folk.map((p, i) => this.seat(h, p, i)); h.posts = h.folk.map(p => p.post); this.rows[row] = h; this.relight(h); return h;
   }
+  /** somebody of a room, given in its own coordinates, as he stands in the world */
+  seat(h, p, i) { const q = h.at(p.x, p.y, p.z); return { st: 0, go: 0, v: .01, s: 1.04, seed: (i * .37 + .11) % 1, ...p, x: q[0], y: q[1], z: q[2], yaw: h.rot + (p.yaw || 0), room: h, post: [q[0], q[2], .12] }; }
+  /** the theatre is sold out: every place is taken, and there are two rows to a box */
+  fill() { const h = this.now, w = this.w; if (!h) return; const taken = (x, z) => { const [a, , b] = h.at(x, 0, z); return h.folk.some(p => Math.hypot(p.x - a, p.z - b) < .45 * h.s); }; for (const p of latecomers(w, h, 2, taken)) { const q = this.seat(h, p, h.folk.length); h.folk.push(q); h.posts.push(q.post); } w.cast(); w.poke(1); }
   /** tell everybody who draws or walks that the rooms have changed */
   pack() {
     const w = this.w, I = [...this.extra], S = new Map(), U = this.E.U; let x = 0, z = 0, n = 0; for (const h of this.rows) { if (!h) continue; for (const i of h.items.values()) I.push(i); if (h.open) for (const i of [h.hide, ...h.gone]) S.set(i.k, i); x += h.x; z += h.z; n++; }
@@ -114,7 +118,7 @@ export class Rooms {
   flicker(N) { const s = this.E.U.uTime.value + N.row * 3.7, T = this.data; N.flames.forEach(([, C, , k], i) => { const f = 1 + k * (Math.sin(s * 9.1 + i * 7) * .5 + Math.sin(s * 13.7 + i * 3) * .3 + Math.sin(s * 4.3 + i) * .4), q = (N.row * ROOM_ROW + 27 + i * 2) * 4; T[q] = C[0] * f; T[q + 1] = C[1] * f; T[q + 2] = C[2] * f; }); }
   /** how wide the pupil stands: it opens slowly on the way in and closes on the way out. The light of a room is lifted for an eye that is still outside */
   gaze(dt) {
-    const N = this.now, E = this.E, U = E.U, want = N ? N.want : 1 + .35 * U.uFill.value; this.eye *= Math.pow(want / this.eye, 1 - Math.exp(-dt * (want > this.eye ? 2.2 : 3.4))); E.adapt = this.eye; U.uLit.value.set(1 / (E.look.e * 1.75 * this.eye), E.lampOn, 0, 0); if (N && !N.open) U.uLit.value.y = Math.max(E.lampOn, N.R.dim || 0); E.home = lerp(E.home, N && N.R.lamps.length ? U.uLit.value.y : 0, 1 - Math.exp(-dt * 2.6));
+    const N = this.now, E = this.E, U = E.U, want = N ? N.want : 1 + .35 * U.uFill.value; this.eye *= Math.pow(want / this.eye, 1 - Math.exp(-dt * (want > this.eye ? 2.2 : 3.4))); E.adapt = this.eye; U.uLit.value.set(1 / (E.look.e * 1.75 * this.eye), E.lampOn, Math.sqrt(E.night), 0); if (N && !N.open) U.uLit.value.y = Math.max(E.lampOn, N.R.dim || 0); E.home = lerp(E.home, N && N.R.lamps.length ? U.uLit.value.y : 0, 1 - Math.exp(-dt * 2.6));
     this.rows.forEach((h, i) => { if (!h) return; const k = h.want > 1.05 ? clamp(1 - Math.log(Math.max(this.eye, 1)) / Math.log(h.want), 0, 1) : 0; U.uRoomE.value[i].set(h.open ? k * lerp(.62, .84, E.lampOn) : 0, lerp(h.sky * .55, 1.7 / (E.look.e * 1.75), E.lampOn), h.k, h.open ? h.lit * h.k : 0); }); if (N && N.R.lamps.length) this.w.poke(.2);
   }
 }

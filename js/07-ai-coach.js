@@ -1,7 +1,7 @@
 // Module 07: Gemini-Style AI Coach Chat (Multi-Thread History Sidebar, Safe Markdown, Inline Draft Preview, Health Upgrade Handoff, SSE & Live Voice Input).
 
 // ==================== GEMINI-STYLE AI COACH CHAT (MULTI-THREAD HISTORY + REAL-TIME VOICE + SSE) ====================
-let aiChatSessions = []; // { id, title, storyId, updatedAt, messages: [{ role, content, draft?, draftStoryId? }] }
+let aiChatSessions = []; // { id, title, storyId, updatedAt, messages: [{ role, content, draft?, draftStoryId?, by? }] }, by: the model that answered
 let activeAiChatId = null;
 let aiSidebarDesktopOpen = true;
 let aiSidebarMobileOpen = false;
@@ -35,7 +35,8 @@ function loadAiChatSessions() {
             role: m.role,
             content: m.content,
             draft: (m.draft && typeof m.draft === 'object') ? m.draft : null,
-            draftStoryId: typeof m.draftStoryId === 'string' ? m.draftStoryId : null
+            draftStoryId: typeof m.draftStoryId === 'string' ? m.draftStoryId : null,
+            by: typeof m.by === 'string' ? m.by : ''
           }))
       }))
       .filter(s => s.messages.length > 0)
@@ -131,7 +132,7 @@ function renderAiChatSidebar() {
   }).join('');
 }
 
-function commitAiChatTurnToSession(userMsg, assistantMsg, draft = null, draftStoryId = null, targetStoryId = '') {
+function commitAiChatTurnToSession(userMsg, assistantMsg, draft = null, draftStoryId = null, targetStoryId = '', by = '') {
   let sess = activeAiChatId ? aiChatSessions.find(s => s.id === activeAiChatId) : null;
   if (!sess) {
     sess = {
@@ -153,7 +154,8 @@ function commitAiChatTurnToSession(userMsg, assistantMsg, draft = null, draftSto
     role: 'assistant',
     content: assistantMsg,
     draft: draft || null,
-    draftStoryId: draftStoryId || null
+    draftStoryId: draftStoryId || null,
+    by
   });
   aiChatHistory = sess.messages.map(m => ({ role: m.role, content: m.content }));
   saveAiChatSessions();
@@ -292,6 +294,7 @@ function selectAiChatSession(sessionId) {
         latestAiDraftStoryId = resolvedStory ? resolvedStory.id : (msg.draftStoryId || validStoryId || null);
       }
       attachAssistantActions(aiRow.actionsEl, msg.content, msg.draft || null);
+      if (msg.by) aiRow.actionsEl.after(aiByline({ by: '', model: msg.by }));
     }
   });
 
@@ -322,11 +325,16 @@ function autoResizeAiChatInput() {
   el.style.height = Math.min(168, Math.max(24, el.scrollHeight)) + 'px';
 }
 
+/** is somebody reading along at the end? Ask before something is added there, and scroll with that answer */
+function aiChatAtBottom() {
+  const s = document.getElementById('ai-chat-scroll');
+  return Boolean(s) && s.scrollHeight - s.scrollTop - s.clientHeight < 96;
+}
+
 function scrollAiChatToBottom(force = false) {
   const scroller = document.getElementById('ai-chat-scroll');
   if (!scroller) return;
-  const distFromBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-  if (force || distFromBottom < 96) {
+  if (force || aiChatAtBottom()) {
     scroller.scrollTop = scroller.scrollHeight;
   }
 }
@@ -676,8 +684,6 @@ function createAiChatMessageRow(role, text, isStreaming = false) {
   bodyEl.className = 'ai-md break-words text-sm ink-primary';
   if (text) {
     bodyEl.innerHTML = formatAiMarkdownSafe(text);
-  } else if (isStreaming) {
-    bodyEl.innerHTML = '<span class="inline-flex items-center gap-1.5 text-xs ink-muted"><span class="h-1.5 w-1.5 animate-pulse rounded-full" style="background-color: var(--p-indigo-bar);"></span>Thinking…</span>';
   }
 
   const draftStatusEl = document.createElement('div');
@@ -933,9 +939,10 @@ function closeAiChat(wipe = false) {
   aiChatPrevFocus = null;
 }
 
-function buildFullBankContextForChat(focusedStoryId, userHint = '') {
+/** The story bank as the coach reads it. The story chosen above the chat stands apart from the others and comes first */
+function buildFullBankContextForChat(chosenId, userHint = '') {
   const hintLow = String(userHint || '').toLowerCase();
-  const fullEntries = state.stories.map(s => ({
+  const whole = s => ({
     id: s.id,
     num: s.num,
     title: s.title,
@@ -947,37 +954,33 @@ function buildFullBankContextForChat(focusedStoryId, userHint = '') {
     lps: (s.lps || []).map(a => ({ lp: a.lp, role: a.role, jp: a.jp, leadEn: a.leadEn, closeEn: a.closeEn })),
     probes: (s.probes && typeof s.probes === 'object' && !Array.isArray(s.probes)) ? s.probes : {},
     script: s.script || {}
-  }));
-  const focused = focusedStoryId ? fullEntries.find(s => s.id === focusedStoryId) : null;
-  const fullPayload = JSON.stringify({
-    focusedStoryId: focused ? focused.id : null,
-    focusedStoryTitle: focused ? focused.title : null,
-    stories: fullEntries,
-    tmay: state.tmay || {}
   });
+  const brief = s => ({
+    id: s.id,
+    num: s.num,
+    title: s.title,
+    metric: s.metric,
+    hook: s.hook,
+    beats: s.beats,
+    lps: (s.lps || []).map(a => ({ lp: a.lp, role: a.role }))
+  });
+  const chosen = chosenId ? state.stories.find(s => s.id === chosenId) : null;
+  const others = state.stories.filter(s => s !== chosen);
+  const pack = shape => JSON.stringify(chosen
+    ? { chosenStory: whole(chosen), otherStories: others.map(shape), tmay: state.tmay || {} }
+    : { stories: others.map(shape), tmay: state.tmay || {} });
   // Stay safely under Worker 100k text / 300k byte ceiling even with huge banks
-  if (fullPayload.length <= 68000) return fullPayload;
-  const compactStories = fullEntries.map(s => {
-    const isHot = s.id === focusedStoryId ||
-      (hintLow && (hintLow.includes(String(s.title || '').toLowerCase().slice(0, 12)) ||
-        (s.lps || []).some(a => hintLow.includes(String(a.lp || '').toLowerCase()))));
-    if (isHot) return s;
-    return {
-      id: s.id,
-      num: s.num,
-      title: s.title,
-      metric: s.metric,
-      hook: s.hook,
-      beats: s.beats,
-      lps: (s.lps || []).map(a => ({ lp: a.lp, role: a.role }))
-    };
-  });
-  return JSON.stringify({
-    focusedStoryId: focused ? focused.id : null,
-    focusedStoryTitle: focused ? focused.title : null,
-    stories: compactStories,
-    tmay: state.tmay || {}
-  });
+  const full = pack(whole);
+  if (full.length <= 68000) return full;
+  const asked = s => hintLow && (hintLow.includes(String(s.title || '').toLowerCase().slice(0, 12)) ||
+    (s.lps || []).some(a => hintLow.includes(String(a.lp || '').toLowerCase())));
+  return pack(s => asked(s) ? whole(s) : brief(s));
+}
+
+/** Which story a question is about when it only says これ or "this one": the one chosen above the chat. The model reads it right beside the question, because it overlooks one line in the data of fourteen stories */
+function chosenStoryNote(chosenId) {
+  const s = chosenId ? getStoryById(chosenId) : null;
+  return s ? '[The candidate has story ' + s.num + ' "' + s.title + '" (id ' + s.id + ') open on the screen. This question is about that story, also when it only says これ, この話, 注目中のストーリー, "this" or "it", unless another story is named.]\n\n' : '';
 }
 
 function buildBudgetedChatHistory(systemCharLen) {
@@ -1200,7 +1203,9 @@ document.getElementById('ai-chat-form').addEventListener('submit', async (e) => 
       ? 'Follow the strict ZERO-HALLUCINATION Health Upgrade rules below.'
       : 'Do NOT be overly rigid or stall waiting for extra facts—always give honest, concrete, immediately actionable feedback and examples right away. Keep the candidate’s real facts intact; if suggesting a metric or detail not yet in their bank, mark it clearly as [例: ○○] or [e.g., X%].',
     'CRITICAL VISIBILITY RULE: Whenever you edit, rewrite, or propose English sentences, LP angles, or STAR scripts, ALWAYS display the complete revised English clearly in your visible conversational reply (never put the edited English ONLY inside the machine-readable story-draft block).',
-    'You have the candidate’s Story Bank and TMAY below. Even if focusedStoryId is null or points to another story, always look up whichever story the user mentions by name or keyword.',
+    targetId && getStoryById(targetId)
+      ? 'The candidate’s Story Bank and TMAY are below. chosenStory is the one open on the screen, and every question is about it unless another story is named. NEVER ask which story is meant: answer about chosenStory right away.'
+      : 'The candidate’s Story Bank and TMAY are below. No single story is chosen. Look up whichever story the user mentions by name, number or keyword.',
     'Write clean markdown (**bold**, bullets, blockquotes, or fenced blocks for English scripts). Do NOT wrap your normal conversational reply in JSON.',
     'ONLY when the user asks to rewrite, edit, or update a story for the editor (or once verified facts are ready in Health Upgrade mode), ALSO append ONE fenced block at the very end after your visible English text:',
     '```story-draft\n{"storyId":"S1","title":"...","metric":"...","hook":"...","context":"...","beats":["...","...","..."],"close":"...","lps":[{"lp":"Frugality","role":"Primary","jp":"...","leadEn":"...","closeEn":"..."}],"probes":{"iLine":"...","tradeoff":"...","data":"...","diff":"..."},"script":{"open":"...","st":"...","action":"...","result":"..."}}\n```',
@@ -1220,34 +1225,12 @@ document.getElementById('ai-chat-form').addEventListener('submit', async (e) => 
   const requestId = ++aiChatRequestId;
   const controller = new AbortController();
   aiRequestController = controller;
+  const wanted = aiModelNow().name;
+  const thinking = aiThinking(aiRow.bodyEl);
   let fullStreamText = '';
-  let streamErrorMsg = '';
-  let streamFinishReason = '';
+  let took = 0;
 
   try {
-    const response = await askAi('/chat', {
-        plainText: true,
-        stream: true,
-        systemInstruction: { parts: [{ text: systemContent }] },
-        contents: [
-          ...conversation.map(message => ({
-            role: message.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: message.content }]
-          })),
-          { role: 'user', parts: [{ text: userMessage }] }
-        ]
-    }, { signal: controller.signal, tries: 4, each: 60000, onWait: (s, n, of) => { if (requestId === aiChatRequestId) status.textContent = aiWaitLine(s, n, of); } });
-    if (requestId === aiChatRequestId) status.textContent = '';
-    if (requestId !== aiChatRequestId) return;
-
-    const ctype = (response.headers.get('Content-Type') || '').toLowerCase();
-    if (!response.ok) {
-      const errRaw = await response.text();
-      let errJson = null;
-      try { errJson = errRaw ? JSON.parse(errRaw) : null; } catch (err) {}
-      throw new Error((errJson && errJson.error && errJson.error.message) || ('HTTP ' + response.status));
-    }
-
     const renderProgress = () => {
       const parsed = extractStoryDraftBlock(fullStreamText, false);
       if (parsed.displayText) {
@@ -1265,47 +1248,37 @@ document.getElementById('ai-chat-form').addEventListener('submit', async (e) => 
       scrollAiChatToBottom(false);
     };
 
-    const processSseLine = (rawLine) => {
-      const line = rawLine.trim();
-      if (!line.startsWith('data:')) return;
-      const payloadStr = line.slice(5).trim();
-      if (!payloadStr || payloadStr === '[DONE]') return;
-      try {
-        const evt = JSON.parse(payloadStr);
-        if (evt.error) streamErrorMsg = String(evt.error);
-        if (evt.finishReason) streamFinishReason = String(evt.finishReason);
-        if (evt.delta) {
-          fullStreamText += evt.delta;
-          renderProgress();
-        }
-      } catch (e) {}
-    };
-
-    if (ctype.includes('text/event-stream') && response.body && response.body.getReader) {
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let lineBuf = '';
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done || requestId !== aiChatRequestId) break;
-        lineBuf += decoder.decode(value, { stream: true });
-        const lines = lineBuf.split(/\r?\n/);
-        lineBuf = lines.pop() || '';
-        for (const l of lines) processSseLine(l);
+    const answer = await askCoach({
+      systemInstruction: { parts: [{ text: systemContent }] },
+      contents: [
+        ...conversation.map(message => ({
+          role: message.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: message.content }]
+        })),
+        { role: 'user', parts: [{ text: chosenStoryNote(targetId) + userMessage }] }
+      ]
+    }, controller.signal, {
+      wait: (s, n, of) => { if (requestId === aiChatRequestId) status.textContent = aiWaitLine(s, n, of); },
+      model: name => { if (requestId === aiChatRequestId) status.textContent = ''; thinking.who(name); },
+      thought: all => thinking.about(all),
+      text: all => {
+        if (requestId !== aiChatRequestId) return;
+        took ||= thinking.stop();
+        fullStreamText = all;
+        renderProgress();
       }
-      lineBuf += decoder.decode();
-      if (lineBuf.trim()) processSseLine(lineBuf);
-    } else {
-      const rawText = await response.text();
-      let result = null;
-      try { result = rawText ? JSON.parse(rawText) : null; } catch (err) {}
-      fullStreamText = (result && result.text) ? result.text : rawText;
-    }
-
+    });
     if (requestId !== aiChatRequestId) return;
+    status.textContent = '';
+    fullStreamText = answer.text;
+    const streamErrorMsg = answer.error;
+    const streamFinishReason = answer.end;
     if (aiRow.draftStatusEl) { aiRow.draftStatusEl.className = 'hidden'; aiRow.draftStatusEl.innerHTML = ''; }
-    if (streamErrorMsg && !fullStreamText.trim()) throw new Error(streamErrorMsg);
-    if (!fullStreamText.trim()) throw new Error('Gemini returned an empty response.');
+    if (!fullStreamText.trim()) {
+      throw new Error(streamErrorMsg || (streamFinishReason === 'MAX_TOKENS'
+        ? aiSays('It thought for so long that no room was left for the answer. Ask again with Extended thinking off.', '考えるだけで上限に達した。「じっくり考える」を切って、もう一度。')
+        : 'Gemini returned an empty response.'));
+    }
 
     let displayText = fullStreamText;
     let extractedDraft = null;
@@ -1327,6 +1300,7 @@ document.getElementById('ai-chat-form').addEventListener('submit', async (e) => 
     const resolvedStory = extractedDraft ? resolveStoryFromDraft(extractedDraft, targetId) : null;
     const fallbackNote = state.langMode === 'en' ? 'Prepared your edited draft below.' : '編集ドラフトを下に表示しました。';
     const finalDisplay = displayText || (extractedDraft ? fallbackNote : fullStreamText.trim());
+    const following = aiChatAtBottom();
     aiRow.bodyEl.innerHTML = formatAiMarkdownSafe(finalDisplay);
 
     if (streamFinishReason === 'MAX_TOKENS' || streamErrorMsg) {
@@ -1353,7 +1327,8 @@ document.getElementById('ai-chat-form').addEventListener('submit', async (e) => 
 
     if (aiRow.avatar) aiRow.avatar.classList.remove('animate-pulse');
     attachAssistantActions(aiRow.actionsEl, finalDisplay, extractedDraft);
-    scrollAiChatToBottom(false);
+    aiRow.actionsEl.after(aiByline(answer, wanted, took));
+    scrollAiChatToBottom(following);
 
     // Commit BOTH user + assistant turns into persistent session history!
     commitAiChatTurnToSession(
@@ -1361,7 +1336,8 @@ document.getElementById('ai-chat-form').addEventListener('submit', async (e) => 
       finalDisplay,
       extractedDraft && typeof extractedDraft === 'object' ? extractedDraft : null,
       latestAiDraftStoryId || targetId || null,
-      targetId || ''
+      targetId || '',
+      answer.model
     );
   } catch (err) {
     if (requestId !== aiChatRequestId) return;
@@ -1382,6 +1358,7 @@ document.getElementById('ai-chat-form').addEventListener('submit', async (e) => 
     aiRow.bodyEl.innerHTML = '<div class="rounded-xl border px-3 py-2 text-xs pillar-terra-chip">Error: ' + escapeHtml(message) + '</div>';
     status.textContent = 'Request failed.';
   } finally {
+    thinking.stop();
     if (requestId === aiChatRequestId) {
       aiRequestController = null;
       setAiChatSendMode(false);

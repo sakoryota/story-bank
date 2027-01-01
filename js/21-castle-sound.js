@@ -18,7 +18,7 @@ const CASTLE_PROGRAM = {
 const castleDice = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 
 // ==================== THE DESK ====================
-const castleAudio = { ctx: null, desk: null, banks: {}, got: {}, index: null, on: false, timer: 0, piece: null, theme: '', want: '', since: 0, rest: 0, hayashi: -1e9, turn: null, kept: null, blessed: false, calling: 0, loops: {}, calls: {}, duck: false, vol: 0, base: './assets/castle/sound/' };
+const castleAudio = { ctx: null, desk: null, banks: {}, got: {}, index: null, on: false, timer: 0, piece: null, theme: '', want: '', since: 0, rest: 0, hayashi: -1e9, turn: null, kept: null, blessed: false, calling: 0, loops: {}, calls: {}, duck: false, vol: 0 };
 
 /** the room it is all heard in: wood, paper and a garden outside. Two seconds, the high notes die first */
 function castleRoom(ctx) {
@@ -44,7 +44,7 @@ function castleStage(D, to) {
 /** a bank of sounds: one file, an index, and a click near its start that shows where time zero is after decoding */
 function castleBank(name) {
   const A = castleAudio; return A.banks[name] ||= (async () => {
-    A.index ||= fetch(A.base + 'sound.json').then(r => { if (!r.ok) throw new Error('sound.json ' + r.status); return r.json(); }); const [ix, raw] = await Promise.all([A.index, fetch(A.base + name + '.m4a').then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer(); })]);
+    A.index ||= fetch(castleFile('sound/sound.json')).then(r => { if (!r.ok) throw new Error('sound.json ' + r.status); return r.json(); }); const [ix, raw] = await Promise.all([A.index, fetch(castleFile('sound/' + name + '.m4a')).then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer(); })]);
     const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext, b = await new Off(1, 1, 32000).decodeAudioData(raw), x = b.getChannelData(0); let z = 0; for (let i = 0, n = Math.floor(.4 * b.sampleRate); i < n; i++) if (Math.abs(x[i]) > Math.abs(x[z])) z = i;
     for (const [n, q] of Object.entries(ix[name])) A.got[n] = { n, b, at: z / b.sampleRate + q.s, d: q.d, m: q.m, a: q.a, z: q.b }; A.sets = null; return true;
   })().catch(e => { A.index = null; delete A.banks[name]; console.warn('castle sound:', e); return false; });
@@ -87,7 +87,7 @@ function castleBless() {
   const A = castleAudio; if (!A.desk || A.blessed || typeof Audio === 'undefined') return; A.blessed = true;
   for (const d of castleDecks(A.desk)) if (!d.piece) { d.el.src = CASTLE_SILENCE; Promise.resolve(d.el.play()).catch(() => { if (!d.piece) A.blessed = false; }); }
 }
-const castleFetchPiece = name => fetch(castleAudio.base + 'kyoku/' + name + '.m4a').then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.blob(); });
+const castleFetchPiece = name => fetch(castleFile('sound/kyoku/' + name + '.m4a')).then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.blob(); });
 /** Put a piece on the stand. t0 is when it began to sound, 0 until then; show: it belongs to the scroll or the play that is on, and ends with it. When its file cannot be had, the town goes on without music for a while */
 function castlePerform(D, name, { scene = name, from = 0, blob = castleFetchPiece(name) } = {}) {
   const A = castleAudio, d = castleDecks(D).find(q => !q.piece) || D.decks.find(q => q.piece.over) || D.decks[0]; if (d.piece) castleClearDeck(d); const P = d.piece = { name, scene, show: A.theme, deck: d, t0: 0, over: false }, mine = () => d.piece === P && !P.over;
@@ -209,9 +209,9 @@ function castleConduct() {
 }
 /** the listener asked for something else */
 function castleNextPlease() { const A = castleAudio; if (!A.desk) return; if (A.piece) castleFadePiece(A.desk, A.piece, 1.2); A.piece = A.kept = null; castleHayashiEnd(A.ctx.currentTime); A.rest = A.ctx.currentTime + .9; }
-/** what is on the stand now, for the small sound box */
+/** what is on the stand now, for the menu */
 function castleNowPlaying() { const A = castleAudio, P = A.piece; return P && P.t0 ? { ...CASTLE_SCORES[P.name], name: P.name } : A.on && A.ctx && A.ctx.currentTime - A.hayashi < CASTLE_HAYASHI.secs ? { ja: '祭りのお囃子', name: 'hayashi' } : null; }
-function castleTellPiece() { const n = castleNowPlaying(); if (n && 'mediaSession' in navigator && typeof MediaMetadata === 'function') { navigator.mediaSession.metadata = new MediaMetadata({ title: n.ja, artist: '城下町' }); navigator.mediaSession.setActionHandler('nexttrack', castleNextPlease); } const V = typeof castleView === 'object' && castleView; if (V && V.pop === 'sound' && typeof castlePop === 'function') { castlePop(''); castlePop('sound'); } }
+function castleTellPiece() { const n = castleNowPlaying(); if (n && 'mediaSession' in navigator && typeof MediaMetadata === 'function') { navigator.mediaSession.metadata = new MediaMetadata({ title: n.ja, artist: '城下町' }); navigator.mediaSession.setActionHandler('nexttrack', castleNextPlease); } if (typeof castleShowPiece === 'function') castleShowPiece(); }
 /** a house that has a sound of its own: [layer, loudness, how clear] */
 const CASTLE_ROOM_AIR = { shibai: ['ichi', .26, 5200], yuya: ['kawa', .20, 3000], yado: ['ichi', .07, 1500], toba: ['ichi', .06, 1300], sakagura: ['kawa', .07, 1400] };
 /** the street goes quiet behind a wall; 'top' is the open gallery of a tower, '' the open air */
@@ -288,6 +288,10 @@ const CASTLE_EFFECTS = {
   /** gone, and there: a breath of wind and one small drum */
   /* a hawk leaves the arm: two or three beats of broad wings, then her voice once, higher and shorter than a kite's */
   taka(D, t, o, S) { [0, .24, .47].forEach((u, i) => castleHiss(D, S(-.1 + .2 * i, .12), t + u, { d: .20, f: 300, g: 900, q: .6, v: .20 - .045 * i, a: .05 })); castleHit(D, S(.15, .5), Math.random() < .5 ? 'tobi1' : 'tobi2', t + .62, .30, { rate: 1.16, secs: 1.25 }); },
+  /** the blade: wind as it is drawn across, and steel that rings on after it */
+  tachi(D, t, o, S) { const u = t + .15; castleHiss(D, S(-.5, .2), t, { d: .20, f: 900, g: 6200, q: .8, v: .26, a: .12 }); castleHiss(D, S(.3, .3), u, { d: .34, f: 5200, g: 1400, q: .7, v: .16, a: .004 }); castleStrike(D, S(.1, .6), u, 1864.7, .07, [[1, 1, 1.5], [1.51, .6, 1.1], [2.62, .35, .7], [4.1, .2, .3]]); castleHit(D, S(0, .4), 'don1', u, o.hard ? .78 : .56, { rate: .80 }); castleHit(D, S(.05, .5), 'don2', u + .02, o.hard ? .50 : .30, { rate: .72 }); if (o.hard) castleHit(D, S(-.2, .8), 'kane2', u + .03, .16, { rate: .75 }); },
+  /** something very large that was not there a moment ago: a breath from under the ground, and a drum one feels more than hears */
+  ayakashi(D, t, o, S) { castleHiss(D, S(0, .6), t, { d: 2.6, f: 150, g: 90, q: 1.2, v: .34, a: .9, beat: 2.3, slow: 1.6 }); castleHiss(D, S(-.3, .7), t + .4, { d: 2.0, f: 620, g: 240, q: .8, v: .07, a: .8 }); castleHit(D, S(0, .6), 'don1', t + .25, .40, { rate: .58 }); castleHit(D, S(.1, .7), 'don1', t + 1.35, .52, { rate: .52 }); castleHit(D, S(.3, .9), 'kane2', t + 1.4, .08, { rate: .5 }); },
   tobu(D, t, o, S) { castleHiss(D, S(-.2, .3), t, { d: .42, f: 420, g: 1500, q: .7, v: .16, a: .16 }); castleHit(D, S(.1, .45), 'don2', t + .30, .30, { rate: 1.18 }); castleHit(D, S(.1, .5), 'suzu1', t + .34, .08); },
   /** a sliding door: the rattle along its groove, then wood on wood */
   to(D, t, o, S) { const s = S(.05, .22); castleHiss(D, s, t, { d: .36, f: 380, g: 900, v: .13, a: .05, beat: 36, slow: 21 }); castleHit(D, s, 'ni', t + .33, .26, { rate: 1.45, cut: 900 }); castleHit(D, s, 'wood2', t + .345, .10, { rate: .72 }); },
@@ -341,7 +345,7 @@ function castleOpenDesk() {
 }
 /** a fader stands at .7 until it is moved, and there it changes nothing */
 const castleLoud = v => Math.pow(Math.min(1, Math.max(0, Number(v ?? .7) || 0)) / .7, 1.5);
-function castleSetVolume(ct) { const A = castleAudio, D = A.desk; A.vol = ct.soundOn ? castleLoud(ct.volume) * .88 : 0; if (D) { const to = (g, v) => g.gain.setTargetAtTime(v, A.ctx.currentTime, .08); to(D.master, A.vol); for (const [k, L] of Object.entries(D.faders)) for (const g of L) to(g, castleLoud(ct[k])); } if (A.on && A.vol > 0 && !A.timer) startCastleMusic(ct); }
+function castleSetVolume(ct) { const A = castleAudio, D = A.desk; A.vol = ct.soundOn ? castleLoud(ct.volume) * .88 : 0; if (D) { const to = (g, v) => g.gain.setTargetAtTime(v, A.ctx.currentTime, .08); to(D.master, A.still ? 0 : A.vol); for (const [k, L] of Object.entries(D.faders)) for (const g of L) to(g, castleLoud(ct[k])); } if (A.on && A.vol > 0 && !A.timer) startCastleMusic(ct); }
 async function startCastleMusic(ct) {
   const A = castleAudio; A.on = true; if (typeof window === 'undefined' || !(window.AudioContext || window.webkitAudioContext) || !ct.soundOn) return; castleOpenDesk(); const going = A.timer; A.timer ||= setInterval(castleConduct, 250); castleSetVolume(ct); A.ctx.resume().catch(() => {}); castleBless(); if (going) return; A.rest = A.ctx.currentTime + 1.2; A.want = ''; A.hayashi = Math.max(A.hayashi, A.ctx.currentTime + 60 - CASTLE_HAYASHI.every);
   if (!await castleBank('oto')) return; A.airReady = await castleBank('keshiki'); A.ready = await castleBank('gakki'); await castleBank('iwai');
@@ -349,6 +353,8 @@ async function startCastleMusic(ct) {
 function stopCastleMusic() {
   const A = castleAudio; A.on = false; A.theme = ''; A.room = ''; clearInterval(A.timer); A.timer = 0; if (!A.desk) return; const t = A.ctx.currentTime; if (A.piece) { castleKeepPlace(A.piece); castleFadePiece(A.desk, A.piece, .8); } A.piece = null; castleHayashiEnd(t); for (const n in A.loops) { const q = A.loops[n]; q.g.gain.setTargetAtTime(0, t, .2); setTimeout(() => { q.src.stop(); q.p.disconnect(); }, 1200); } A.loops = {}; A.calls = {}; if (A.street) { for (const q of A.street.seats.values()) { q.P.out.disconnect(); q.P.send.disconnect(); q.l.disconnect(); } A.street = null; A.desk.street.gain.setTargetAtTime(1, t, .1); } setTimeout(() => { if (!A.on) A.ctx.suspend(); }, 1600);
 }
+/** While somebody speaks into the microphone the town makes no sound at all: it would be on the recording, and the AI would take it for words */
+function castleShizuka(on) { const A = castleAudio; A.still = Boolean(on); if (A.desk) A.desk.master.gain.setTargetAtTime(A.still ? 0 : A.vol, A.ctx.currentTime, on ? .12 : .6); }
 /** 'emaki' while the picture scroll unrolls, '' to go back to the town */
 function castleTheme(name) { const A = castleAudio; A.theme = name || ''; A.want = ''; if (A.ctx) { castleHayashiEnd(A.ctx.currentTime); A.rest = Math.min(A.rest, A.ctx.currentTime + .6); } }
 /** Somebody speaks, in front of everything else, at the loudness of the town: a player (js/30) for the voice that is coming. A child's runs faster and higher */

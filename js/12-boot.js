@@ -20,6 +20,8 @@ function bootAppWithPayload(payload, passphrase = null) {
   state.ttsShadowMode = Boolean(saved && saved.ttsShadowMode);
   state.drillMicOn = (saved && typeof saved.drillMicOn === 'boolean') ? saved.drillMicOn : true;
   state.drillAid = drillAidOf(saved);
+  state.aiModel = aiModelOf(saved);
+  state.aiDeep = Boolean(saved && saved.aiDeep);
   state.vaultSyncedAt = (saved && saved.vaultSyncedAt) ? saved.vaultSyncedAt : 0;
 
   const hasNewerVault = Boolean(VAULT_UPDATED_AT && saved && VAULT_UPDATED_AT > (saved.vaultSyncedAt || 0));
@@ -52,11 +54,12 @@ function bootAppWithPayload(payload, passphrase = null) {
   applyTheme();
   loadAiChatSessions();
   loadVrHistory();
+  let townMended = false; // a page on an older version had saved less than was known here
   if (typeof sanitizeCastleTownState === 'function' && typeof createDefaultCastleTownState === 'function') {
-    state.castleTown = (saved && saved.castleTown)
-      ? sanitizeCastleTownState(saved.castleTown)
-      : createDefaultCastleTownState(state.stories, state.mastery, vrHistory);
-    if (!state.castleTown) state.castleTown = createDefaultCastleTownState(state.stories, state.mastery, vrHistory);
+    const town = (saved && saved.castleTown) ? castleReceive(saved.castleTown, loadTownCopy()) : null;
+    townMended = Boolean(town && town.more);
+    state.castleTown = null;
+    castleAdopt(town && town.town || createDefaultCastleTownState(state.stories, state.mastery, vrHistory));
     if (typeof updateCastleHeaderBadge === 'function') updateCastleHeaderBadge();
   }
   if (!appBooted) {
@@ -72,7 +75,7 @@ function bootAppWithPayload(payload, passphrase = null) {
     // P0-3 FIX: If first sync (rev === 0) on a device with pre-existing local state, mark dirty so we merge instead of silently overwriting!
     syncMeta = loadSyncMeta();
     const hasPreExistingLocal = Boolean(saved) || aiChatSessions.length > 0 || vrHistory.length > 0;
-    if ((syncMeta.rev || 0) === 0 && hasPreExistingLocal && !syncMeta.dirty) {
+    if (((syncMeta.rev || 0) === 0 && hasPreExistingLocal || townMended) && !syncMeta.dirty) {
       syncMeta.dirty = true;
       saveSyncMeta();
     }

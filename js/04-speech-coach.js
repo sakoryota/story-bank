@@ -170,6 +170,7 @@ function syncRecordingBarsAndPanels() {
   if (state.drawerStoryId && state.drawerTab === 'memorize') renderDrawerSpeechCoach();
   if (state.view === 'practice' && state.practiceMode === 'drill' && state.drillPhase === 'reveal') renderDrillSpeechCoach();
   if (state.view === 'practice' && state.practiceMode === 'tmay') renderTmaySpeechCoach();
+  if (typeof castleKataSync === 'function') castleKataSync();
 }
 
 async function startSpeechRecording(mode, story, targetLp, question = '') {
@@ -199,7 +200,7 @@ async function startSpeechRecording(mode, story, targetLp, question = '') {
     }
     const appLocked = document.getElementById('app-shell').classList.contains('hidden');
     const drawerMismatch = mode === 'drawer' && state.drawerStoryId !== storyId;
-    const drillMismatch = mode === 'drill' && (state.view !== 'practice' || state.practiceMode !== 'drill');
+    const drillMismatch = mode === 'drill' && !drillOnStage();
     const tmayMismatch = mode === 'tmay' && (state.view !== 'practice' || state.practiceMode !== 'tmay');
     if (mySession !== speechCoach.sessionId || appLocked || drawerMismatch || drillMismatch || tmayMismatch) {
       if (micHandle) micHandle.cleanup();
@@ -264,7 +265,7 @@ async function startSpeechRecording(mode, story, targetLp, question = '') {
     speechCoach.timerId = setInterval(() => {
       if (!speechCoach.recording || mySession !== speechCoach.sessionId) return;
       speechCoach.elapsedSec = Math.floor((Date.now() - speechCoach.startMs) / 1000);
-      if (speechCoach.elapsedSec >= 180) {
+      if (speechCoach.elapsedSec >= SPEECH_MOST) {
         stopAndEvaluateRecording();
         return;
       }
@@ -294,7 +295,7 @@ function cancelSpeechRecording(silent = false) {
     }
   }
   cleanupRecorderStream();
-  if (mode === 'drill' && state.view === 'practice' && state.practiceMode === 'drill' && state.drillPhase === 'speak') {
+  if (mode === 'drill' && drillOnStage() && state.drillPhase === 'speak') {
     stopPacer();
     state.drillPhase = 'prompt';
     state.pacerElapsed = 0;
@@ -420,7 +421,7 @@ function payForTake(take, quiet = false) {
   if (take.promptId) noteDrillAnswer(take.promptId, 'voice');
   if (typeof awardCastlePractice !== 'function') return 0;
   const story = take.mode === 'tmay' ? null : getStoryById(take.storyId);
-  return awardCastlePractice('spoken', { storyId: story ? story.id : '', storyTitle: story ? story.title : 'TMAY', secs: take.voice, quiet }).totalGain;
+  return awardCastlePractice('spoken', { storyId: story ? story.id : '', storyTitle: story ? story.title : 'TMAY', secs: take.voice, length: take.durationSec, quiet }).totalGain;
 }
 
 /** A whisper has no pitch to know a voice by, but what the AI wrote down of it has words */
@@ -738,6 +739,11 @@ function renderDrawerSpeechCoach() {
   if (!story) return;
   renderSpeechCoachInto('drawer-speech-coach', story, 'drawer', state.drawerActiveLp || (story.lps[0] && story.lps[0].lp) || '');
 }
+
+/** nobody is recorded for longer than this, in seconds */
+const SPEECH_MOST = 180;
+/** the blind drill is in front of one: on its own screen, or in the town, before whoever asked for the story (js/39) */
+function drillOnStage() { return state.practiceMode === 'drill' && (state.view === 'practice' || (state.view === 'castle' && typeof castleTelling === 'function' && castleTelling())); }
 
 function getActiveDrillStory() {
   const prompt = getPromptById(state.currentPromptId);

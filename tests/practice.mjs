@@ -7,10 +7,10 @@ import { read, tally, loadCastle, paperPage } from './castle-load.mjs';
 import { practiceRoom, answer, until, SCORE } from './busy.mjs';
 
 // ---- what a microphone may hear, eight thousand samples a second. Every one of these goes on for the time it is given
-const RATE = 8000, make = (secs, f) => Float32Array.from({ length: Math.round(secs * RATE) }, (_, i) => f(i / RATE, i)), hiss = a => (Math.random() * 2 - 1) * a, join = (...parts) => { const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+export const RATE = 8000, make = (secs, f) => Float32Array.from({ length: Math.round(secs * RATE) }, (_, i) => f(i / RATE, i)), hiss = a => (Math.random() * 2 - 1) * a, join = (...parts) => { const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
 /** somebody talking: vowels of a hundred and twenty hertz, four syllables a second, a breath every two seconds */
-const talk = (secs, loud = .1) => make(secs, t => { const beat = Math.max(0, Math.sin(t * 25.1)) ** .5 * (t % 2 < 1.7 ? 1 : 0); let v = 0; for (let h = 1; h < 14; h++) v += Math.sin(6.2832 * 120 * h * t) / h * (h === 5 || h === 9 ? 2 : 1); return v * beat * loud * .5 + hiss(.002); });
-const whisper = secs => make(secs, t => hiss(.08) * Math.max(0, Math.sin(t * 25.1)) * (t % 2 < 1.7 ? 1 : 0) + hiss(.001)), still = secs => make(secs, () => hiss(.002)), fan = secs => make(secs, t => Math.sin(6.2832 * 120 * t) * .03 + hiss(.01));
+export const talk = (secs, loud = .1) => make(secs, t => { const beat = Math.max(0, Math.sin(t * 25.1)) ** .5 * (t % 2 < 1.7 ? 1 : 0); let v = 0; for (let h = 1; h < 14; h++) v += Math.sin(6.2832 * 120 * h * t) / h * (h === 5 || h === 9 ? 2 : 1); return v * beat * loud * .5 + hiss(.002); });
+export const whisper = secs => make(secs, t => hiss(.08) * Math.max(0, Math.sin(t * 25.1)) * (t % 2 < 1.7 ? 1 : 0) + hiss(.001)), still = secs => make(secs, () => hiss(.002)), fan = secs => make(secs, t => Math.sin(6.2832 * 120 * t) * .03 + hiss(.01));
 const knocks = (secs, from = 1) => { const x = still(secs); for (let s = from; s < secs - 1; s += 1.7) for (let i = 0; i < 900; i++) x[Math.round(s * RATE) + i] += Math.exp(-i / 160) * hiss(.6) + Math.exp(-i / 200) * Math.sin(i / RATE * 6.2832 * 180) * .3; return x; };
 
 /** the practice screens, with a microphone that hears what it is told to. record(story, sound) speaks and presses stop */

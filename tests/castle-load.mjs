@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), JA = /[\u3040-\u30ff\u3400-\u9fff]/;
 export const read = p => fs.readFileSync(path.join(REPO, p), 'utf8');
 /** the town's scripts in the order the page loads them, and what is written in them */
-export const SCRIPTS = [...read('index.html').matchAll(/<script\b[^>]*\bsrc="\.\/js\/(\d+-castle-[\w-]+\.js)"/g)].map(m => m[1]), CODE = Object.fromEntries(SCRIPTS.map(f => [f, read('js/' + f)]));
+export const SCRIPTS = [...read('index.html').matchAll(/<script\b[^>]*\bsrc="\.\/js\/(\d+-castle-[\w-]+\.js)(?:\?v=\d+)?"/g)].map(m => m[1]), CODE = Object.fromEntries(SCRIPTS.map(f => [f, read('js/' + f)]));
 /** the names of what a script puts within reach of all the others */
 export const namesIn = src => [...src.matchAll(/^(?:async )?function\*? (\w+)|^(?:const|let|class) (\w+)/gm)].map(m => m[1] || m[2]);
 
@@ -27,7 +27,7 @@ export function paperPage() {
 /** page: what of a browser there is, over the nothing there is otherwise. more: scripts of the site that are wanted as well, with the registry they sign up in */
 export function loadCastle(page = {}, more = []) {
   const src = [...more.length ? [/^const SB = \{[\s\S]*?^\};/m.exec(read('js/02-vault-state.js'))[0]] : [], ...SCRIPTS.map(f => CODE[f]), ...more.map(f => read('js/' + f))].join('\n'), names = [...new Set(namesIn(src))], helper = (f, n) => new RegExp(`^function ${n}\\([\\s\\S]*?^\\}`, 'm').exec(read('js/' + f))[0];
-  const ctx = vm.createContext({ state: { stories: [], mastery: {}, castleTown: null, view: 'castle' }, savePersisted() {}, console, Date, Math, JSON, URL, performance, setTimeout, clearTimeout, setInterval, clearInterval, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, addEventListener() {}, matchMedia: () => ({ matches: true, addEventListener() {} }), innerWidth: 1280, innerHeight: 800, SB: nobody(), document: nobody(), navigator: nobody(), localStorage: nobody(), ...page });
+  const ctx = vm.createContext({ state: { stories: [], mastery: {}, castleTown: null, view: 'castle', drillAid: 'stuck', drillMicOn: true }, savePersisted() {}, console, Date, Math, JSON, URL, performance, setTimeout, clearTimeout, setInterval, clearInterval, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, addEventListener() {}, matchMedia: () => ({ matches: true, addEventListener() {} }), innerWidth: 1280, innerHeight: 800, SB: nobody(), document: nobody(), navigator: nobody(), localStorage: nobody(), ...page });
   ctx.window = ctx; vm.runInContext(`${helper('09-backup-shortcuts.js', 'stripProtoKeys')}\n${helper('02-vault-state.js', 'escapeHtml')}\n${src}\nthis.X = {${names.join(',')}}`, ctx, { filename: 'castle.js' });
   const X = ctx.X; ctx.onCastlePracticed = undefined;   // what the practice screen does with the good news belongs to the page
   ctx.state.stories = Array.from({ length: 14 }, (_, i) => ({ id: 'S' + (i + 1), title: 'Story ' + (i + 1), practiceHistory: [] }));

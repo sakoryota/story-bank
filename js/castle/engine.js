@@ -11,13 +11,16 @@ export const raw = (vertexShader, fragmentShader, uniforms, o = {}) => new THREE
 
 /** how much of the packed files has arrived; `tell` is called with the share, from 0 to 1 */
 export const haul = { got: 0, want: 0, tell: null };
+/** A file of the town by its address, with what the file holds in it (js/36-castle-files.js). Every file is asked for through this, or a browser that has kept the one of the release before gives that to us */
+export const file = url => { const n = url.split('/assets/castle/')[1], v = typeof CASTLE_FILES === 'undefined' ? '' : CASTLE_FILES[n]; return fetch(v ? url + '?v=' + v : url).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r; }); };
+export const json = url => file(url).then(r => r.json());
 export async function gunzip(url) {
-  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
+  const r = await file(url);
   haul.want += +r.headers.get('content-length') || 0; const count = new TransformStream({ transform(c, out) { haul.got += c.byteLength; haul.tell?.(Math.min(1, haul.got / Math.max(haul.want, 4e7))); out.enqueue(c); } });      // before the largest answers, its size is a guess
   return new Response(r.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 export async function pixels(url, w, h) {
-  const b = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const b = await createImageBitmap(await (await file(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const c = new OffscreenCanvas(w || b.width, h || b.height), g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(b, 0, 0, c.width, c.height); b.close(); return g.getImageData(0, 0, c.width, c.height);
 }
