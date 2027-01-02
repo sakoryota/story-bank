@@ -1,6 +1,6 @@
 // Do the words fit? Every page of the town, everything that can be asked of anybody in it, every question about a story, the telling and all that can come of it, the meeting, and the seven roads, in three languages and on six sizes of screen. It names letters that are cut, that lie on other letters or stand out of their button, words that go on in the next line, and buttons that lie on each other. Nothing is drawn of the town, so it needs no graphics card. One size in one language takes about 45 seconds.
 //   node tools/castle/fits.mjs [1440x820,390x844] [ja,both,en] [town]
-// PAGE=toi looks at one kind of page only: sky walk place michi:mikoshi cho:mikoshi play herald talk guest toi kata yo kai tabi, or a tab such as fushin/kinds.
+// PAGE=toi looks at one kind of page only: sky new walk place michi:mikoshi cho:mikoshi play herald talk guest toi kata yo kai tabi, or a tab such as fushin/kinds.
 // SHOT=file.jpg PAGE='kata score 2' keeps a picture of one page, by the name it is listed under (the first size and language).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -60,6 +60,16 @@ async function pages(only, stay, out, been) {
     const L = re => Object.entries(books).filter(([k]) => re.test(k)).flatMap(([k, A]) => A.filter(t => !/\{/.test(t) && /[ぁ-ん]/.test(t)).map(t => [k, t])), sky = Object.values(CASTLE_MEISHO).map(m => ['meisho', m[2], m[3]]).concat(Object.values(CASTLE_BUILDINGS).flatMap(d => d.names.map(n => ['tatemono', n, d.desc])), [['', '城下に活気がみちる', '12話の稽古　金 +1,240'], ['', 'ようこそ、城下へ', '声に出して一話語ると、町が育つ'], ['', '鶴が舞い、城に虹がかかった', '町じゅうの評判　金 +1,200']]);
     const line = async (page, at, said) => { for (const [k, t, sub = ''] of said) { if (only && only !== page) return; castleCaption(t, sub, 9e5, at); await nap(0); await nap(0); for (const f of faults(root)) { const id = page + f.slice(0, 2).join() + f[2].split(' × ').sort().join(); if (!seen.has(id)) { seen.add(id); out.push([page + ' ' + (at || 'middle') + (k ? ' [' + k + ']' : ''), ...f]); } } } castleCaptionOff(); };
     ct.asked = null; renderCastleHud(true); if (await see('sky', root)) return out; await line('sky', '', sky); await line('sky', 'low', [['', '「白波」、酒田へ船出', '3話で戻る'], ['', '旗を押して、建てる物をえらぶ', '20か所の空き地']]);
+    /* the names over houses that have just been built, wherever on the picture a house may stand */
+    if (!only || only === 'new') {
+      const box = castleEl('castle-new'), W = innerWidth, H = innerHeight, N = [...new Set(Object.values(CASTLE_MODEL_NAMES))].sort((a, b) => castleEn(b).length + b.length - castleEn(a).length - a.length); let put = 0;
+      V.world = { E: { time: 1 }, walk: null, w: W, h: H, project: (x, y, z) => ({ x, y: z, d: 99, ok: true, front: true }) };
+      for (let k = 0; k < 12; k++) {
+        const L = []; for (let y = 24 + k % 4 * 12; y < H; y += 48) for (let x = 30 + (k * 53 + y * 3) % 170; x < W; x += 170) L.push([x, y]);
+        box.innerHTML = L.map((q, i) => `<span class="ct-newtag">${N[i % (k < 6 ? 4 : N.length)]}</span>`).join(''); await nap(0); await nap(0); V.fresh = L.map(([x, z], i) => ({ el: box.children[i], x, y: 0, z, t: 0, rung: 1 })); V.freshEnd = 9; V.writ = null; castlePlaceNew(); put += box.querySelectorAll('.is-on').length; if (await see('new', root)) return out;
+      }
+      if (W > 760 && H > 600 && put < 24) out.push(['new', 'error', 'box', 'only ' + put + ' names were shown']); box.innerHTML = ''; V.fresh = []; V.writ = null; V.world = real;
+    }
     for (const k of Object.keys(CASTLE_DOGU)) ct.dogu[k] = CASTLE_DOGU[k].from.length; V.world = { walk: {}, lamp: { on: false }, hawk: { on: false }, shows: {}, people: {} }; root.classList.add('has-walk'); castleEl('castle-walk').hidden = false; castleEl('castle-tana').dataset.t = ''; castleShelf(); V.world = real; castleEl('castle-keys').classList.remove('is-gone'); castleEl('castle-keys').innerHTML = castleKeysHtml('walk');
     const acts = [...Object.values(CASTLE_REACH), ...Object.values(CASTLE_CAST).map(c => c[0] + 'に話しかける'), ...Object.values(CASTLE_VISITORS).map(v => v.who + 'に話しかける')].filter(t => typeof t === 'string'), act = castleEl('castle-act'); act.hidden = false;
     for (const t of acts) { if (only && only !== 'walk') break; act.querySelector('span').textContent = t; await nap(0); await nap(0); for (const f of faults(root)) { const id = 'walk' + f.slice(0, 3).join(); if (!seen.has(id)) { seen.add(id); out.push(['walk', ...f]); } } } if (stay && only === 'walk') return out;
