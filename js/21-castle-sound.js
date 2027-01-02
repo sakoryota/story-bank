@@ -7,13 +7,18 @@
 /** every piece is a file in assets/castle/sound/kyoku/. old: a tune that was there before us. from: where it begins under the picture scroll, in seconds */
 const CASTLE_SCORES = {
   emaki: { ja: '城下絵巻', from: 85.5 }, asa: { ja: '朝の庭' }, hiru: { ja: '町づくり' }, ichi: { ja: '市のにぎわい' }, sato: { ja: '里の風' }, yu: { ja: '夕映え' }, yoru: { ja: '月の庭' }, minato: { ja: '船出' }, shiro: { ja: '天守' }, nanban: { ja: '南蛮の風' },
-  tojin: { ja: '茉莉花', old: 1 }, korai: { ja: 'アリラン', old: 1 }, haru: { ja: 'さくらさくら', old: 1 }, natsu: { ja: 'お江戸日本橋', old: 1 }, aki: { ja: 'うさぎ', old: 1 }, fuyu: { ja: '雪あかり' }, komori: { ja: '江戸子守唄', old: 1 }
+  tojin: { ja: '茉莉花', old: 1 }, korai: { ja: 'アリラン', old: 1 }, haru: { ja: 'さくらさくら', old: 1 }, natsu: { ja: 'お江戸日本橋', old: 1 }, aki: { ja: 'うさぎ', old: 1 }, fuyu: { ja: '雪あかり' }, komori: { ja: '江戸子守唄', old: 1 },
+  tsuchi: { ja: '槌の音' }, kawakaze: { ja: '川風' }, tabiji: { ja: '旅路' }, yomichi: { ja: '夜道' }, takibi: { ja: '火のそば' }, chaya: { ja: '峠の茶屋' }, miya: { ja: '言霊の宮' }
 };
 /** what each place and hour has on its stand. '*' is the tune of the season, '~' whatever the hour would play. The day grows with the town: a list for each castleGrowLevel, from fields to a full market */
 const CASTLE_PROGRAM = {
-  asa: ['asa', '*'], hiru: [['sato', '*', 'hiru'], ['hiru', '*', 'sato'], ['hiru', 'ichi', '*', 'emaki'], ['ichi', 'hiru', '*', 'emaki']], yu: ['yu', '*'], yoru: ['yoru', 'komori', '*'],
+  asa: ['asa', '*', 'kawakaze'], hiru: [['sato', '*', 'kawakaze', 'hiru'], ['hiru', 'kawakaze', '*', 'tsuchi', 'sato'], ['hiru', 'tsuchi', '*', 'ichi', 'kawakaze', 'emaki'], ['ichi', 'kawakaze', '*', 'tsuchi', 'hiru', 'emaki']], yu: ['yu', '*'], yoru: ['yoru', 'komori', '*'],
   sato: ['sato', '~'], minato: ['minato', '~'], shiro: ['shiro', '~', 'emaki'], nanban: ['nanban', '~'], tojin: ['tojin', '~'], korai: ['korai', '~'], emaki: ['emaki'], matsuri: ['ichi', 'natsu', 'hiru']
 };
+/** The stands away from the town: the road by day and by night, the fire and the tea house on the way, the shrine in the mountains, daybreak. The first piece of each belongs to the place and is what one hears on coming there; it does not wait for the town to finish */
+const CASTLE_AFIELD = { tabi: ['tabiji', 'minato'], yomichi: ['yomichi', 'yoru'], takibi: ['takibi', 'komori'], chaya: ['chaya', 'sato'], miya: ['miya', 'yoru'], yoake: ['asa'] };
+/** and the houses in the town where one sits down and is at peace: after a moment inside they have a piece of their own, and the street goes on with its own afterwards */
+const CASTLE_RESTS = { cha: 'chaya', kashi: 'chaya', yado: 'takibi', minka: 'takibi', tera: 'miya', jinja: 'miya' };
 
 const castleDice = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 
@@ -131,6 +136,15 @@ function castleCalls(e) {
   const smith = site(['teppo']); if (smith && day > .4 && reach(smith, 170) > .12) L.push(['tsuchi', 26, .05 + .16 * reach(smith, 130), side(smith), .5]); const shrine = site(['jinja']); if (shrine && day > .3 && reach(shrine, 120) > .3) L.push(['suzu', 38, .10 * reach(shrine, 120), side(shrine), .5]); if (sea > .35 && e.dist < 420) L.push(['kishi', 19, .12 * sea, null, .3]);
   const herd = site(['maki']); if (herd && day > .2 && reach(herd, 120) > .25) L.push(['inanaki', 41, .16 * reach(herd, 120), side(herd), .5]); const court = site(['kuge']); if (court && reach(court, 90) > .3) L.push(['koto', 47, .15 * reach(court, 90), side(court), .7]); return L;
 }
+/** where the town ends for somebody on foot, in metres beyond its last houses */
+const castleBeyond = (x, z) => Math.max(Math.abs(x) - 780, -720 - z);
+/** the stand away from the town that one is at, or ''. now: seconds on the clock of the music */
+function castleAfield(e, now) {
+  const A = castleAudio, V = typeof castleView === 'object' && castleView, s = V && V.world && V.world.walk, M = s && V.michi; let k = ''; if (s && !s.boat) {
+    const ct = ensureCastleTownState(), road = (M ? (ct.michi[M.k] || {}).at > 3 : e.night > .5) ? 'yomichi' : 'tabi' /* on a journey the night begins at the fire */, holy = V.world.holy(s.x, s.z); if (!A.room) A.inAt = 0; else if (!A.inAt || A.inRoom !== A.room) { A.inAt = now; A.inRoom = A.room; }
+    if (M) k = M.over ? 'yoake' : M.camp ? (ct.chaya[M.k] ? 'chaya' : 'takibi') : road; else if (A.room) k = CASTLE_RESTS[A.room] && (A.field === CASTLE_RESTS[A.room] || A.hop || now - A.inAt > 4) ? CASTLE_RESTS[A.room] : ''; else if (holy && !(e.festival && /^(yashiro|sando)$/.test(holy))) k = 'miya' /* before any god and before the great pagoda it is quiet; only the feast of the town has its own drums there */; else if (!holy && (castleMichiBy(s.x, s.z) || castleBeyond(s.x, s.z) > (/^(tabi|yomichi)$/.test(A.field) ? -60 : 0))) k = road;
+  } return A.field = k;
+}
 /** which stand of music fits what is on screen */
 function castleScene(e, theme) {
   if (theme) return theme; if (!e) return 'hiru'; const h = e.hour, time = h >= 4.7 && h < 9 ? 'asa' : h >= 9 && h < 15.8 ? 'hiru' : h >= 15.8 && h < 18.9 ? 'yu' : 'yoru'; if (e.festival && (e.night > .3 || h > 16)) return 'matsuri'; if (e.port) return 'minato';
@@ -159,6 +173,10 @@ const CASTLE_BAND = {
   kasa: { v: .75, r: 9, loud: 1, play(D, P, n, t) { const b = n & 15; castleHit(D, P.small, n & 1 ? 'shime2' : 'shime1', t, [.30, .12, .18, .12, .26, .12, .18, .20][b & 7]); if (!(b & 3)) castleHit(D, P.drum, 'oke1', t, b ? .20 : .34); if (b > 13) for (const q of [.125, .25, .375]) castleHit(D, P.small, 'shime2', t + q, .08 + .06 * (b - 13)); castleHiss(D, P.small, t, { d: .54, f: 1500, g: 1750, q: 1.1, v: .022, a: .12, beat: 10.8 }); } },
   houka: { v: .7, r: 8, loud: 1, play(D, P, n, t) { if (!(n & 7)) castleTune(D, P, (n >> 3) % 3 ? 'tama' : 'mari', t, .46); for (let k = Math.ceil(n / .52 - .9), q; (q = .26 * (k + .9) - n / 2) < .5; k++) castleHit(D, P.small, 'ni', t + q, .07, { rate: 1.5 + .1 * (k % 3), cut: 1300 }); } },   // five balls: one lands in the hand every 1.30 / 5 s
   saru: { v: .7, r: 8, loud: 1, play(D, P, n, t) { const b = n & 15; castleHit(D, P.small, n & 1 ? 'shime2' : 'shime1', t, [.30, .10, .20, .16, .28, .10, .14, .22][b & 7], { rate: 1.12 }); if (b > 11 && b < 15) for (const q of [.125, .25, .375]) castleHit(D, P.small, 'shime2', t + q, .05 + .04 * (b - 11), { rate: 1.12 }); if (b === 15) castleHit(D, P.drum, 'oke1', t + .1, .42); } },   // it has turned right round by then, every eight seconds
+  /** the band of a procession: a slow march on the great drum, the small one between, and the two flutes over it */
+  gyo: { v: 1.05, r: 13, loud: 1, play(D, P, n, t) { const b = n & 7; if (b === 0 || b === 3 || b === 4) castleHit(D, P.drum, b ? 'don2' : 'don1', t, b === 3 ? .26 : .50); castleHit(D, P.small, b & 1 ? 'oke2' : 'oke1', t, [.34, .12, .22, .10, .30, .12, .24, .18][b]); if (b === 7) for (const q of [.125, .25, .375]) castleHit(D, P.small, 'shime2', t + q, .10 + .10 * q); if (!(b & 3)) castleHit(D, P.bell, 'chin', t, b ? .05 : .08); if (!b) castleTune(D, P, ['agari', 'mai', 'okuri', 'mai'][(n >> 3) & 3], t, .56); } },
+  /** a mill among the fields: water on the boards of the wheel, two of them in a second, and the pestle that falls indoors */
+  suisha: { v: .8, r: 7, play(D, P, n, t) { castleHiss(D, P.small, t, { d: 1, f: 1150 + 300 * Math.random(), g: 900, q: .45, v: .13, a: .34 }); castleHiss(D, P.small, t + .1, { d: .28, f: 1900, g: 620, q: .9, v: .18, a: .016 }); if (n % 3 === 1) castleHit(D, P.drum, 'don2', t + .32, .19, { rate: .7, cut: 380 }); if (n % 7 === 2) castleHit(D, P.small, 'kishi', t + .05, .07, { rate: .72, cut: 1300, secs: .4 }); } },
   ame: { v: .55, r: 7, play(D, P, n, t) { if (n % 20 === 3) castleTune(D, P, 'ame', t, .62); } },
   yomi: { v: .6, r: 6, play(D, P, n, t) { const b = n % 11; if (b === 2) for (const q of [0, .17]) castleHit(D, P.small, 'wood2', t + q, .22, { rate: .94 }); if (b === 6) castleHit(D, P.small, 'kami1', t, .26, { rate: .9 }); } },
   biwa: { v: .85, r: 6, loud: 1, play(D, P, n, t) { const b = n & 15; if (!(b & 1) && b < 10) castlePluck(D, P, t, { m: CASTLE_BIWA[(n >> 4) & 3][b >> 1], v: b ? .52 : .74, low: true, d: 3.2, vib: b === 8 }); } },
@@ -166,11 +184,16 @@ const CASTLE_BAND = {
   yatai_b: { v: .7, r: 2.4, play(D, P, n, t) { castleHiss(D, P.small, t, { d: .95, f: 2100, g: 2500, q: 2.4, v: .24, a: .3, beat: 6 }); } },
   yatai_c: { v: .9, r: 2.4, play(D, P, n, t) { castleHiss(D, P.small, t, { d: .9, f: 330 + 90 * Math.random(), g: 420, q: 3.2, v: .62, a: .2, beat: 8.5, slow: 6.5 }); } }
 };
+/** the water mills, looked up again when the town has changed, each as far away as its wheel is */
+function castleMills(w) {
+  const A = castleAudio, T = w.town, c = w.E.cam.position; if (A.millsOf !== T.now) { A.millsOf = T.now; A.mills = [...T.items.values()].filter(i => i.m === 'suisha' && i.g === 1).map((i, n) => ({ kind: 'suisha', k: 'suisha' + n, cast: [i], seed: n * .37 % 1, x: i.x + 5.76 * Math.cos(i.rot || 0), y: i.y + 1, z: i.z - 5.76 * Math.sin(i.rot || 0) })); }
+  return A.mills.map(s => [Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z), s]);
+}
 /** give everybody who performs near by a seat of their own, and hand them the next moments. The kick of a ball is told by the ball */
 function castleStreet(D, now) {
   const A = castleAudio, w = typeof castleView === 'object' && castleView.world, B = A.street ||= { seats: new Map(), next: 0 }; if (!w || !A.ready || !w.lastT || document.hidden) return; const T = w.E.time + Math.min(.1, (performance.now() - w.lastT) / 1000), room = A.room || '', shut = room && room !== 'top' && !A.open, p = w.E.cam.position, a = w.c.yaw * Math.PI / 180;
   if (Math.abs(B.next / 2 - T) > 2) B.next = Math.ceil(T * 2); const till = Math.floor((T + .8) * 2), here = new Set(); let loud = 0;
-  for (const [d, s] of castleView.replay ? [] : w.shows.near) {
+  for (const [d, s] of castleView.replay ? [] : [...w.gyo.heard(), ...castleMills(w), ...w.shows.near]) {
     const M = s.kind === 'mari' ? { v: .5, r: 7 } : CASTLE_BAND[s.kind === 'yatai' ? s.m : s.kind]; if (!M || s.kind !== 'mari' && !(s.cast && s.cast.length)) continue; const g = M.v / (1 + (d / M.r) ** 2) * (shut ? .22 : room && room !== 'top' ? .55 : 1) * (castleView.talk ? .5 : 1); if (g < .012 || here.size > 5) continue; here.add(s.k); if (M.loud) loud += g;
     let q = B.seats.get(s.k); if (!q) { const f = D.ctx.createBiquadFilter(), l = D.ctx.createStereoPanner(); f.type = 'lowpass'; f.Q.value = .2; f.frequency.value = 9000; f.connect(l); l.connect(D.air); q = { P: castleStage(D, f), f, l }; q.P.out.gain.value = q.P.send.gain.value = 0; B.seats.set(s.k, q); }
     const dx = s.x - p.x, dz = s.z - p.z, e = Math.hypot(dx, dz) || 1; for (const o of [q.P.out, q.P.send]) o.gain.setTargetAtTime(g, now, .15); q.l.pan.setTargetAtTime(Math.max(-.8, Math.min(.8, (dx * Math.cos(a) - dz * Math.sin(a)) / e * Math.min(1, e / 6))), now, .12); q.f.frequency.setTargetAtTime(shut ? 620 : Math.max(1800, 9000 - 90 * d), now, .2); q.gone = 0;
@@ -190,23 +213,25 @@ const castleHayashiDue = (e, now) => Boolean(e && e.festival && now - castleAudi
 const CASTLE_TURNS_KEY = 'castle_tunes';
 /** what is played next at a stand. The first piece of a day in the open town is its own theme */
 function castleNextPiece(e, scene) {
-  const A = castleAudio, grow = castleGrowLevel(e ? e.grow : 400), hour = castleScene(e ? { ...e, festival: false, port: false, dist: 2000, sea: false, z: 0 } : null, ''), season = ['haru', 'natsu', 'aki', 'fuyu'][Math.floor((e ? e.stage : 0) / 3)], day = castleDayKey(); if (!A.turn) try { A.turn = JSON.parse(localStorage.getItem(CASTLE_TURNS_KEY)); } catch (x) { /* a device that keeps nothing begins anew */ } if (!A.turn || typeof A.turn !== 'object') A.turn = {};
-  const take = k => { const P = CASTLE_PROGRAM[k] || CASTLE_PROGRAM.hiru, L = Array.isArray(P[0]) ? P[grow] : P, n = L[(A.turn[k] = (Number(A.turn[k] ?? -1) + 1) % 5040) % L.length]; return n === '~' ? take(hour) : n === '*' ? season : n; };
-  let n = ''; if (!A.theme && A.turn.day !== day && ['asa', 'hiru', 'yu'].includes(scene)) { A.turn.day = day; n = 'emaki'; } else { n = take(scene); if (n === A.turn.last) n = take(scene); } A.turn.last = n; try { localStorage.setItem(CASTLE_TURNS_KEY, JSON.stringify(A.turn)); } catch (x) { /* nor is this one kept */ } return n;
+  const A = castleAudio, own = CASTLE_AFIELD[scene], grow = castleGrowLevel(e ? e.grow : 400), hour = castleScene(e ? { ...e, festival: false, port: false, dist: 2000, sea: false, z: 0 } : null, ''), season = ['haru', 'natsu', 'aki', 'fuyu'][Math.floor((e ? e.stage : 0) / 3)], day = castleDayKey(); if (!A.turn) try { A.turn = JSON.parse(localStorage.getItem(CASTLE_TURNS_KEY)); } catch (x) { /* a device that keeps nothing begins anew */ } if (!A.turn || typeof A.turn !== 'object') A.turn = {};
+  const take = k => { const P = CASTLE_AFIELD[k] || CASTLE_PROGRAM[k] || CASTLE_PROGRAM.hiru, L = Array.isArray(P[0]) ? P[grow] : P, n = L[(A.turn[k] = (Number(A.turn[k] ?? -1) + 1) % 5040) % L.length]; return n === '~' ? take(hour) : n === '*' ? season : n; };
+  if (own && A.came !== scene) { A.came = scene; A.turn[scene] = -1; } else if (!own) A.came = ''; let n = ''; if (!A.theme && A.turn.day !== day && ['asa', 'hiru', 'yu'].includes(scene)) { A.turn.day = day; n = 'emaki'; } else { n = take(scene); if (n === A.turn.last) n = take(scene); } A.turn.last = n; try { localStorage.setItem(CASTLE_TURNS_KEY, JSON.stringify(A.turn)); } catch (x) { /* nor is this one kept */ } return n;
 }
 /** a piece that was cut short goes on from there, if one is back soon and in the same place */
-function castleKeepPlace(P) { const s = P.deck.el.currentTime || 0; if (P.t0 && !P.show) castleAudio.kept = { name: P.name, scene: P.scene, at: s, left: (P.deck.el.duration || 0) - s, when: Date.now() }; }
+function castleKeepPlace(P) { const s = P.deck.el.currentTime || 0; if (P.t0 && !P.show && !CASTLE_AFIELD[P.scene]) castleAudio.kept = { name: P.name, scene: P.scene, at: s, left: (P.deck.el.duration || 0) - s, when: Date.now() }; }
 function castleConduct() {
   const A = castleAudio, D = A.desk; if (!D || !A.on) return; const now = A.ctx.currentTime, e = castleEar(); if (e) e.hayashi = castleHayashi(now); castleAirTick(D, e, now); castleStreet(D, now); const w = typeof castleView === 'object' && castleView.world; if (w && w.fire && !w.fire.on) w.fire.on = castleBoom;
-  const want = castleScene(e, A.theme); if (want !== A.want) { A.want = want; A.since = now; } const P = A.piece;
+  const want = castleScene(e, A.theme || e && castleAfield(e, now)), far = CASTLE_AFIELD[want]; if (want !== A.want) { if (far) { castleHayashiEnd(now); if (!A.piece) A.rest = Math.min(A.rest, now + .8); } A.want = want; A.since = now; } const P = A.piece, hop = A.hop; A.hop = false;
   if (P) {
-    const show = A.theme || P.show; if (P.scene !== A.want && now - A.since > (show ? .1 : 8) && (show || P.t0 && now - P.t0 > 45)) { if (show) castleKeepPlace(P); castleFadePiece(D, P, show ? 1.4 : 4); A.piece = null; A.rest = now + (show ? .4 : 3); }
+    const show = A.theme || P.show, quick = show || far || CASTLE_AFIELD[P.scene]; if (P.scene !== A.want && (hop || now - A.since > (show ? .1 : quick ? 1.2 : 8) && (quick || P.t0 && now - P.t0 > 45))) { if (quick || hop) castleKeepPlace(P); castleFadePiece(D, P, hop ? 1.1 : show ? 1.4 : quick ? 2.6 : 4); A.piece = null; A.rest = now + (hop ? .6 : show ? .4 : quick ? 1 : 3); }
     else if (P.t0 && P.deck.el.ended) { castleClearDeck(P.deck); A.piece = null; A.rest = now + 5 + Math.random() * 7; }
   } else if (now > A.rest) {
-    if (!A.theme && castleHayashiDue(e, now)) { A.hayashi = now; A.rest = now + CASTLE_HAYASHI.secs; castleTellPiece(); return; }
-    const K = A.kept && A.kept.scene === A.want && A.kept.left > 25 && Date.now() - A.kept.when < 12e5 ? A.kept : null, name = K ? K.name : castleNextPiece(e, A.want); if (!A.theme) A.kept = null; A.piece = castlePerform(D, name, { scene: A.want, from: K ? Math.max(0, K.at - 1.5) : A.theme && CASTLE_SCORES[name].from || 0 });
+    if (!A.theme && !far && castleHayashiDue(e, now)) { A.hayashi = now; A.rest = now + CASTLE_HAYASHI.secs; castleTellPiece(); return; }
+    const K = A.kept && A.kept.scene === A.want && A.kept.left > 25 && Date.now() - A.kept.when < 12e5 ? A.kept : null, name = K ? K.name : castleNextPiece(e, A.want); if (!A.theme && !far) A.kept = null; A.piece = castlePerform(D, name, { scene: A.want, from: K ? Math.max(0, K.at - 1.5) : A.theme && CASTLE_SCORES[name].from || 0 });
   }
 }
+/** somebody has been set down elsewhere with eyes closed: the piece of the place that was left does not go on in the new one */
+function castleHop() { castleAudio.hop = true; }
 /** the listener asked for something else */
 function castleNextPlease() { const A = castleAudio; if (!A.desk) return; if (A.piece) castleFadePiece(A.desk, A.piece, 1.2); A.piece = A.kept = null; castleHayashiEnd(A.ctx.currentTime); A.rest = A.ctx.currentTime + .9; }
 /** what is on the stand now, for the menu */
@@ -238,7 +263,7 @@ const CASTLE_WOOD = [[1, 1, .075], [2.14, .45, .042], [3.92, .22, .022]], CASTLE
 /** made on the spot, with no recording to wait for: what a hand hears when it touches something */
 /** small phrases that hold their tongue while the orchestra has the word */
 const CASTLE_GIVE_WAY = new Set(['koto', 'kane', 'taiko', 'matsuri']);
-const CASTLE_AT_ONCE = new Set(['osu', 'erabu', 'kettei', 'dekita', 'dame', 'kin']);
+const CASTLE_AT_ONCE = new Set(['osu', 'erabu', 'kettei', 'dekita', 'dame', 'kin', 'oyogi']);
 /** a small phrase on the koto, only when its strings are loaded */
 function castleRun(D, t, ms, v, gap, o = {}) { if (!castleAudio.ready) return; const P = castleStage(D, D.fx); ms.forEach((m, i) => castlePluck(D, P, t + i * gap * (1 - .02 * i), { m, v: v * (.7 + .3 * i / ms.length), d: o.d || 1.6 })); setTimeout(() => { P.out.disconnect(); P.send.disconnect(); }, 7000); }
 const CASTLE_EFFECTS = {
@@ -260,6 +285,8 @@ const CASTLE_EFFECTS = {
   kin(D, t, o, S) { const L = [1760, 1975.5, 2349.3, 2637, 2960, 3520]; for (let i = 0; i < (o.n || 5); i++) castleStrike(D, S(-.55 + .1 * i, .36), t + (o.late || 0) + i * .062 + .02 * Math.random(), L[Math.min(5, Math.floor(i * .7 + 1.6 * Math.random()))], .020 + .012 * Math.random(), CASTLE_BELL); },
   tsuchi(D, t, o, S) { const n = o.soft ? 4 : 9; let u = t; for (let i = 0; i < n; i++) { castleHit(D, i & 1 ? S(-.3, .25) : S(.25, .25), 'tsuchi' + (1 + i * 2 % 5), u, (o.soft ? .20 : .34) * (.8 + .35 * Math.random()), { rate: (i & 1 ? 1.08 : .96) + .04 * Math.random() }); u += i & 1 ? .19 : .29; } if (!o.soft) castleHit(D, S(.45, .2), 'noko', t + .75, .15); },
   koto(D, t, o, S) { castleRun(D, t, [62, 64, 67, 69, 71, 74, 76, 81], .52, .062); castleHit(D, S(.2, .6), 'rin1', t + .5, .14, { rate: 1.0687 }); },
+  /** a fire catches: a breath of air, the first crackle, and one note, higher for each that burns already (js/44) */
+  tomoru(D, t, o, S) { const f = 440 * 2 ** (([62, 67, 69, 74, 79][o.i || 0] - 69) / 12); castleHiss(D, S(.05, .25), t, { d: .55, f: 320, g: 1500, q: .6, v: .085, a: .05 }); for (let i = 0; i < 5; i++) castleHiss(D, S(-.1 + .05 * i, .2), t + .18 + .11 * i + .05 * Math.random(), { d: .03, f: 2400 + 900 * Math.random(), q: 1.2, v: .05, a: .001 }); castleStrike(D, S(.1, .55), t + .06, f, .075, CASTLE_BELL); castleStrike(D, S(-.1, .5), t + .06, f / 2, .06, CASTLE_STRING); },
   fumi(D, t, o, S) { castleHit(D, S(.1, .1), 'kami' + (1 + Math.floor(Math.random() * 3)), t, .42, { rate: .95 + .1 * Math.random() }); },
   suzu(D, t, o, S) { castleHit(D, S(.15, .5), 'suzu', t, .24); castleHit(D, S(-.1, .6), 'rin1', t + .35, .20); },
   taiko(D, t, o, S) { const s = S(0, .45); castleHit(D, s, 'don1', t, .62); castleHit(D, s, 'don2', t + .44, .38); castleHit(D, s, 'don1', t + .62, .70); },
@@ -277,8 +304,41 @@ const CASTLE_EFFECTS = {
     castleHit(D, S(0, .5), 'don1', t + 4.7, .6); castleHit(D, S(.1, .6), 'kane2', t + 4.75, .26, { rate: .9654 }); castleRun(D, t + 4.9, [62, 66, 69, 74, 78, 81], .50, .075);
   },
   /** straw sandals on trodden earth: under the music, but there */
-  ashi(D, t, o, S) { if (o.wade) { const s = S(o.left ? -.14 : .14, .10), k = (o.run ? 1.35 : 1) * (.8 + .4 * Math.random()); castleHiss(D, s, t, { d: .26, f: 520, g: 1500 + 500 * Math.random(), q: .7, v: .085 * k, a: .035 }); castleHiss(D, s, t + .12, { d: .20, f: 2300, g: 900, q: 1.4, v: .040 * k, a: .02 }); castleHit(D, s, 'ni', t + .02, .07 * k, { rate: .8, cut: 420 }); return; } if (o.floor) { const s = S(o.left ? -.08 : .08, .16); castleHit(D, s, 'ni', t, (o.run ? .20 : .12) * (.8 + .4 * Math.random()), { rate: 1.05 + .2 * Math.random(), cut: 460 }); castleHit(D, s, 'kami' + (1 + Math.floor(Math.random() * 3)), t, .07, { rate: .66, cut: 1500 }); return; } const s = S(o.left ? -.12 : .12, .04), v = o.run ? .30 : .21; castleHit(D, s, 'kami' + (1 + Math.floor(Math.random() * 3)), t, v * (.8 + .4 * Math.random()), { rate: .58 + .12 * Math.random(), cut: o.run ? 1300 : 950 }); castleHit(D, s, 'ni', t, v * .35, { rate: 1.5 + .2 * Math.random(), cut: 420 }); },
+  ashi(D, t, o, S) { if (o.wade) { const s = S(o.left ? -.14 : .14, .10), k = (o.run ? 1.35 : 1) * (.8 + .4 * Math.random()); castleHiss(D, s, t, { d: .26, f: 520, g: 1500 + 500 * Math.random(), q: .7, v: .085 * k, a: .035 }); castleHiss(D, s, t + .12, { d: .20, f: 2300, g: 900, q: 1.4, v: .040 * k, a: .02 }); castleHit(D, s, 'ni', t + .02, .07 * k, { rate: .8, cut: 420 }); return; } if (o.kawara) { const s = S(o.left ? -.10 : .10, .12), k = (o.run ? 1.2 : 1) * (.7 + .5 * Math.random()); castleStrike(D, s, t, 520 + 190 * Math.random(), .032 * k, [[1, 1, .04], [2.7, .5, .03], [5.1, .2, .016]]); castleHit(D, s, 'kami' + (1 + Math.floor(Math.random() * 3)), t, .13 * k, { rate: .8, cut: 1900 }); return; } if (o.floor) { const s = S(o.left ? -.08 : .08, .16); castleHit(D, s, 'ni', t, (o.run ? .20 : .12) * (.8 + .4 * Math.random()), { rate: 1.05 + .2 * Math.random(), cut: 460 }); castleHit(D, s, 'kami' + (1 + Math.floor(Math.random() * 3)), t, .07, { rate: .66, cut: 1500 }); return; } const s = S(o.left ? -.12 : .12, .04), v = o.run ? .30 : .21; castleHit(D, s, 'kami' + (1 + Math.floor(Math.random() * 3)), t, v * (.8 + .4 * Math.random()), { rate: .58 + .12 * Math.random(), cut: o.run ? 1300 : 950 }); castleHit(D, s, 'ni', t, v * .35, { rate: 1.5 + .2 * Math.random(), cut: 420 }); },
   hanabi() {},
+  /* hands on things: the rope of a well and the bucket, water over the fingers, wood that splits, a cannon without a ball and the mountains that answer, a pebble, a bowl that cools, a door that is locked, sparrows */
+  tsurube(D, t, o, S) { const s = S(.05, .2); castleHit(D, s, 'kishi', t, .10, { rate: 1.1, cut: 1900, secs: .4 }); castleHiss(D, s, t + .52, { d: .55, f: 1300, g: 420, q: .6, v: .085, a: .012 }); for (let i = 0; i < 6; i++) castleStrike(D, S(.3 * Math.random() - .15, .3), t + .72 + i * .11 + .06 * Math.random(), 620 + 520 * Math.random(), .020, [[1, 1, .07]], .7); },
+  mizu(D, t, o, S) { const s = S(.05, .2); castleHiss(D, s, t + .12, { d: 1.1, f: 2100, g: 1500, q: .8, v: .034, a: .1 }); for (let i = 0; i < 9; i++) castleStrike(D, S(.4 * Math.random() - .2, .3), t + .2 + i * .12 + .07 * Math.random(), 560 + 640 * Math.random(), .018, [[1, 1, .06]], .7); },
+  wari(D, t, o, S) { const s = S(.05, .25); castleHiss(D, s, t, { d: .26, f: 300, g: 900, q: .5, v: .05, a: .2 }); castleHit(D, s, 'wood2', t + .24, .46, { rate: .92 }); castleHit(D, s, 'ni', t + .25, .26, { rate: 1.3, cut: 1500 }); castleStrike(D, S(.3, .2), t + .46, 520, .035, [[1, 1, .05], [2.7, .5, .03]]); castleStrike(D, S(-.25, .2), t + .53, 440, .028, [[1, 1, .05], [2.7, .5, .03]]); },
+  hansho(D, t, o, S) { for (const [u, g] of [[0, 1], [.62, .5]]) { castleHit(D, S(.06, .6), 'kane2', t + u, .26 * g, { rate: 1.62 }); castleStrike(D, S(.06, .6), t + u, 1180, .07 * g, [[1, 1, 1.1], [1.51, .6, .7], [2.74, .35, .4]], .8); } },
+  taru(D, t, o, S) { for (const [u, g] of [[0, 1], [.34, .8]]) { castleStrike(D, S(0, .3), t + u, 176, .17 * g, [[1, 1, .16], [2.3, .45, .07], [4.1, .2, .03]]); castleHiss(D, S(0, .2), t + u, { d: .05, f: 900, g: 400, q: .7, v: .03 * g, a: .003 }); } },
+  te(D, t, o, S) { for (const u of [0, .36]) { castleHiss(D, S(0, .4), t + u, { d: .07, f: 1500, g: 900, q: .8, v: .26, a: .002 }); castleHiss(D, S(.05, .5), t + u + .004, { d: .045, f: 3100, g: 2300, q: .9, v: .12, a: .002 }); } for (let i = 0; i < 4; i++) castleStrike(D, S(.3 * Math.random() - .15, .3), t + .86 + i * .13 + .06 * Math.random(), 480 + 420 * Math.random(), .022, [[1, 1, .07]], .7); },
+  butai(D, t, o, S) { castleStrike(D, S(0, .5), t, 118, .22, [[1, 1, .5], [1.9, .4, .22], [3.6, .2, .08]]); castleHit(D, S(0, .5), 'don2', t + .01, .16, { rate: .9, cut: 420 }); },
+  suisha(D, t, o, S) { castleHiss(D, S(-.2, .35), t, { d: 3.2, f: 900, g: 700, q: .5, v: .05, a: .4 }); for (const u of [.25, 1.45, 2.65]) { castleHit(D, S(.15, .4), 'don2', t + u, .22, { rate: .7, cut: 380 }); castleHit(D, S(-.1, .3), 'kishi', t + u - .2, .05, { rate: .8, cut: 1500, secs: .3 }); } },
+  kago(D, t, o, S) { for (let i = 0; i < 9; i++) { castleHiss(D, S(i % 2 ? .14 : -.14, .12), t + .1 + i * .29, { d: .09, f: 520, g: 240, q: .7, v: .075, a: .006 }); if (i % 2) castleHit(D, S(0, .2), 'kishi', t + .1 + i * .29, .06, { rate: 1.3, cut: 1700, secs: .22 }); } },
+  yoroi(D, t, o, S) { for (let i = 0; i < 6; i++) castleStrike(D, S(.3 * Math.random() - .15, .3), t + i * .06 + .03 * Math.random(), 820 + 900 * Math.random(), .056, [[1, 1, .05], [2.7, .4, .03]], .7); castleHiss(D, S(0, .3), t + .05, { d: .3, f: 1800, g: 900, q: .6, v: .05, a: .02 }); },
+  koiguchi(D, t, o, S) { castleStrike(D, S(0, .3), t, 2450, .075, [[1, 1, .06], [1.9, .4, .03]]); castleHiss(D, S(0, .4), t + .05, { d: .5, f: 4200, g: 6400, q: 1.6, v: .055, a: .03 }); castleStrike(D, S(0, .4), t + .12, 3300, .018, [[1, 1, .9], [1.48, .5, .6]], .8); castleStrike(D, S(0, .3), t + 1.5, 2100, .085, [[1, 1, .05], [2.2, .4, .03]]); },
+  ozutsu(D, t, o, S) { castleHit(D, S(0, .6), 'don1', t, 1, { rate: .52 }); castleHit(D, S(0, .6), 'don2', t + .012, .8, { rate: .44 }); castleHiss(D, S(0, .7), t, { d: 1.5, f: 1400, g: 70, q: .35, v: .42, a: .004 }); for (const [u, v, x] of [[.9, .16, -.5], [1.5, .09, .55], [2.3, .05, -.2]]) { castleHit(D, S(x, .9), 'don2', t + u, v, { rate: .40, cut: 260 }); castleHiss(D, S(x, .9), t + u, { d: 1.6, f: 220, g: 60, q: .4, v: v * .5, a: .2 }); } },
+  kotsun(D, t, o, S) { const s = S(0, .35); if (o.hit) castleStrike(D, s, t, 690, .11, [[1, 1, .05], [2.6, .5, .035], [5.3, .25, .02]]); else castleHiss(D, s, t, { d: .16, f: 480, g: 200, q: .6, v: .05, a: .005 }); },
+  /** into hot water, and drops from the ceiling afterwards */
+  yu(D, t, o, S) { const s = S(0, .35); castleHiss(D, s, t + .1, { d: 1.5, f: 520, g: 260, q: .5, v: .13, a: .18 }); castleHiss(D, s, t + .5, { d: 1.9, f: 1500, g: 900, q: .7, v: .035, a: .4 }); for (let i = 0; i < 6; i++) castleStrike(D, S(.8 * Math.random() - .4, .7), t + 1.9 + i * .9 + .5 * Math.random(), 760 + 520 * Math.random(), .024, [[1, 1, .09]], .8); },
+  /** a kettle that sings, and tea into a cup */
+  cha(D, t, o, S) { const s = S(.06, .2); castleHiss(D, S(-.1, .3), t, { d: 3, f: 2400, g: 2600, q: 5, v: .016, a: .8, beat: 7, slow: 6 }); castleHiss(D, s, t + .6, { d: 1.2, f: 900, g: 1900, q: 2.4, v: .05, a: .1, beat: 15, slow: 20 }); castleStrike(D, s, t + 2, 1500, .03, [[1, 1, .12], [2.6, .3, .06]]); },
+  /** small bubbles in a great vat, one after another */
+  awa(D, t, o, S) { for (let i = 0; i < 26; i++) { const a = t + .4 + i * .3 + .22 * Math.random(); castleStrike(D, S(.7 * Math.random() - .35, .55), a, 230 + 210 * Math.random(), .05 * (.5 + .5 * Math.random()), [[1, 1, .05], [1.5, .5, .03]], 1.1); } },
+  chin(D, t, o, S) { for (let i = 0; i < 7; i++) castleStrike(D, S(Math.random() * .8 - .4, .5), t + i * .24 + .16 * Math.random(), 2100 + 1700 * Math.random(), .012, [[1, 1, .18], [2.4, .4, .09]]); },
+  jo(D, t, o, S) { const s = S(.05, .2); for (const [u, v] of [[0, .22], [.13, .15], [.30, .24]]) { castleHit(D, s, 'ni', t + u, v, { rate: 1.5, cut: 1100 }); castleStrike(D, s, t + u + .008, 1180, v * .13, [[1, 1, .09], [2.3, .5, .06]]); } },
+  suzume(D, t, o, S) { for (let i = 0; i < 9; i++) { const u = t + .25 + i * .31 + .2 * Math.random(), x = S(Math.random() * 1.6 - .8, .7), f = 3300 + 1300 * Math.random(); castleStrike(D, x, u, f, .012, [[1, 1, .05]]); castleStrike(D, x, u + .07, f * .86, .009, [[1, 1, .05]]); } },
+  /** feet off the ground: cloth snapping, and the push of a sandal; out of the water, a gulp */
+  tobu(D, t, o, S) { const k = .7 + .5 * (o.k || 0); castleHiss(D, S(0, .08), t, { d: .24, f: 520, g: 1250, q: .7, v: .085 * k, a: .03 }); castleHit(D, S(0, .08), 'kami2', t, .20 * k, { rate: .62, cut: 1300 }); },
+  /** both feet on the ground again; on tiles they ring, and out of a great height the whole body is in it */
+  chaku(D, t, o, S) { const k = o.k || 0, s = S(0, .10 + .1 * k); if (o.o === 1) { castleStrike(D, s, t, 410 + 60 * Math.random(), .06 + .08 * k, [[1, 1, .05], [2.7, .5, .035], [5.1, .25, .02]]); castleHit(D, s, 'ni', t, .16 + .2 * k, { rate: 1.25, cut: 1200 }); } else castleHit(D, s, 'ni', t, .20 + .34 * k, { rate: .82, cut: 420 + 500 * k }); castleHit(D, s, 'kami1', t + .01, .20 + .12 * k, { rate: .55, cut: 1100 }); castleHiss(D, s, t + .02, { d: .20 + .25 * k, f: 420, g: 180, q: .6, v: .05 + .07 * k, a: .01 }); },
+  /** into the water */
+  zabun(D, t, o, S) { const k = .45 + .8 * (o.k || 0); castleHiss(D, S(-.1, .22), t, { d: .5 + .5 * k, f: 1500, g: 380, q: .5, v: .17 * k, a: .012 }); castleHiss(D, S(.15, .3), t + .09, { d: .7 + .5 * k, f: 3200, g: 900, q: .6, v: .075 * k, a: .08 }); castleHit(D, S(0, .2), 'don1', t, .17 * k, { rate: .8, cut: 300 }); for (let i = 0; i < 4; i++) castleStrike(D, S(Math.random() * .6 - .3, .2), t + .25 + .13 * i + .08 * Math.random(), 420 + 380 * Math.random(), .018 * k, [[1, 1, .06]], .6); },
+  /** a stroke of the arms */
+  oyogi(D, t, o, S) { const s = S(o.left ? -.2 : .2, .12), k = .8 + .4 * Math.random(); castleHiss(D, s, t, { d: .5, f: 420, g: 1150, q: .6, v: .062 * k, a: .14 }); castleHiss(D, s, t + .24, { d: .34, f: 1700, g: 700, q: .9, v: .026 * k, a: .05 }); castleStrike(D, s, t + .30 + .06 * Math.random(), 380 + 160 * Math.random(), .012, [[1, 1, .07]], .55); },
+  /** hands on an edge, and the scrape of feet below it */
+  tsukamu(D, t, o, S) { castleHit(D, S(0, .08), 'kami2', t, .24, { rate: .8, cut: 1700 }); for (let i = 0; i < 2 + 3 * (o.k || 0); i++) castleHiss(D, S(i & 1 ? .12 : -.12, .1), t + .08 + .15 * i, { d: .12, f: 900, g: 500, q: .8, v: .045, a: .02 }); },
   /** wind past the ears of somebody running */
   hayate(D, t, o, S) { castleHiss(D, S(Math.random() * .5 - .25, .05), t, { d: 1.0, f: 340 + 120 * Math.random(), g: 620 + 260 * Math.random(), q: .5, v: .05 * (o.k || 1), a: .38 }); },
   /** a folded map shaken open */
@@ -291,6 +351,11 @@ const CASTLE_EFFECTS = {
   /** the blade: wind as it is drawn across, and steel that rings on after it */
   tachi(D, t, o, S) { const u = t + .15; castleHiss(D, S(-.5, .2), t, { d: .20, f: 900, g: 6200, q: .8, v: .26, a: .12 }); castleHiss(D, S(.3, .3), u, { d: .34, f: 5200, g: 1400, q: .7, v: .16, a: .004 }); castleStrike(D, S(.1, .6), u, 1864.7, .07, [[1, 1, 1.5], [1.51, .6, 1.1], [2.62, .35, .7], [4.1, .2, .3]]); castleHit(D, S(0, .4), 'don1', u, o.hard ? .78 : .56, { rate: .80 }); castleHit(D, S(.05, .5), 'don2', u + .02, o.hard ? .50 : .30, { rate: .72 }); if (o.hard) castleHit(D, S(-.2, .8), 'kane2', u + .03, .16, { rate: .75 }); },
   /** something very large that was not there a moment ago: a breath from under the ground, and a drum one feels more than hears */
+  /* on a journey: something comes out of nowhere, a small stroke lands, one is struck, and a fire crackles */
+  deru(D, t, o, S) { castleHiss(D, S(.1, .5), t, { d: .55, f: 300, g: 1500, q: 1.1, v: .12, a: .30 }); castleHit(D, S(0, .5), 'don1', t + .42, .34, { rate: .74 }); castleHit(D, S(.2, .6), 'hyo2', t + .46, .16, { rate: .62 }); },
+  kiri(D, t, o, S) { castleHiss(D, S(-.3, .2), t, { d: .14, f: 1400, g: 6800, q: .9, v: .20, a: .05 }); castleStrike(D, S(.1, .4), t + .08, 2217.5, .045, [[1, 1, .6], [1.51, .5, .4], [2.62, .3, .25]]); castleHit(D, S(0, .3), 'don2', t + .08, o.hard ? .40 : .24, { rate: .84 }); if (o.hard) castleHit(D, S(.1, .4), 'shime1', t + .10, .22, { rate: .8 }); },
+  itai(D, t, o, S) { castleHit(D, S(0, .3), 'don1', t, .52, { rate: .62, cut: 900 }); castleHit(D, S(-.2, .3), 'wood2', t + .02, .30, { rate: .5, cut: 1200 }); castleHiss(D, S(0, .4), t + .02, { d: .4, f: 500, g: 140, q: .8, v: .14, a: .01 }); },
+  takibi(D, t, o, S) { castleHiss(D, S(0, .2), t, { d: 1.8, f: 420, g: 260, q: .5, v: .05, a: .5 }); for (let i = 0; i < 8; i++) castleHit(D, S(.6 * Math.random() - .3, .15), 'wood' + (1 + (i & 1)), t + .05 + i * .2 + .12 * Math.random(), .05 + .08 * Math.random(), { rate: 2.4 + 1.6 * Math.random(), cut: 5200 }); },
   ayakashi(D, t, o, S) { castleHiss(D, S(0, .6), t, { d: 2.6, f: 150, g: 90, q: 1.2, v: .34, a: .9, beat: 2.3, slow: 1.6 }); castleHiss(D, S(-.3, .7), t + .4, { d: 2.0, f: 620, g: 240, q: .8, v: .07, a: .8 }); castleHit(D, S(0, .6), 'don1', t + .25, .40, { rate: .58 }); castleHit(D, S(.1, .7), 'don1', t + 1.35, .52, { rate: .52 }); castleHit(D, S(.3, .9), 'kane2', t + 1.4, .08, { rate: .5 }); },
   tobu(D, t, o, S) { castleHiss(D, S(-.2, .3), t, { d: .42, f: 420, g: 1500, q: .7, v: .16, a: .16 }); castleHit(D, S(.1, .45), 'don2', t + .30, .30, { rate: 1.18 }); castleHit(D, S(.1, .5), 'suzu1', t + .34, .08); },
   /** a sliding door: the rattle along its groove, then wood on wood */
@@ -355,6 +420,8 @@ function stopCastleMusic() {
 }
 /** While somebody speaks into the microphone the town makes no sound at all: it would be on the recording, and the AI would take it for words */
 function castleShizuka(on) { const A = castleAudio; A.still = Boolean(on); if (A.desk) A.desk.master.gain.setTargetAtTime(A.still ? 0 : A.vol, A.ctx.currentTime, on ? .12 : .6); }
+/** Every sound goes out, for so many milliseconds, and comes back; not while somebody speaks, when it is out anyway */
+async function castleNoSound(ms) { const A = castleAudio; if (A.desk && !A.still) A.desk.master.gain.setTargetAtTime(0, A.ctx.currentTime, .09); await castleWait(ms); if (A.desk && !A.still) A.desk.master.gain.setTargetAtTime(A.vol, A.ctx.currentTime, .5); }
 /** 'emaki' while the picture scroll unrolls, '' to go back to the town */
 function castleTheme(name) { const A = castleAudio; A.theme = name || ''; A.want = ''; if (A.ctx) { castleHayashiEnd(A.ctx.currentTime); A.rest = Math.min(A.rest, A.ctx.currentTime + .6); } }
 /** Somebody speaks, in front of everything else, at the loudness of the town: a player (js/30) for the voice that is coming. A child's runs faster and higher */

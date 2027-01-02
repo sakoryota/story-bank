@@ -19,7 +19,7 @@ const aiModelNow = () => AI_MODELS.find(m => m.id === aiModelOf(state));
 // ==================== ASKING ====================
 /** Read one answer while it is written. on.model(name), on.thought(all of it so far), on.text(all of it so far). `by` stays null when the server is one from before the models could be chosen */
 async function readCoach(res, on) {
-  const r = { text: '', thought: '', by: null, model: '', why: '', end: '', error: '', retryable: false, tokens: null };
+  const r = { text: '', thought: '', by: null, model: '', why: '', end: '', error: '', retryable: false, tokens: null, cut: false }; let whole = false;   // cut: it broke off, for whatever reason
   if (!/text\/event-stream/i.test(res.headers.get('Content-Type') || '') || !res.body) {
     const raw = await res.text();
     try { r.text = JSON.parse(raw).text || ''; } catch (e) { r.text = raw; }
@@ -31,7 +31,7 @@ async function readCoach(res, on) {
     const lines = (rest + (done ? decoder.decode() : decoder.decode(value, { stream: true }))).split(/\r?\n/);
     over = done; rest = done ? '' : lines.pop();
     for (const line of lines) {
-      let e = null;
+      let e = null; if (/^data:\s*\[DONE\]/.test(line)) whole = true;
       try { e = line.startsWith('data:') && JSON.parse(line.slice(5)); } catch (err) { /* the mark at the end */ }
       if (!e) continue;
       if (e.model) { r.model = String(e.model); r.by = String(e.by || ''); r.why = String(e.why || ''); if (r.thought) on.thought(r.thought = ''); on.model(r.model); }   // the thoughts of somebody who broke off are not those of whoever answers
@@ -42,7 +42,7 @@ async function readCoach(res, on) {
       if (e.error) { r.error = String(e.error); r.retryable = Boolean(e.retryable); }
     }
   }
-  return r;
+  r.cut = !whole || Boolean(r.error) || Boolean(r.end); return r;
 }
 
 /** Ask the coach with the model that is chosen. While everybody is busy it asks again; an answer that has begun is never asked for twice */

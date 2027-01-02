@@ -2,16 +2,18 @@
 import { WALKS } from './main.js';
 const RAD = Math.PI / 180, SHORE = new Set(['minato', 'umi', 'suigun', 'dejima']), OWN = new Set(['kawa', 'tera', 'sato']);
 /** the eye stands this far from the one who speaks, this far to the side in degrees, and looks down by as much; UP: how high above their feet it looks */
-export const EYE = { dist: 2.75, side: 9, pitch: 2.6, up: 1.27, off: .20 };
+const EYE = { dist: 2.75, side: 9, pitch: 2.6, up: 1.27, off: .20 };
 /** where everybody of a party of n stands: [aside, behind], the one who speaks first */
 export const ranks = n => Array.from({ length: n }, (_, i) => { const r = Math.floor((i - 1) / 2); return i ? [(i & 1 ? 1 : -1) * (1.15 + .5 * r), -1.1 - 1.2 * r] : [0, 0]; });
 const at = (x, z, a, u, v) => [x + Math.cos(a) * u + Math.sin(a) * v, z - Math.sin(a) * u + Math.cos(a) * v];
+/** a picture held upright has no room beside them for the words: there the eye stands further off and looks straight at them */
+export const stand = w => { const k = Math.min(Math.max((1.15 - w.w / w.h) / .55, 0), 1); return { ...EYE, dist: EYE.dist * (1 + .36 * k), off: EYE.off * (1 - k) }; };
 /** the camera's place for somebody at x, z: [x, z, how far above their feet] */
-export function eye(x, z, yaw, tall = 1) { const a = yaw * RAD, b = (yaw + EYE.side) * RAD, c = Math.cos(EYE.pitch * RAD) * EYE.dist; return [x + Math.cos(a) * EYE.off + Math.sin(b) * c, z - Math.sin(a) * EYE.off + Math.cos(b) * c, EYE.up * tall + Math.sin(EYE.pitch * RAD) * EYE.dist]; }
-/** Can they be met here? Their heights when they can, or null. F: feet that know every wall, tree and plank */
-function meets(w, F, x, z, yaw, n) {
+export function eye(E, x, z, yaw) { const a = yaw * RAD, b = (yaw + E.side) * RAD, c = Math.cos(E.pitch * RAD) * E.dist; return [x + Math.cos(a) * E.off + Math.sin(b) * c, z - Math.sin(a) * E.off + Math.cos(b) * c, E.up + Math.sin(E.pitch * RAD) * E.dist]; }
+/** Can they be met here? Their heights when they can, or null. F: feet that know every wall, tree and plank; open: not under the boughs of a tree, which would hide their faces and keep the light from them */
+function meets(w, F, x, z, yaw, n, open) {
   const T = w.town, a = yaw * RAD, low = T.st.harbor || z < 780 ? .9 : 1.25, ground = (X, Z) => { F.square(X, Z); const y = Math.max(T.works.floor(X, Z), F.planks(X, Z)); return y < low ? null : F.step(X, Z, y, 1, 0); }, Y = []; for (const [u, v] of ranks(n)) { const [X, Z] = at(x, z, a, u, v), y = ground(X, Z); if (y === null || Y.length && Math.abs(y - Y[0]) > .34) return null; Y.push(y); }
-  const [ex, ez, up] = eye(x, z, yaw), ey = Y[0] + up, base = Math.max(T.works.floor(ex, ez), 0); if (base > Y[0] + .35 || Math.max(...[[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].map(([p, q]) => T.roof(ex + p, ez + q))) + 2 > ey) return null;
+  const [ex, ez, up] = eye(stand(w), x, z, yaw), ey = Y[0] + up, base = Math.max(T.works.floor(ex, ez), 0); if (open && [[x, z], [ex, ez]].some(([X, Z]) => (F.square(X, Z), F.trees.some(t => Math.hypot(t[0] - X, t[1] - Z) < (t[3] || 0) * .8)))) return null; if (base > Y[0] + .35 || Math.max(...[[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].map(([p, q]) => T.roof(ex + p, ez + q))) + 2 > ey) return null;
   for (const s of T.now.fairs || []) if (Math.hypot(s.x - x, s.z - z) < (s.way || 0) + 7) return null;
   for (const [i, [u, v]] of ranks(n).entries()) { const [X, Z] = at(x, z, a, u, v), L = Math.hypot(X - ex, Z - ez); for (let d = 0; d < L - .3; d += .14) { const k = d / L, px = ex + (X - ex) * k, pz = ez + (Z - ez) * k; F.square(px, pz); for (const h of [.5, 1.1, 1.5]) if (F.solid(px, ey + (Y[i] + h - ey) * k, pz)) return null; if (F.trees.some(t => Math.hypot(t[0] - px, t[1] - pz) < t[2] + (d < 1 ? 1.4 : .5))) return null; } } return Y;
 }
@@ -26,6 +28,6 @@ function* places(w, where) {
 }
 /** the best of them: { x, z, yaw, Y: how high everybody stands } */
 export function meeting(w, F, where, n) {
-  const L = [...places(w, where)].map(p => [p, p[3] * .012 - (p[3] < 200 ? air(w, p[0], p[1], p[2]) : 0)]).sort((a, b) => a[1] - b[1]); for (const [[x, z, yaw]] of L) { const Y = meets(w, F, x, z, yaw, n); if (Y) return { x, z, yaw, Y }; }
+  const L = [...places(w, where)].map(p => [p, p[3] * .012 - (p[3] < 200 ? air(w, p[0], p[1], p[2]) : 0)]).sort((a, b) => a[1] - b[1]); for (const open of [true, false]) for (const [[x, z, yaw]] of L) { const Y = meets(w, F, x, z, yaw, n, open); if (Y) return { x, z, yaw, Y }; }
   return { x: 20, z: 356, yaw: 5, Y: Array(n).fill(w.town.works.floor(20, 356)) };
 }

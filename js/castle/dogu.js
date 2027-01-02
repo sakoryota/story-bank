@@ -1,6 +1,6 @@
 // What the lord carries that the town itself must know about: the hawk one flies with over the roofs, and the lamp that lights a road at night.
 // The bird is built here feather by feather, and so is the lamp; neither is in the packed models.
-import { THREE, raw, clamp, lerp, smooth } from './engine.js';
+import { THREE, raw, soon, BOTH, clamp, lerp, smooth } from './engine.js';
 import { SURFACE, WENT } from './glsl.js';
 const RAD = Math.PI / 180, turnOf = a => a - 360 * Math.round(a / 360);
 
@@ -79,6 +79,8 @@ void main(){
   else if (k == 5) { metal = .72; rough = vC.r > .5 ? .26 : .50; }
   o = vec4(haze(shade(c, rough, metal, ao, n, V, vW, tr), vW), seen); }`;
 
+soon(VERT, FRAG, BOTH, { late: true });
+
 // ---------------------------------------------------------------- the hawk
 const CRUISE = 23, STOOP = 42, CLEAR = 7, TOP = 430, EDGE = [-1500, 1500, -1250, 1650];
 export class Hawk {
@@ -124,13 +126,16 @@ export class Hawk {
 // ---------------------------------------------------------------- the lamp
 /** At the hip of whoever walks at night. Its light goes where he looks (gando in glsl.js), and it burns only after sunset and under the open sky */
 export class Lamp {
-  constructor(w) { this.w = w; this.on = false; this.k = 0; }
+  constructor(w) { this.w = w; this.on = this.full = false; this.k = 0; this.dim = null; }
+  /** the flame shrinks for s seconds, and comes back */
+  shrink(s) { this.dim = { t: 0, s }; }
   ready() {
     if (this.mesh) return; const E = this.w.E, M4 = THREE.Matrix4; this.U = { uM: { value: new M4() }, uM0: { value: new M4() }, uA: { value: new THREE.Vector4() }, uA0: { value: new THREE.Vector4() }, uWith: { value: 0 } }; this.mesh = lamp().mesh({ ...E.U, ...this.U }); this.turned = new THREE.Euler(0, 0, 0, 'YXZ'); this.D = new THREE.Vector3(); this.mesh.visible = false; E.scene.add(this.mesh);
   }
   step(dt) {
-    const w = this.w, s = w.walk, U = w.E.U, lit = this.on && s && !w.inner && !s.glass ? smooth(.30, .62, w.E.night) : 0; if (lit) this.ready(); this.k += (lit - this.k) * (1 - Math.exp(-dt * 4)); if (this.k < .004 || !s) { this.k = Math.min(this.k, .004); U.uGan.value.w = 0; if (this.mesh) this.mesh.visible = false; return; }
-    const me = s.me, a = me.yaw, z = me.s || 1, up = s.horse ? 1.95 : .98 * z, t = w.E.time, k = this.k * (1 + .045 * Math.sin(t * 11.3) * Math.sin(t * 6.1) + .02 * Math.sin(t * 23)), p = clamp(s.pitch * .75 - 4, -30, 24) * RAD, y = (s.yaw + 180) * RAD, D = this.D.set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)), X = me.x - Math.cos(a) * .27 * z + Math.sin(a) * .12, Z = me.z + Math.sin(a) * .27 * z + Math.cos(a) * .12, Y = me.y + up;
+    const w = this.w, s = w.walk, U = w.E.U, lit = this.on && s && !w.inner && !s.glass ? Math.max(smooth(.30, .62, w.E.night), this.full ? 1 : 0) /* lit at a fire, it burns before it is quite dark */ : 0; if (lit) this.ready(); this.k += (lit - this.k) * (1 - Math.exp(-dt * 4)); if (this.k < .004 || !s) { this.k = Math.min(this.k, .004); U.uGan.value.w = 0; if (this.mesh) this.mesh.visible = false; return; }
+    if (this.dim && (this.dim.t += dt) >= this.dim.s) this.dim = null; const low = this.dim ? smooth(0, .16, this.dim.t / this.dim.s) * (1 - smooth(.66, 1, this.dim.t / this.dim.s)) : 0;
+    const me = s.me, a = me.yaw, z = me.s || 1, up = s.horse ? 1.95 : .98 * z, t = w.E.time, k = this.k * (1 - low * (.84 + .07 * Math.sin(t * 19) * Math.sin(t * 7.3))) * (1 + .045 * Math.sin(t * 11.3) * Math.sin(t * 6.1) + .02 * Math.sin(t * 23)), p = clamp(s.pitch * .75 - 4, -30, 24) * RAD, y = (s.yaw + 180) * RAD, D = this.D.set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)), X = me.x - Math.cos(a) * .27 * z + Math.sin(a) * .12, Z = me.z + Math.sin(a) * .27 * z + Math.cos(a) * .12, Y = me.y + up;
     if (!s.horse && Math.hypot(...s.v) < .2) { const o = turnOf((y - a) / RAD) * RAD; if (Math.abs(o) > (this.turn ? .06 : .55)) { this.turn = true; me.yaw += o * (1 - Math.exp(-dt * 6)); me.st += dt * 1.7; me.go = Math.max(me.go, .45); } else this.turn = false; } /* who stands still turns with the light once it points well past the shoulder */
     this.U.uM0.value.copy(this.U.uM.value); this.U.uM.value.makeRotationFromEuler(this.turned.set(-p, y, .03 * Math.sin(t * 5.2) * Math.min(1, me.go || 0))).setPosition(X, Y, Z); if (!this.mesh.visible) this.U.uM0.value.copy(this.U.uM.value); this.mesh.visible = !me.hide; U.uGan.value.set(X + D.x * .1, Y + D.y * .1, Z + D.z * .1, k); U.uGanD.value.set(D.x, D.y, D.z, .82); w.poke(.3);
   }

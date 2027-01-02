@@ -1,5 +1,5 @@
 // Real grass around the viewer's feet. It only exists within a stone's throw of a camera near the ground, and takes its colour and its gaps from the painted ground below.
-import { THREE, raw, clamp } from './engine.js';
+import { THREE, raw, soon, BOTH, clamp } from './engine.js';
 import { HEIGHT, PADDY, TRODDEN } from './ground.js';
 import { NOISE, SURFACE, WENT } from './glsl.js';
 const T = 4, REACH = 28, BLADES = 4, NEAR = [640, 13], FAR = [210, REACH]; // [tufts in a tile, metres]
@@ -12,7 +12,7 @@ vec3 tone(vec2 p){ float n1 = texture(uNoise, p * .0031).r, n2 = texture(uNoise,
 void main(){
   float h0 = hash12(iT * .37 + 3.1), a0 = floor(h0 * 4.) * 1.5708, c0 = cos(a0), s0 = sin(a0); vec2 l = aB.xy - ${T / 2}.; l = vec2(c0 * l.x - s0 * l.y, s0 * l.x + c0 * l.y); vec2 p = iT + ${T / 2}. + l; float r1 = hash12(p * 7.13), r2 = hash12(p * 3.7 + 9.), r3 = hash12(p * 11.9 + 4.);
   float d = distance(uCam.xz, p), n2 = texture(uNoise, p * .017).g, n3 = texture(uNoise, p * .11).b, wild = smoothstep(.50, .70, texture(uNoise, p * .013 + .2).b * .7 + n3 * .3);
-  vec4 sp = texture(uSplat, (p + vec2(1024., 1000.)) / 2048.); vec4 bio = texture(uBio, (p + vec2(3072., 3372.)) / 6144.); vec2 wm = (p + 512.) / 1024.; float wall = max(abs(wm.x - .5), abs(wm.y - .5)) < .5 ? texture(uWallMask, wm).r : 0.;
+  vec4 sp = texture(uSplat, (p + vec2(1024., 2024.)) / vec2(2048., 3072.)); vec4 bio = texture(uBio, (p + vec2(3072., 3372.)) / 6144.); vec2 wm = (p + 512.) / 1024.; float wall = max(abs(wm.x - .5), abs(wm.y - .5)) < .5 ? texture(uWallMask, wm).r : 0.;
   vec2 mid; vec4 plot = fieldCell(p, mid); float y = hAt(p), slope = max(abs(hAt(p + vec2(.7, 0.)) - y), abs(hAt(p + vec2(0., .7)) - y)) / .7; float k = (1. - smoothstep(.08, .46, trodden(p, sp.r, n2, n3, 0., d))) * (1. - smoothstep(.16, .4, sp.g)) * (1. - tilled(mid) * (1. - sp.b) * smoothstep(.95, 1.4, plot.x)) * (1. - smoothstep(.5, .95, slope)) * step(wall, .4) * smoothstep(.7, 1.5, y) * (1. - smoothstep(.25, .6, bio.b)) * (1. - smoothstep(.05, .35, uSnow));
   k *= smoothstep(.8, 2.4, bio.a * 32. - 16. + 8. * sp.b + (n3 - .5) * 2.4 + (n2 - .5) * 1.8);   // the river keeps a strip of gravel for itself
   { float w = texture(uNoise, p * .0031).r * .55 + n3 * .45; k *= 1. - smoothstep(.62, .80, w) * .75; } if (abs(p.x - uIsle.x) < uIsle.z + 1. && abs(p.y - uIsle.y) < uIsle.w + 1. && uIsle.z > 0.) k = 0.; { vec2 q = (p - uLake.xy) / uLake.zw; if (dot(q, q) < 1.9) k *= smoothstep(.10, .55, y - uLakeY + (n3 - .5) * .3); }
@@ -21,6 +21,7 @@ void main(){
   vec3 wp = vec3(p.x, y - .012, p.y); wp.xz += D * aC.y * .05 * (1. + wild * 2.); wp.y += hgt * t * (1. - .25 * lean * t); wp.xz += (D * lean + g) * hgt * t * t; wp.xz += vec2(-D.y, D.x) * aC.z * w; vec3 n = normalize(vec3(D.x, .0, D.y) * .55 + vec3(0., 1., 0.)); vN = n; vW = wp; vT = t; vA = tone(p) * mix(.92, 1.30, aC.w) * mix(vec3(1.), vec3(1.10, 1.05, .72), r2 * .5 * wild);
   vF = 0.; { float patch_ = smoothstep(.56, .68, texture(uNoise, p * .021 + .55).r); if (r1 > .93 && aC.w > .8 && uBloomK > .01 && patch_ * uBloomK > r2 * .8) { vF = 1. + floor(texture(uNoise, p * .004 + .13).g * 5.); wp.y += .03 * t; } } mat4 M = projectionMatrix * viewMatrix; vec4 P = M * vec4(wp, 1.), Q = M * vec4(wp + vec3(g0.x - g.x, 0., g0.y - g.y) * hgt * t * t, 1.); vMove = Q.w > .05 ? (P.xy / P.w - Q.xy / Q.w) * uStep.yz : vec2(0.); gl_Position = hgt < .012 ? vec4(2., 2., 2., 1.) : P; }`;
 const FS = /* glsl */`${SURFACE} in vec3 vW, vN, vA; in float vT, vF; in vec2 vMove; out vec4 o; ${WENT} void main(){ if (indoors(vW)) discard; vec3 V = normalize(uCam - vW), n = normalize(vN); if (dot(n, V) < 0.) n = normalize(n - 1.6 * dot(n, V) * V * vec3(1., .3, 1.)); vec3 a = vA * mix(.72, 1.46, vT); if (vF > .5 && vT > .62) a = vF < 2.5 ? vec3(.78, .60, .06) : vF < 3.5 ? vec3(.74, .72, .66) : vec3(.56, .30, .46); vec3 c = shade(a, .78, 0., mix(.60, 1., vT), n, V, vW, .45); o = vec4(haze(c, vW), went(vMove)); }`;
+soon(VS, FS, BOTH, { late: true });
 export class Grass {
   constructor(E, G) {
     this.E = E; this.G = G; this.bloom = { value: 0 }; this.near = this.field(NEAR[0], 1); this.far = this.field(FAR[0], 1.7); this.fr = new THREE.Frustum(); this.box = new THREE.Box3(); E.hooks.push(this);
@@ -29,7 +30,7 @@ export class Grass {
     let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; const B = [], C = [], I = []; let v = 0;
     for (let i = 0; i < clumps; i++) { const x = r() * T, z = r() * T; for (let b = 0; b < BLADES; b++) { const an = (b + r() * .8) / BLADES, ln = .3 + r() * .9, sp = r(), k = r(); for (const [t, e] of [[0, -1], [0, 1], [.5, -1], [.5, 1], [1, 0]]) { B.push(x, z, t, an); C.push(ln, sp, e, k); } I.push(v, v + 1, v + 3, v, v + 3, v + 2, v + 2, v + 3, v + 4); v += 5; } }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(B), 4)); g.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(C), 4)); g.setIndex(I); const it = new THREE.InstancedBufferAttribute(new Float32Array(2 * 260), 2); it.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', it); g.instanceCount = 0;
-    const m = new THREE.Mesh(g, raw(VS, FS, { ...this.G.U, uBloomK: this.bloom, uWide: { value: wide } }, { side: THREE.DoubleSide })); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.renderOrder = 15; this.E.scene.add(m); return { g, it, m, n: 0 };
+    const m = new THREE.Mesh(g, raw(VS, FS, { ...this.G.U, uBloomK: this.bloom, uWide: { value: wide } }, BOTH)); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.renderOrder = 15; this.E.scene.add(m); return { g, it, m, n: 0 };
   }
   update() {
     const c = this.E.cam, p = c.position, y = this.G.h(p.x, p.z), on = p.y - y < 11 && this.E.snow < .35, L = [this.near, this.far]; for (const f of L) { f.n = 0; f.m.visible = false; } if (!on) return; this.fr.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); const x0 = Math.floor((p.x - REACH) / T), z0 = Math.floor((p.z - REACH) / T), m = Math.ceil(2 * REACH / T) + 1;

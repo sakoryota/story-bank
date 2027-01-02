@@ -565,15 +565,15 @@ console.log('\n=== 5. A Busy AI ===');
 
 console.log('\n=== 5b. What Is Spoken And What Is Heard ===');
 {
-  const { default: practice } = await import('./practice.mjs'), { speechTests } = await import('./speech.mjs'), { default: katari } = await import('./katari.mjs'), { default: yokai } = await import('./yokai.mjs');
-  assert.deepEqual([...await practice(), ...(await speechTests()).bad, ...await katari(), ...await yokai()], [], 'Speech paid for by the second, the voice that reads aloud, and the seven yokai');
+  const { default: practice } = await import('./practice.mjs'), { speechTests } = await import('./speech.mjs'), { default: katari } = await import('./katari.mjs'), { default: yokai } = await import('./yokai.mjs'), { default: soudan } = await import('./soudan.mjs');
+  assert.deepEqual([...await practice(), ...(await speechTests()).bad, ...await katari(), ...await yokai(), ...await soudan()], [], 'Speech paid for by the second, the voice that reads aloud, the seven yokai, and the writing desk');
 }
 
 console.log('\n=== 6. Castle Town ===');
 {
-  // Its rules, words, music and files, and a visit on foot. With --long every way and the whole map are walked as well
-  const { default: castle } = await import('./castle.mjs'), bad = await castle(), play = part => new Promise(done => spawn(process.execPath, [path.join(REPO, 'tests/castle-play.mjs'), part], { stdio: 'inherit' }).on('close', code => done(code && bad.push(part))));
-  await Promise.all((process.argv.includes('--long') ? ['quick', 'paths', 'map1', 'map2', 'map3'] : ['quick']).map(play)); assert.deepEqual(bad, [], 'The castle town failed');
+  // Its rules, words, music and files, a visit on foot and a journey. With --long every way, the whole map and every metre of the roads are walked as well
+  const { default: castle } = await import('./castle.mjs'), bad = await castle(), play = (file, ...part) => new Promise(done => spawn(process.execPath, [path.join(REPO, 'tests', file), ...part], { stdio: 'inherit' }).on('close', code => done(code && bad.push([file, ...part].join(' ')))));
+  await Promise.all([play('castle-play.mjs', 'quick'), play('castle-play.mjs', 'guests'), play('castle-play.mjs', 'feel'), play('tabi.mjs'), play('waza.mjs'), ...(process.argv.includes('--long') ? [...['paths', 'seek', 'map1', 'map2', 'map3'].map(part => play('castle-play.mjs', part)), play('tabi.mjs', 'feet')] : [])]); assert.deepEqual(bad, [], 'The castle town failed');
 }
 
 console.log('\nALL STORY BANK REGRESSION & SECURITY TESTS PASSED 100%!');

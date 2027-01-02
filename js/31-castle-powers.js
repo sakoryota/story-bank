@@ -53,7 +53,7 @@ function castleKatachi() {
   if (!from || castleStill() || K.every(k => from[k] === to[k])) { V.shape = to; el.innerHTML = castleFigureHtml(to); return; }
   const run = V.shapeRun = {}, t0 = performance.now(); V.shape = to; el.innerHTML = castleFigureHtml(from);
   for (const k of K) if (to[k] > from[k]) { const s = el.querySelector(`[data-k="${k}"]`), r = s.getBoundingClientRect(); s.classList.add('is-up'); if (r.width) castleUku('+' + (to[k] - from[k]), r.left + r.width / 2 - 8, r.top - 6); }
-  const step = now => { if (V.shapeRun !== run || el.hidden) return; const u = Math.min(1, (now - t0) / 900), e = 1 - Math.pow(1 - u, 3), at = {}; for (const k of K) { at[k] = from[k] + (to[k] - from[k]) * e; el.querySelector(`[data-k="${k}"] em`).textContent = Math.round(at[k]); } castleShape(el, at); if (u < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+  const step = now => { if (V.shapeRun !== run || el.hidden) return; const u = Math.max(0, Math.min(1, (now - t0) / 900)), e = 1 - Math.pow(1 - u, 3), at = {}; for (const k of K) { at[k] = from[k] + (to[k] - from[k]) * e; el.querySelector(`[data-k="${k}"] em`).textContent = Math.round(at[k]); } castleShape(el, at); if (u < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
 }
 function castleShape(el, power) { const R = Object.keys(CASTLE_POWERS).map(k => castleSpan(k, power[k])); el.querySelector('.ima').setAttribute('d', castleOutline(R)); el.querySelector('.hishi').setAttribute('d', castleDiamonds(R)); }
 /** a hand on something that can be built: the figure shows the town as it would be */

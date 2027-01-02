@@ -222,7 +222,7 @@ def chashitsu(q):
     [rock(m, .2 + .3 * (i % 2), 3.1 + i * .62, .32, .12, 20 + i, 2, .0, 'stone') for i in range(3)]; return m
 @model('azumaya', (6, 6), [(0, 1.9, 0, .5)])
 def azumaya(q):
-    m = Mesh(); box(m, -2.0, -.4, -2.0, 2.0, .20, 2.0, 'kiriishi', faces='xXzZY', taper=.05); [box(m, sx * 1.55 - .09, .2, sz * 1.55 - .09, sx * 1.55 + .09, 2.5, sz * 1.55 + .09, 'beam', 'tea', grain='y') for sx in (-1, 1) for sz in (-1, 1)]; [(box(m, -1.7, 2.24, s * 1.55 - .06, 1.7, 2.42, s * 1.55 + .06, 'beam', 'tea'), box(m, s * 1.55 - .06, 2.24, -1.7, s * 1.55 + .06, 2.42, 1.7, 'beam', 'tea')) for s in (-1, 1)]
+    m = Mesh(); box(m, -2.0, -.4, -2.0, 2.0, .20, 2.0, 'kiriishi', 'stone', faces='xXzZY', taper=.05); [box(m, sx * 1.55 - .09, .2, sz * 1.55 - .09, sx * 1.55 + .09, 2.5, sz * 1.55 + .09, 'beam', 'tea', grain='y') for sx in (-1, 1) for sz in (-1, 1)]; [(box(m, -1.7, 2.24, s * 1.55 - .06, 1.7, 2.42, s * 1.55 + .06, 'beam', 'tea'), box(m, s * 1.55 - .06, 2.24, -1.7, s * 1.55 + .06, 2.42, 1.7, 'beam', 'tea')) for s in (-1, 1)]
     box(m, -1.5, .55, -1.5, 1.5, .62, -1.05, 'planks', 'ochre'); box(m, -1.5, .55, -1.05, -1.05, .62, 1.5, 'planks', 'ochre'); q < 2 and [box(m, x - .05, .2, z - .05, x + .05, .55, z + .05, 'beam', 'tea') for x, z in ((-1.4, -1.3), (0, -1.3), (1.4, -1.3), (-1.3, 1.4))]
     m.put(roof(q, 5.3, 5.3, .78, 'yose', 'thatch', ov=1.05, c=.12, th=.26, rafter=0, under='bamboo', hafu=None)[0], 0, 2.35, 0); lathe(m, [(.42, 4.20), (.30, 4.42), (.10, 4.60), (.16, 4.74), (.01, 4.95)], 10 if q == 0 else 6, layer='noshi', pal='soot'); return m
 @model('taiho', (2, 4))

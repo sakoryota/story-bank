@@ -1,4 +1,4 @@
-const CACHE_NAME = 'story-bank-pwa-v31';
+const CACHE_NAME = 'story-bank-pwa-v32';
 // The castle town's models, textures and sound are large and change rarely: fetched when that view opens, then served from here.
 // Each is asked for by an address that says what it holds (js/36-castle-files.js), so this cache outlives a release and still never mixes two of them.
 const CASTLE_CACHE = 'story-bank-castle-3';
@@ -11,6 +11,7 @@ const ASSETS = [
   './apple-touch-icon.png',
   './styles/app.css',
   './styles/castle.css',
+  './styles/soudan.css',
   './js/01-constants.js',
   './js/02-vault-state.js',
   './js/03-audio-tts.js',
@@ -51,6 +52,11 @@ const ASSETS = [
   './js/38-ai-models.js',
   './js/39-castle-katari.js',
   './js/40-castle-yokai.js',
+  './js/41-soudan.js',
+  './js/42-castle-dochu.js',
+  './js/43-castle-michi.js',
+  './js/44-castle-koto.js',
+  './js/45-castle-kaiken.js',
   './js/workers/kokoro-tts.worker.js'
 ];
 const ALLOWED_EXTERNAL_HOSTS = new Set([

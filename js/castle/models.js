@@ -1,13 +1,16 @@
 // Model library (models.bin.gz + texture arrays) and the instanced drawing of everything built from it.
-import { THREE, raw, gunzip, json, pixels, clamp } from './engine.js';
+import { THREE, raw, soon, BOTH, gunzip, json, pixels, clamp, stamped } from './engine.js';
+import { unpack, pour } from './katachi.js';
 import { NOISE, SURFACE, CUTAWAY, WENT, PAPER } from './glsl.js';
-import { VISAGE } from './folk.js';
+import { folkInks, folkShaders, VISAGE } from './folk.js';
 
 export const SURF_VS = /* glsl */`precision highp float; ${NOISE}
 in vec4 aPos, aNrm, aMat, iA, iB; in vec2 aUv;
 uniform mat4 projectionMatrix, viewMatrix; uniform float uExt, uTime; uniform vec3 uPal[64]; uniform vec4 uWind;
 /* lie: the way a hanging cloth lies, level. It swings out from its rod and back; along itself the weave hardly gives */
 vec3 wave(vec3 wp, float w, float now, vec2 lie){ float t = now * 1.7 + dot(wp, vec3(.55, .3, .43)); vec2 d = uWind.xy * (.55 + .45 * sin(t * .43)) + .35 * vec2(sin(t * 2.1), cos(t * 1.7)); d -= lie * dot(d, lie) * .84; wp.xz += d * w * .55 * uWind.z; wp.y += abs(sin(t * 1.3)) * w * .08; return wp; }
+/* the wheel of a mill (mark 117; suisha in tools/castle/models_town.py) goes round on its axle, which lies along x */
+const vec3 AXLE = vec3(0., 2.05, 0.); vec3 rolled(vec3 p, float t){ float a = t * .55, c = cos(a), s = sin(a); p -= AXLE; p.yz = mat2(c, s, -s, c) * p.yz; return p + AXLE; }
 invariant gl_Position; out vec3 vW, vN; out vec2 vUv; out float vAo, vH; flat out vec4 vI; flat out vec3 vTint;
 #ifdef STIR
 uniform vec4 uStep; out vec2 vMove;
@@ -16,15 +19,16 @@ uniform vec4 uStep; out vec2 vMove;
 out vec2 vCor;
 #endif
 void main(){
-  vec3 p = aPos.xyz * uExt; vH = p.y; float g = iB.w; float w = aMat.w > 0. && aMat.w <= 100. ? aMat.w * .01 : 0.;
+  vec3 p = aPos.xyz * uExt; vH = p.y; bool mill = abs(aMat.w - 117.) < .5; if (mill) p = rolled(p, uTime + iA.x); float g = iB.w; float w = aMat.w > 0. && aMat.w <= 100. ? aMat.w * .01 : 0.;
   p.y = g < 1. ? min(p.y, -2. + g * 60.) * smoothstep(0., .25, g) : p.y; p *= iB.x; if (iB.y >= 10.) { float t = uTime * .62 + iB.y * 7.3, a = sin(t) * .024, b = sin(t * .73 + 1.) * .015; p.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * p.xy; p.yz = mat2(cos(b), sin(b), -sin(b), cos(b)) * p.yz; p.y += sin(t * .9 + 2.) * .13; } float c = cos(iA.w), s = sin(iA.w); mat3 R = mat3(c, 0., -s, 0., 1., 0., s, 0., c); vec3 wp = R * p + iA.xyz, w0 = wp; vec2 lie = abs(aMat.x - 15.) < .5 || abs(aMat.x - 33.) < .5 || abs(aMat.x - 35.) < .5 ? vec2(c, -s) : vec2(0.); if (w > 0.) wp = wave(w0, w, uTime, lie);
   if (aMat.w > 113.5 && aMat.w < 114.5) { float t = uTime * 6.3 + iA.x * 3. + wp.x * 23., q = aUv.y; wp += vec3(sin(t) + .6 * sin(t * 2.3), 1.6 * sin(t * 1.7) + sin(t * 3.1), cos(t * 1.3)) * q * .17; }
-  vW = wp; vN = R * aNrm.xyz; vUv = aUv; vAo = aMat.z / 255.; int k = int(aMat.y + .5); vTint = k == 1 ? uPal[int(iB.z) & 63] : k == 2 ? uPal[(int(iB.z) >> 6) & 63] : uPal[k]; vI = vec4(aMat.x, aMat.w, iB.y, g);
+  vW = wp; vN = R * (mill ? rolled(aNrm.xyz + AXLE, uTime + iA.x) - AXLE : aNrm.xyz); vUv = aUv; vAo = aMat.z / 255.; int k = int(aMat.y + .5); vTint = k == 1 ? uPal[int(iB.z) & 63] : k == 2 ? uPal[(int(iB.z) >> 6) & 63] : uPal[k]; vI = vec4(aMat.x, aMat.w, iB.y, g);
 #ifdef BOULDERS
   vCor = vec2(aPos.w, aNrm.w);
 #endif
 #ifdef STIR
   vMove = vec2(0.); if (w > 0.) { mat4 M = projectionMatrix * viewMatrix; vec4 a = M * vec4(wp, 1.), b = M * vec4(wave(w0, w, uTime - uStep.x, lie), 1.); if (b.w > .05) vMove = (a.xy / a.w - b.xy / b.w) * uStep.yz; }
+  else if (mill) { mat4 M = projectionMatrix * viewMatrix; vec4 a = M * vec4(wp, 1.), b = M * vec4(R * (rolled(aPos.xyz * uExt, uTime - uStep.x + iA.x) * iB.x) + iA.xyz, 1.); if (b.w > .05) vMove = (a.xy / a.w - b.xy / b.w) * uStep.yz; }
 #endif
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.);
 }`;
@@ -107,12 +111,12 @@ void main(){
   bool room = indoors(vW), washi = vI.y > 119.5 && vI.y < 120.5; if (washi) { alb = vTint * mix(.72, .86, texture(uNoise, vUv * vec2(.9, 2.1)).b); rough = .9; }
   if (vI.y > 113.5 && vI.y < 114.5) { o = vec4(mix(vec3(1., .30, .04), vec3(1., .74, .30), nd < 40. ? pow(max(dot(g, v), 0.), 1.4) : .5) * uLit.x * 1.7, -1.); return; } if (vI.y > 114.5 && vI.y < 115.5) { float k = texture(uNoise, vW.xz * 3.1 + vec2(uTime * .02, vW.y * 2.)).g; o = vec4(vec3(1., .26, .05) * uLit.x * smoothstep(.30, .72, k + .12 * sin(uTime * 1.7 + vW.x * 9.)) * 1.7 + shade(vec3(.10), .9, 0., 1., n, v, vW, 0.), 1.); return; }
   float tr = L == 15. ? .5 : L > 39.5 && L < 40.5 ? .75 : leaf ? .30 : 0.; vec3 c = shade(alb, rough, metal, ao, n, v, vW, tr);
-  if (room) { if (washi) { vec3 q = -g; c += alb * vec3(1., .95, .85) * (irradiance(q) + uSunCol * max(dot(q, uSunDir), 0.) / PI * sunShadow(vW + q * .14, q)) * .40; } if (vI.y > 200.) c += vec3(1., .62, .30) * uLit.x * uLit.y * mix(.30, 1.05, pow(max(dot(g, v), 0.), .8)); }
-  else if (uNight > .005) { float em = 0., top = min(.95, uLit.x * 3.3), fib = texture(uNoise, vUv * vec2(1.7, .9) + s).g; if (vI.y > 200. && vI.z < 8.) { float rb = vH * 26., w = fwidth(rb); em = mix(.30, 1.30, pow(max(dot(g, v), 0.), .9)) * mix(.80, 1.12, fib) * (1. - .24 * smoothstep(.55, .95, abs(fract(rb) - .5) * 2.) * smoothstep(.9, .3, w)); }   // a flame inside paper: brightest where you look straight through
+  if (room) { if (washi) { vec3 q = -g; c += alb * vec3(1., .95, .85) * (irradiance(q) + uSunCol * max(dot(q, uSunDir), 0.) / PI * sunShadow(vW + q * .14, q)) * .40 * uYoru; } if (vI.y > 200.) c += vec3(1., .62, .30) * uLit.x * uLit.y * mix(.30, 1.05, pow(max(dot(g, v), 0.), .8)); }
+  else if (uNight > .005) { float em = 0., top = min(.95, uLit.x * 3.3), fib = texture(uNoise, vUv * vec2(1.7, .9) + s).g; if (vI.y > 200. && abs(vI.z - 9.) > .9) { float rb = vH * 26., w = fwidth(rb); em = mix(.30, 1.30, pow(max(dot(g, v), 0.), .9)) * mix(.80, 1.12, fib) * (1. - .24 * smoothstep(.55, .95, abs(fract(rb) - .5) * 2.) * smoothstep(.9, .3, w)); }   // a flame inside paper: brightest where you look straight through
      else if (a.a > .02 && (L == 10. || L == 11.)) { float on = step(hash12(floor(vUv * vec2(1., 1.)) + s * 37.), .80); em = a.a * on * (L == 11. ? .56 : .40) * (.50 + .75 * smoothstep(1.05, .15, fract(vUv.y))) * mix(.72, 1.22, fib); } c += em * uNight * vec3(1., .50, .175) * mix(vec3(1.), alb * 2.2 + .15, .55) * top; }
   o = vec4(haze(c, vW), 1.);
 #ifdef STIR
-  if (vI.y > 0. && vI.y < 100.5) o.a = went(vMove);
+  if (vI.y > 0. && vI.y < 100.5 || abs(vI.y - 117.) < .5) o.a = went(vMove);
 #endif
 }`;
 const SH_VS = SURF_VS.replace(/out vec3 vW[\s\S]*?void main/, 'void main').replace(/vW = wp;[\s\S]*?gl_Position/, 'gl_Position').replace('vH = p.y;', '').replace(/}$/, `  if (abs(aMat.x - 15.) < .5 && projectionMatrix[0][0] < .1) gl_Position.z += projectionMatrix[2][2] * ${HELD}; }`);
@@ -121,51 +125,51 @@ const SHL_VS = SURF_VS.replace(/out vec3 vW[\s\S]*?void main/, 'out vec3 vU; voi
 /* laid down before anything else, for a house that is cut open and the room in it: how far off the nearest thing is that will surely be drawn there, so that what stands behind it, in the room or out in the town, is never coloured. A hair farther than the thing itself. Cloth, letters and leaves may let a pixel go, and are left out */
 const PRE_FS = `${SURFACE}${CLIP} in vec3 vW; flat in vec4 vI; out vec4 o; void main(){ float L = floor(vI.x + .5); if (L == 15. || L == 33. || L == 35. || L > 38.5 && L < 40.5) discard; if (vI.w > 19.5) { if (outside(int(vI.w + .5) - 20, vW)) discard; } else if (vI.w > 2.5 && cutaway(vW, vI.y > 101. ? 0. : L) > .0005) discard; o = vec4(1.); }`;
 const CUT_VS = SH_VS.replace('void main(){', 'out vec3 vW; flat out vec2 vI; void main(){').replace('gl_Position =', 'vW = wp; vI = vec2(aMat.x, g); gl_Position ='), CUT_FS = `${SURFACE}${CLIP} in vec3 vW; flat in vec2 vI; out vec4 o; void main(){ if (vI.y > 19.5) { if (outside(int(vI.y + .5) - 20, vW)) discard; } else if (vI.y > 2.5 && cutaway(vW, vI.y > 101. ? 0. : floor(vI.x + .5)) > .5) discard; o = vec4(1.); }`;
+const STIR_VS = '#define STIR\n' + SURF_VS, STIR_FS = '#define STIR\n' + SURF_FS, SOLID_FS = '#define SOLID\n' + SURF_FS, UNSEEN = { side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }, CAST = { to: 'shadow' };
+/* (stone walls are laid as the ground asks, and lie in memory as plain numbers: works.js) */ soon('#define BOULDERS\n' + SURF_VS, '#define BOULDERS\n' + SOLID_FS, BOTH, { plain: true, apart: true }); soon(SURF_VS, SOLID_FS, BOTH); soon(STIR_VS, STIR_FS, BOTH); soon(SH_VS, SH_FS, BOTH, CAST); soon(SH_VS, SH_FS, { ...BOTH }, { ...CAST, plain: true, apart: true }); soon(SHL_VS, SHL_FS, BOTH, CAST); soon(SURF_VS, PRE_FS, UNSEEN, { late: true }); soon(CUT_VS, CUT_FS, BOTH, { to: 'shadow', late: true });
 
-/** the triangles of model m at one level of detail l, read out of the pack buf. tools/castle/mesh.c writes them and tells how: a triangle hangs on an edge of one just before it, and a new corner is told by how far it is from where that edge leads one to expect it */
-export function shape(m, l, buf) {
-  if (!l.i) return null; const n = l.v, nt = l.i / 3, [told, far] = l.c, B = new Uint8Array(buf, m.at + l.o), at = nt + told + 3 * far, P = new Int16Array(n * 4), N = new Int8Array(n * 4), U = new Uint16Array(n * 2), M = new Uint8Array(n * 4), I = l.w ? new Uint32Array(l.i) : new Uint16Array(l.i), E = new Int32Array(48); let v = nt, x = nt + told, ne = 0, next = 0;
-  const edge = (a, b, d) => { const k = (ne++ & 15) * 3; E[k] = a; E[k + 1] = b; E[k + 2] = d; };
-  const corner = (a, b, d) => {
-    const s = B[v++]; if (s) return next - (s < 255 ? s : B[x] | B[x + far] << 8 | B[x++ + 2 * far] << 16); const i = next++, q = i * 4; let o = at + i, z, e; a *= 4; b *= 4; d *= 4;
-    for (let k = 0; k < 4; k++, o += 2 * n) { z = B[o] | B[o + n] << 8; P[q + k] = P[a + k] + P[b + k] - P[d + k] + (z >> 1 ^ -(z & 1)); }
-    for (let k = 0; k < 4; k++, o += n) { z = B[o]; e = N[a + k] + N[b + k] - N[d + k]; N[q + k] = (e < -127 ? -127 : e > 127 ? 127 : e) + (z >> 1 ^ -(z & 1)); }
-    for (let k = 0; k < 2; k++, o += 2 * n) { z = B[o] | B[o + n] << 8; U[i * 2 + k] = U[a / 2 + k] + U[b / 2 + k] - U[d / 2 + k] + (z >> 1 ^ -(z & 1)); }
-    for (let k = 0; k < 4; k++, o += n) { z = B[o]; M[q + k] = (k === 2 ? M[a + 2] + M[b + 2] >> 1 : M[b + k]) + (z >> 1 ^ -(z & 1)); } return i;
-  };
-  for (let t = 0, q = 0; t < nt; t++, q += 3) {
-    const e = B[t] & 15, r = B[t] >> 4; let a, b, c;
-    if (e < 15) { const f = (ne - 1 - e & 15) * 3; a = E[f + 1]; b = E[f]; c = corner(a, b, E[f + 2]); I[q + r] = a; I[q + (r + 1) % 3] = b; I[q + (r + 2) % 3] = c; }
-    else { const s = Math.max(next - 1, 0); I[q] = a = corner(s, s, s); I[q + 1] = b = corner(a, a, a); I[q + 2] = c = corner(b, b, b); edge(a, b, c); } edge(b, c, a); edge(c, a, b);
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('aPos', new THREE.BufferAttribute(P, 4, true)); g.setAttribute('aNrm', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('aUv', new THREE.Float16BufferAttribute(U, 2)); g.setAttribute('aMat', new THREE.BufferAttribute(M, 4)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.userData.solid = l.parts ? l.parts[0][1] : Infinity; return g;
-}
+const built = ([P, N, U, M, I], l) => { const g = new THREE.BufferGeometry(); g.setAttribute('aPos', new THREE.BufferAttribute(P, 4, true)); g.setAttribute('aNrm', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('aUv', new THREE.Float16BufferAttribute(U, 2)); g.setAttribute('aMat', new THREE.BufferAttribute(M, 4)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.userData.solid = l.parts ? l.parts[0][1] : Infinity; return g; };
+/** the triangles of model m at one level of detail l, read out of the pack buf */
+export const shape = (m, l, buf) => l.i ? built(unpack(m.at + l.o, l, buf), l) : null;
+/** The shapes Q of a pack, [{ l, from, to }] in the order in which they lie there, read by a worker. By then somebody walks about, and no picture waits for them. on(which of Q, the shape). Where there can be no worker it is done here */
+const read = (url, Q, size, on) => new Promise((ok, no) => {
+  const at = stamped(url), L = Q.map(({ l, from, to }) => [from, to, { v: l.v, i: l.i, w: l.w, c: l.c }]), got = (i, a) => on(i, built(a, Q[i].l)), here = () => pour(at, L, size, got).then(ok, no); let W, n = 0;
+  try { W = new Worker(import.meta.resolve('./katachi.js'), { type: 'module' }); } catch { here(); return; }
+  W.onmessage = ({ data: [i, a] }) => { if (i >= 0) { n++; got(i, a); return; } W.terminate(); if (i === -1) ok(); else no(new Error(a)); }; W.onerror = () => { W.terminate(); if (n) no(new Error('The worker stopped at ' + n)); else here(); }; W.postMessage([at, L, size]);
+});
 /** everybody's features, as tools/castle/heads.py wrote them down (sent): notes, and for each row how far every point of the plain head is moved and how its normal leans, as a picture two lines of which are one row */
 export const features = buf => {
   const B = new Uint8Array(buf), at = B.indexOf(10) + 1, J = JSON.parse(new TextDecoder().decode(B.subarray(0, at))), h = (B.length - at) / 2, n = J.points, D = new Int16Array(J.rows * n * 4); for (let r = 0, i = at; r < J.rows; r++) for (let c = 0; c < 4; c++) for (let p = 0, v = 0; p < n; p++, i++) D[(r * n + p) * 4 + c] = v = v + (B[i] | B[i + h] << 8) << 16 >> 16;
   const t = new THREE.DataTexture(D, n / 2, J.rows * 2, THREE.RGBAIntegerFormat, THREE.ShortType); t.internalFormat = 'RGBA16I'; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return [J, t]; };
 export async function loadModels(E, base) {
-  const [man, buf, kao] = await Promise.all([json(base + 'models.json'), gunzip(base + 'models.bin.gz'), gunzip(base + 'kao.bin.gz').then(features)]); const lin = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+  const names = L => Object.fromEntries(L.map((k, i) => [k, i])), M = json(base + 'models.json'), K = gunzip(base + 'kao.bin.gz').then(features); const [man, buf, kao, folk] = await Promise.all([M, gunzip(base + 'models.bin.gz'), K, Promise.all([M, K]).then(([man, kao]) => { const H = folkShaders(names(man.palNames), kao[0]); E.brew?.add(folkInks(H)); return H; })]); const lin = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
   const S = 512, L = man.layers.length, EARLY = man.layers.map((k, i) => i < 24 || ['kariha', 'ha', 'doma', 'nobori', 'moji', 'gaku', 'shiraki', 'ishi', 'face_n', 'face_g', 'face_h', 'mayu', 'hada', 'hige'].includes(k)), A = new Uint8Array(S * S * 4 * L), N = new Uint8Array(S * S * 4 * L);
   const paint = async (k, i) => { const [a, n] = await Promise.all([pixels(`${base}tex/${k}_a.webp`, S, S), pixels(`${base}tex/${k}_n.webp`, S, S * 3)]); const o = i * S * S * 4, s2 = S * S * 4, d = n.data; A.set(a.data, o); for (let p = 0; p < S * S; p++) { const q = p * 4, r = d[q + 2 * s2], ink = k === 'moji' || k === 'nobori', cut = ink || k === 'ha', plain = k === 'mayu' || k === 'hige'; N[o + q] = d[q]; N[o + q + 1] = d[q + s2]; N[o + q + 2] = ink ? 204 : cut ? 143 : r > 242 && !plain ? 225 : r; N[o + q + 3] = 255; A[o + q + 3] = cut ? r : r > 242 ? 255 : 0; } }; const some = early => Promise.all(man.layers.map((k, i) => EARLY[i] === early ? paint(k, i) : 0)); await some(true);
   const arr = (d, srgb) => { const t = new THREE.DataArrayTexture(d, S, S, L); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 6; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
   const pal = Array.from({ length: 64 }, (_, i) => new THREE.Vector3(...(man.palette[i] || [1, 1, 1]).map(lin))); const sh = { ...E.U, uTexA: { value: arr(A, true) }, uTexN: { value: arr(N, false) }, uPal: { value: pal }, uAge: { value: 0 }, uKao: { value: kao[1] }, uBrow: { value: new THREE.Vector4(kao[0].brow.lo[0], kao[0].brow.hi[0], kao[0].brow.hi[1], 0) }, uHige: { value: ['lip', 'chin', 'jaw'].map(k => new THREE.Vector3(...kao[0].beard[k])) } };
   { const i = man.palNames.indexOf('red'); if (i >= 0) pal[i].multiplyScalar(.74); }
-  const lib = { man, kao: kao[0], pal: Object.fromEntries(man.palNames.map((k, i) => [k, i])), geo: {}, uniforms: sh };
-  const add = (models, buf) => { for (const [name, m] of Object.entries(models)) { const ext = { value: m.ext }, seen = {}; lib.geo[name] = m.lod.map(l => seen[l.o] ||= shape(m, l, buf)); m.mat = raw('#define STIR\n' + SURF_VS, '#define STIR\n' + SURF_FS, { ...sh, uExt: ext }, { side: THREE.DoubleSide }); m.solid = raw(SURF_VS, '#define SOLID\n' + SURF_FS, { ...sh, uExt: ext }, { side: THREE.DoubleSide }); m.smat = m.leaf ? raw(SHL_VS, SHL_FS, { ...sh, uExt: ext }, { side: THREE.DoubleSide }) : raw(SH_VS, SH_FS, { uExt: ext, uTime: E.U.uTime, uWind: E.U.uWind, uPal: sh.uPal }, { side: THREE.DoubleSide }); m.pmat = () => m.pre_ ||= raw(SURF_VS, PRE_FS, { ...sh, uExt: ext }, { side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }); m.cmat = () => m.cut_ ||= raw(CUT_VS, CUT_FS, { ...sh, uExt: ext }, { side: THREE.DoubleSide }); } }; add(man.models, buf);
+  const lib = { man, folk, kao: kao[0], pal: names(man.palNames), geo: {}, uniforms: sh };
+  const add = (models, geo) => { for (const [name, m] of Object.entries(models)) { const ext = { value: m.ext }; lib.geo[name] = geo(m, name); m.mat = raw(STIR_VS, STIR_FS, { ...sh, uExt: ext }, BOTH); m.solid = raw(SURF_VS, SOLID_FS, { ...sh, uExt: ext }, BOTH); m.smat = m.leaf ? raw(SHL_VS, SHL_FS, { ...sh, uExt: ext }, BOTH) : raw(SH_VS, SH_FS, { uExt: ext, uTime: E.U.uTime, uWind: E.U.uWind, uPal: sh.uPal }, BOTH); m.pmat = () => m.pre_ ||= raw(SURF_VS, PRE_FS, { ...sh, uExt: ext }, UNSEEN); m.cmat = () => m.cut_ ||= raw(CUT_VS, CUT_FS, { ...sh, uExt: ext }, BOTH); } }; add(man.models, m => { const seen = {}; return m.lod.map(l => l.near ? null : seen[l.o] ||= shape(m, l, buf)); });
   /** the rooms, their contents and the surfaces only they have: fetched when somebody first goes for a walk */
-  lib.more = () => lib.wait ||= Promise.all([json(base + 'rooms.json'), gunzip(base + 'rooms.bin.gz'), some(false)]).then(([m, b]) => { Object.assign(man.models, m.models); add(m.models, b); for (const t of [sh.uTexA.value, sh.uTexN.value]) { for (let i = 0; i < L; i++) if (!EARLY[i]) t.addLayerUpdate(i); t.needsUpdate = true; } lib.rooms = true; }, e => { lib.wait = null; throw e; });
+  const rooms = async () => { const { models } = await json(base + 'rooms.json'), G = {}, Q = []; for (const [name, m] of Object.entries(models)) { const seen = {}; G[name] = m.lod.map(() => null); m.lod.forEach((l, i) => { if (!l.i) return; if (seen[l.o]) seen[l.o].push(i); else Q.push({ name, l, from: m.at + l.o, to: 0, all: seen[l.o] = [i] }); }); } await read(base + 'rooms.bin.gz', Q, 0, (k, g) => { for (const i of Q[k].all) G[Q[k].name][i] = g; }); return [models, G]; };
+  lib.more = () => lib.wait ||= Promise.all([rooms(), some(false)]).then(async ([[M, G]]) => { Object.assign(man.models, M); add(M, (m, name) => G[name]); /* one to a picture: all of them at once would hold it up for a twentieth of a second */ for (let i = 0; i < L; i++) if (!EARLY[i]) for (const t of [sh.uTexA.value, sh.uTexN.value]) { t.addLayerUpdate(i); t.needsUpdate = true; await new Promise(r => setTimeout(r, 17)); } lib.rooms = true; }, e => { lib.wait = null; throw e; });
+  /** People as one sees them from close by: two thirds of everything there is to fetch, and from the air nobody sees any of it. They come once the town stands, one shape after another, those first whom one meets first (tools/castle/hito.mjs). on(name): all of somebody is there. Until then whoever is near is drawn as if he were farther off */
+  lib.near = on => lib.coming ||= (() => {
+    const Q = Object.entries(man.models).flatMap(([name, m]) => m.lod.map((l, i) => ({ name, i, l, from: l.o, to: l.o + l.near }))).filter(q => q.l.near && !lib.geo[q.name][q.i]).sort((a, b) => a.from - b.from), left = {}; for (const q of Q) left[q.name] = (left[q.name] || 0) + 1;
+    return Q.length ? read(base + 'hito.bin.gz', Q, man.hito, (k, g) => { const q = Q[k]; lib.geo[q.name][q.i] = g; if (!--left[q.name]) on(q.name); }) : Promise.resolve();
+  })().catch(e => { lib.coming = null; throw e; });
   return lib;
 }
 
 /** Draws any number of placed models with distance LOD. item: {m, x, y, z, rot, s, seed, col, g} */
 const _m = new THREE.Matrix4(), _f = new Float64Array(20);
 export class Instances {
-  constructor(E, lib, { lod = [115, 420], cull = 1e9, shadow = true, minPx = 1.1, cut = false } = {}) { this.cut = cut; this.E = E; this.lib = lib; this.lod = lod; this.items = []; this.B = {}; this.dirty = true; this.cull = cull; this.minPx = minPx; this.doShadow = shadow; this.last = new THREE.Vector3(1e9, 0, 0); this.lq = new THREE.Quaternion(); E.hooks.push(this); this.fr = new THREE.Frustum(); }
+  /** steps: in how many of the four steps of the shadow one sees at once what has been put down. The others come round to it by themselves */
+  constructor(E, lib, { lod = [115, 420], cull = 1e9, shadow = true, minPx = 1.1, cut = false, steps = 4 } = {}) { this.cut = cut; this.steps = steps; this.E = E; this.lib = lib; this.lod = lod; this.items = []; this.B = {}; this.dirty = true; this.cull = cull; this.minPx = minPx; this.doShadow = shadow; this.last = new THREE.Vector3(1e9, 0, 0); this.lq = new THREE.Quaternion(); E.hooks.push(this); this.fr = new THREE.Frustum(); }
   /** items are kept sorted by model and mirrored into flat arrays, so choosing what to draw each frame is one tight loop */
   set(items) {
     const n = {}; for (const i of items) n[i.m] = (n[i.m] || 0) + 1; for (const m in n) this.bucket(m, n[m]); let at = 0; for (const m in this.B) { const b = this.B[m]; b.i0 = b.i1 = at; at += n[m] || 0; } const o = this.items = new Array(items.length); for (const it of items) o[this.B[it.m].i1++] = it; this.list = Object.values(this.B);
-    if (!(this.A?.length >= at * 8)) { const c = Math.ceil(at * 1.25) + 16; this.A = new Float32Array(c * 8); this.C = new Float32Array(c * 7); } this.dirty = true; this.E.sc.forEach(c => c.dirty = true);
+    if (!(this.A?.length >= at * 8)) { const c = Math.ceil(at * 1.25) + 16; this.A = new Float32Array(c * 8); this.C = new Float32Array(c * 7); } this.dirty = true; for (const c of this.E.sc.slice(0, this.steps)) c.dirty = true;
   }
   sync() {
     const A = this.A, C = this.C, I = this.items; for (const b of this.list) { const M = b.M, r = M.r, h = M.max[1], q = Math.hypot(r, h), f = b.h / 11; for (let i = b.i0; i < b.i1; i++) { const it = I[i], s = it.s || 1, a = i * 8, c = i * 7; A[a] = it.x; A[a + 1] = it.y; A[a + 2] = it.z; A[a + 3] = it.rot || 0; A[a + 4] = s; A[a + 5] = it.seed || 0; A[a + 6] = it.col || 0; A[a + 7] = it.off ? 0 : it.g ?? 1; C[c] = it.x; C[c + 1] = it.y + h * s * .5; C[c + 2] = it.z; const R = Math.hypot(r * s, h * s * .5); C[c + 3] = R + 1; C[c + 6] = R < 4 ? R * .3 : R + 1; C[c + 4] = clamp(f * s, .22, 2.6); C[c + 5] = q * s; } }

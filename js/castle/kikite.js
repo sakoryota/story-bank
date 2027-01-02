@@ -2,7 +2,7 @@
 import { clamp, smooth } from './engine.js';
 import { Feet } from './walk.js';
 /** where they stand, as the speaker sees it: metres to the right of the one who is spoken to, and metres behind him */
-const PLACES = [[.98, 1.15], [-1.04, 1.4], [1.72, 1.9], [-1.80, 2.15], [.42, 2.5], [-.50, 3.0]];
+const PLACES = [[.98, 1.15], [-1.04, 1.4], [1.72, 1.9], [-1.80, 2.15], [.42, 2.5], [-.50, 3.0], [.9, 2.8], [-1.05, 2.9], [2.3, 2.4], [-2.4, 2.5]];
 /** who comes: mostly townspeople. Children are asleep at night */
 const KINDS = ['p_onna', 'p_chonin', 'p_kodomo', 'p_shokunin', 'p_onna', 'p_shonin', 'p_kodomo', 'p_hyakusho', 'p_chonin', 'p_samurai'], DYES = ['indigo', 'persim', 'navy', 'moss', 'plum', 'tea', 'patina', 'ochre'];
 /** Somebody who stands there bows: p.nod = { t: seconds since it began, deep: how far, in radians, T: how long it takes }. Gives false once it is over */
@@ -16,7 +16,8 @@ export class Audience {
   route(A, u, v) {
     const w = this.w, F = this.F ||= new Feet(w), s = Math.sign(u), X = A.x + A.f[0] * v + A.r[0] * u, Z = A.z + A.f[1] * v + A.r[1] * u; F.models = w.walk.feet.models; F.gather(X, Z);
     const y = F.step(X, Z, Math.max(w.town.works.floor(X, Z), F.planks(X, Z)), A.r[0] * s, A.r[1] * s); if (y === null || Math.abs(y - A.y) > .5 || !F.clear(A.x, A.z, X, Z, A.y + 1.2) || !F.clear(...A.e, X, Z, A.y + 1.5)) return null;
-    if (w.people.close.some(p => { if (p.sp > .01 && !p.held) return false; const a = w.people.at(p); return Math.hypot(a[0] - X, a[2] - Z) < .7; })) return null;
+    if ([...w.people.close, ...(w.extras || [])].some(p => { if (p.goes || p.sp > .01 && !p.held) return false; const a = w.people.at(p); /* among them whoever has come with a guest */ return Math.hypot(a[0] - X, a[2] - Z) < .7; })) return null;
+    { const ex = X - A.e[0], ez = Z - A.e[1], l = Math.hypot(ex, ez); if ([A, ...(w.extras || [])].some(p => { const px = p.x - A.e[0], pz = p.z - A.e[1], t = (px * ex + pz * ez) / l; return !p.kiki && t > 0 && t < l && Math.abs(px * ez - pz * ex) / l < .3; })) return null; } // a face that looks over somebody's shoulder belongs to nobody
     for (const k of [.12, .5, 1.1, 2.4]) {      // straight in from the side, or more and more from behind
       const l = Math.hypot(1, k), dx = (A.r[0] * s + A.f[0] * k) / l, dz = (A.r[1] * s + A.f[1] * k) / l, L = [[X, y, Z]]; let h = y; for (let t = .3; t < 11; t += .3) { const x = X + dx * t, z = Z + dz * t; F.gather(x, z); h = F.step(x, z, h, dx, dz); if (h === null) break; L.push([x, h, z]); if (Math.abs(u) + t / l > A.half * (A.d + v + t * k / l) + .75 || t > 4 && !F.clear(...A.e, x, z, h + 1.4)) return L.reverse(); }
     } return null;

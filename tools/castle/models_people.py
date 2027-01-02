@@ -43,6 +43,16 @@ def onna(q): return body(q, 'f', hem=.09, sleeve=1.5)
 @model('p_kasa', foot=(1, 1), gait=(1, .52))
 def onna_kasa(q):
     m = body(q, 'f', hem=.09, sleeve=1.5); cyl(m, (.20, 1.10, .12), (.10, 2.02, .02), .010, None, 4, 'paint', 'tea', False); lathe(m, [(.62, 1.78), (.42, 1.89), (.02, 2.02)], 14 if q == 0 else 7 if q == 1 else 5, at=(.10, 0, .02), layer='paint', pal='accent2'); return m
+# who goes out after dark carries a light: a paper lantern on a short stick, held out before the right hip
+LIGHT = V(.246, .865, .235), unit(V(.02, .46, .89)); TIP = LIGHT[0] + LIGHT[1] * .40
+def hand_lantern(m, q):
+    x, y, z = TIP; a = LIGHT[0] - LIGHT[1] * .075; y0 = y - .345; cyl(m, a, TIP, .0085, .0065, 8 if q < 0 else 4, 'paint', 'tea'); q < 1 and cyl(m, (x, y - .055, z), TIP, .0022, None, 4, 'paint', 'black')
+    lathe(m, hoops(.098, .27, 21, y0) if q < 0 else [(.05, y0), (.095, y0 + .05), (.098, y0 + .135), (.095, y0 + .22), (.05, y0 + .27)], 28 if q < 0 else 8 if q == 0 else 5, at=(x, 0, z), layer='paint', pal='glow')
+    q < 1 and rims(m, x, y0, z, .098, .27, 20 if q < 0 else 6); return m
+@model('p_hi_chonin', foot=(.5, .5), gait=(1, .8))
+def chonin_light(q): return hand_lantern(body(q, hem=.24), q)
+@model('p_hi_onna', foot=(.5, .5), gait=(1, .52))
+def onna_light(q): return hand_lantern(body(q, 'f', hem=.09, sleeve=1.5), q)
 @model('p_samurai', gait=(1, .70))
 def samurai(q):
     m = body(q, hakama='accent2', obi='white', wide=1.05); swords(m, q)
@@ -94,7 +104,7 @@ def rider(near, trousers='accent2', back=False, lean=0., **k):
 # ---------------------------------------------------------------- the same people for a camera a few steps away
 import figures as F
 # the ways a crowd wears its hair, and how many of a hundred wear each
-MEN = dict(styles=(F.ichomage, F.tabusa, F.chasen, F.rough)); SWORDS = dict(styles=(F.chasen, F.tabusa, F.ichomage)); HANDS_ = dict(styles=(F.rough, F.ichomage)); PORTERS = dict(styles=(F.tabusa, F.ichomage)); WOMEN = dict(styles=(F.taregami, F.kushimaki, F.girl, F.nihongami, F.marumage, F.anesan)); KIDS = dict(styles=(F.kappa, F.wakashu, F.chonko, F.momoware))
+MEN = dict(styles=(F.ichomage, F.tabusa, F.chasen, F.rough)); SWORDS = dict(styles=(F.chasen, F.tabusa, F.ichomage)); HANDS_ = dict(styles=(F.rough, F.ichomage)); PORTERS = dict(styles=(F.tabusa, F.ichomage)); SEA = dict(styles=(F.tabusa, F.rough)); WOMEN = dict(styles=(F.taregami, F.kushimaki, F.girl, F.nihongami, F.marumage, F.anesan)); KIDS = dict(styles=(F.kappa, F.wakashu, F.chonko, F.momoware))
 SHARE = {F.ichomage: (.46, .22, .14, .18), F.chasen: (.40, .24, .36), F.rough: (.56, .44), F.tabusa: (.42, .58), F.taregami: (.26, .15, .20, .15, .12, .12), F.kappa: (.20, .38, .24, .18)}
 CLASPED = (((-.050, .985, .182), (.93, -.30, .10), (-.25, .42, 1.), .34), ((.052, .998, .194), (-.93, -.32, .10), (.25, .42, 1.), .34))      # one hand laid over the other, as a woman stands
 DEMURE = tuple((*h, (s * .55, -.50, -.65)) for h, s in zip(CLASPED, (-1, 1)))      # the same with her elbows kept to her sides
@@ -114,6 +124,11 @@ def _(): return F.person('f', hem=.065, sleeve=1.75, wide=.92, tabi='white', see
 def _():
     m = F.person('f', hem=.065, sleeve=1.75, wide=.90, tabi='white', seed=5, **WOMEN, hold=(None, (*F.grip((.158, 1.130, .200), (-.06, 1, -.16), (.30, 0, .95), 1, .0085), (.42, -.60, -.62)))); a, b = V(.165, 1.02, .218), V(.100, 2.06, .050); cyl(m, a, b, .0085, None, 8, 'paint', 'tea'); d = unit(b - a); t = Mesh(); F.paper(t, [(.64, -.262), (.50, -.185), (.32, -.105), (.14, -.040), (.02, -.005)], ('accent2', 'cream', 'accent2', 'accent2'), runner=-.30)
     lathe(t, [(.010, -.325), (.021, -.318), (.021, -.284), (.010, -.278)], 12, layer='paint', pal='black'); cyl(t, (0, -.01, 0), (0, .035, 0), .020, .012, 10, 'paint', 'black'); x = unit(np.cross(d, V(0, 0, 1))); t.xf((np.stack([x, d, np.cross(x, d)], 1), b)); m.put(t); return m
+def lantern_hand(elbow=(.45, -.62, -.60)): return (*F.grip(LIGHT[0], LIGHT[1], (.10, -.86, .50), 1, .0085), elbow)
+@hero('p_hi_chonin')
+def _(): return hand_lantern(F.person(hem=.17, seed=47, **MEN, hold=(None, lantern_hand())), -1)
+@hero('p_hi_onna')
+def _(): return hand_lantern(F.person('f', hem=.065, sleeve=1.75, wide=.91, tabi='white', seed=48, **WOMEN, hold=(None, lantern_hand((.42, -.60, -.62)))), -1)
 @hero('p_samurai')
 def _(): m = F.person(hakama='accent2', obi='white', wide=1.03, tabi='white', sleeve=1.25, seed=6, press=STOLE, **SWORDS); F.wings(m); F.blades(m); return m
 @hero('p_ashigaru')
@@ -189,11 +204,13 @@ def _():
     fold = lambda a, y: (.013 * F.crease(8 * a + .5 * np.sin(3 * a)) + .006 * np.sin(5 * a + 1.3)) * F.sst(.96, .30, y) - .004 * F.bell(d(a, 0.), .05) * F.sst(1.02, .96, y)
     P = F.Loft([(.045, 0, .010, .262, .232, 2.1), (.30, 0, .006, .236, .206, 2.1), (.62, 0, .002, .208, .172, 2.2), (.84, 0, 0, .186, .146, 2.3), (.955, 0, 0, .164, .125, 2.4), (1.02, 0, 0, .158, .119, 2.4)], fold); P.skin(m, np.linspace(1.02, .046, 40), 'black', n=112)
     [P.band(m, [(a, y) for a in np.linspace(-np.pi, np.pi, 33)], .050, 'soot', .010 + .003 * (i % 2), n=72) for i, y in enumerate((.942, .982))]; [F.tube(m, [P.pos(.62 + s * .05, .955, .018), P.pos(.66 + s * .09, .80, .024), P.pos(.66 + s * .10, .60, .020), P.pos(.65 + s * .12, .47, .022)], [.026, .028, .030, .033], [.004] * 4, 'soot', n=10, rows=14) for s in (0, 1)]
-    B = F.Loft([(1.0, 0, 0, .152, .112, 2.4), (1.36, 0, 0, .165, .110, 2.4)]); [F.blob(m, B.pos(0, y, .013 + .008 * F.bell(y - 1.2, .1)), (.0052, .0052, .0040), 'soot', 118, n=8) for y in np.linspace(1.03, 1.37, 11)]; [F.blob(m, P.pos(0, y, .001), (.0052, .0052, .0040), 'soot', n=8) for y in np.linspace(.40, .90, 16)]
+    B = F.Loft([(1.0, 0, 0, .152, .112, 2.4), (1.36, 0, 0, .165, .110, 2.4)]); o = lambda y: .0165 + .0085 * F.bell(y - 1.2, .1); w_ = np.linspace(1.004, 1.398, 15); B.band(m, [(0, y) for y in w_], .066, 'black', [o(y) for y in w_], 118, n=56, prof=F.STRIP, flat=True); [F.blob(m, B.pos(0, y, o(y) + .0028), (.0052, .0052, .0040), 'soot', 118, n=8) for y in np.linspace(1.03, 1.37, 11)];      # the two fronts meet under a strip that runs down with the buttons
+    [F.blob(m, P.pos(0, y, .001), (.0052, .0052, .0040), 'soot', n=8) for y in np.linspace(.40, .90, 16)]
     lathe(m, [(.0640, 1.398), (.0625, 1.412), (.0610, 1.440), (.0590, 1.441)], 40, at=(0, 0, .004), layer='cloth', pal='black'); lathe(m, [(.0600, 1.436), (.0592, 1.450), (.0570, 1.450)], 40, at=(0, 0, .004), layer='paint', pal='white')
     u, v = np.meshgrid(np.linspace(-1, 1, 73), np.linspace(0, 1, 19)); a = np.pi - u * (1.78 - .20 * v); r = .092 + .118 * np.minimum(1, v * 9) ** .6 + .085 * v + (.020 * v ** .8) * F.crease(u * 15 + .8 * np.sin(u * 6 + v)); X = np.stack([r * np.sin(a) * (1.02 - .10 * v), 1.418 - .040 * np.minimum(1, v * 9) - .010 * np.abs(np.sin(a)) - v * 1.02, r * .86 * np.cos(a) - .012 - .030 * v], -1)
     N = unit(np.cross(np.gradient(X, axis=1), np.gradient(X, axis=0))); N = np.where((N * np.stack([np.sin(a), 0 * a, np.cos(a)], -1)).sum(-1).mean() < 0, -N, N); mantle(m, X, N, np.stack([u, -v], -1) * .4, 'aoge', 'black')
-    q = np.linspace(-1, 1, 15); F.tube(m, [B.pos(s * .92 * (1 - .15 * abs(s)), 1.375 - .165 * (1 - abs(s) ** 1.5), .016) for s in q], [.0026] * 15, [.0026] * 15, 'gold', n=6, rows=40, close=False); c = B.pos(0, 1.175, .022); box(m, c[0] - .0065, c[1] - .044, c[2] - .004, c[0] + .0065, c[1] + .034, c[2] + .004, 'metal', 'gold'); box(m, c[0] - .0255, c[1] + .004, c[2] - .004, c[0] + .0255, c[1] + .017, c[2] + .004, 'metal', 'gold')
+    q = np.linspace(-1, 1, 29); y_ = 1.375 - .165 * (1 - np.abs(q) ** 1.5); F.tube(m, [B.pos(s * .92 * (1 - .15 * abs(s)), y, .016 + (o(y) - .0092) * F.sst(.42, .28, abs(s))) for s, y in zip(q, y_)], [.0026] * 29, [.0026] * 29, 'gold', 118, n=6, rows=72, close=False); c = B.pos(0, 1.175, .0335)      # the cord goes over the strip, and the cross hangs from it
+    box(m, c[0] - .0065, c[1] - .044, c[2] - .004, c[0] + .0065, c[1] + .034, c[2] + .004, 'metal', 'gold', flag=118); box(m, c[0] - .0255, c[1] + .004, c[2] - .0045, c[0] + .0255, c[1] + .017, c[2] + .0045, 'metal', 'gold', flag=118)
     @F.on_head
     def hat(m): lathe(m, [(.206, 1.608), (.204, 1.615), (.118, 1.609), (.109, 1.632), (.101, 1.664), (.082, 1.684), (.045, 1.692), (.004, 1.693)], 40, layer='cloth', pal='black'); lathe(m, [(.004, 1.602), (.206, 1.608)], 40, layer='cloth', pal='black'); lathe(m, [(.1165, 1.611), (.1170, 1.620), (.1120, 1.636), (.1100, 1.638)], 36, layer='paint', pal='soot')
     hat(m); return m
@@ -217,6 +234,11 @@ far('p_tono', gait=(1, .72), kw=dict(top='accent', obi='white', hakama='accent2'
 @hero('p_tono')
 def _():
     m = F.person(top='accent', obi='white', hakama='accent2', wide=1.02, tabi='white', sleeve=1.35, seed=21, styles=(F.chasen,), jacket=.60); F.haori(m, 'accent', armed=True, seed=5); F.blades(m, True); return m
+far('p_umi', gait=(1, .74), kw=dict(top='cream', obi='white', hakama='accent2', wide=1.10))
+@hero('p_umi')
+def _():
+    """a captain of the inland sea: a sleeveless surcoat, open over a plain robe, and two swords"""
+    m = F.person(top='cream', obi='white', hakama='accent2', wide=1.05, tabi='navy', sleeve=1.20, seed=33, jacket=.64, vest=True, **SEA); F.haori(m, 'accent', hem=.64, marks=False, armed=True, vest=True, seed=12); F.blades(m); return m
 far('p_hime', gait=(1, .62), kw=dict(sex='f', hem=.07, sleeve=1.8))
 @hero('p_hime')
 def _():
@@ -295,16 +317,16 @@ benched('k_chonin_c', seed=43, **MEN); benched('k_onna_c', sex='f', sleeve=1.8, 
 benched('k_samurai_c', **SWORDS, press=STOLE, obi='accent2', sleeve=1.25, seed=41, lap='accent2', split=True, hem=-.34, tabi='white', extra=drop(lambda t: F.wings(t)), far=dict(lap='accent2'))
 benched('k_shonin_c', who='o', hair='grey', sleeve=1.2, seed=42, jacket=.86, vest=True, tabi='white', extra=drop(lambda t: F.haori(t, 'accent2', .86, marks=False, vest=True)))
 seated('k_shosei', seed=38, who='k', sex='m', style='kappa', wide=.94)
-for S_, L_ in ((MEN, 'p_chonin k_chonin k_chonin_c'), (SWORDS, 'p_samurai k_samurai k_samurai_c'), (HANDS_, 'p_shokunin p_sendo'), (PORTERS, 'p_ninsoku'), (WOMEN, 'p_onna p_kasa k_onna k_onna_c'), (KIDS, 'p_kodomo')):
+for S_, L_ in ((MEN, 'p_chonin p_hi_chonin k_chonin k_chonin_c'), (SWORDS, 'p_samurai k_samurai k_samurai_c'), (HANDS_, 'p_shokunin p_sendo'), (PORTERS, 'p_ninsoku'), (SEA, 'p_umi'), (WOMEN, 'p_onna p_kasa p_hi_onna k_onna k_onna_c'), (KIDS, 'p_kodomo')):
     for k_ in L_.split(): W_ = S_['styles']; H_ = MODELS[k_]['styles'] = SHARE[W_[0]]; i_ = W_.index(F.ichomage) if F.ichomage in W_ else None; i_ is None or MODELS[k_].update(shave=(round(sum(H_[:i_]), 3), round(sum(H_[:i_ + 1]), 3)))
 for k_ in 'p_shonin k_shonin k_shonin_c p_bateren'.split(): MODELS[k_]['grey'] = 1
 for k_ in 'p_nanban p_bateren'.split(): MODELS[k_]['brown'] = 1                                                     # the hair of the far west
 for k_ in 'p_hime k_hime u_hime'.split(): MODELS[k_]['lady'] = 1                                                      # they paint their faces
-for k_, v_ in dict(p_hyakusho=.42, p_sendo=.42, p_ninsoku=.36, p_botefuri=.30, p_shokunin=.22, p_ashigaru=.22, p_kodomo=.12, p_chonin=.06, k_chonin=.06, k_chonin_c=.06, p_onna=-.05, k_onna=-.05, p_kasa=-.10, p_banto=-.12, p_shonin=-.08, k_shonin=-.08, p_tono=-.10, p_hime=-.45, p_kuge=-.30, k_kuge=-.30, k_hime=-.45, k_shosei=-.10).items(): MODELS[k_]['tan'] = v_
+for k_, v_ in dict(p_hyakusho=.42, p_sendo=.42, p_umi=.40, p_ninsoku=.36, p_botefuri=.30, p_shokunin=.22, p_ashigaru=.22, p_kodomo=.12, p_chonin=.06, p_hi_chonin=.06, k_chonin=.06, k_chonin_c=.06, p_onna=-.05, p_hi_onna=-.05, k_onna=-.05, p_kasa=-.10, p_banto=-.12, p_shonin=-.08, k_shonin=-.08, p_tono=-.10, p_hime=-.45, p_kuge=-.30, k_kuge=-.30, k_hime=-.45, k_shosei=-.10).items(): MODELS[k_]['tan'] = v_
 # what they carry keeps the trunk from turning on its own
-for k_, v_ in dict(p_ashigaru=1, p_botefuri=2, p_kasa=1, p_hyakusho=2, p_ninsoku=.6, p_kuge=.5, p_aku=.5).items(): MODELS[k_]['stiff'] = v_
+for k_, v_ in dict(p_ashigaru=1, p_botefuri=2, p_kasa=1, p_hi_chonin=1, p_hi_onna=1, p_hyakusho=2, p_ninsoku=.6, p_kuge=.5, p_aku=.5).items(): MODELS[k_]['stiff'] = v_
 # the cloth they wear under a coat, by its number in the palette: js/castle/folk.js holds it back, or it would come through as they run
-for k_, v_ in dict(p_tono='accent2', p_shonin='accent', p_bateren='black').items(): MODELS[k_]['under'] = PI[v_]
+for k_, v_ in dict(p_tono='accent2', p_umi='accent2', p_shonin='accent', p_bateren='black').items(): MODELS[k_]['under'] = PI[v_]
 # how many of a hundred men let a beard grow (js/castle/folk.js, beard)
-for k_, v_ in dict(p_samurai=.52, k_samurai=.52, k_samurai_c=.52, p_ashigaru=.40, p_sendo=.60, p_ninsoku=.46, p_hyakusho=.34, p_botefuri=.26, p_shokunin=.36, p_chonin=.22, k_chonin=.22, k_chonin_c=.22, p_shonin=.24, k_shonin=.24, k_shonin_c=.24, p_kuge=.40, k_kuge=.40, p_min=2, p_joseon=2, p_nanban=3, p_bateren=3).items(): MODELS[k_]['beard'] = v_
+for k_, v_ in dict(p_samurai=.52, k_samurai=.52, k_samurai_c=.52, p_ashigaru=.40, p_sendo=.60, p_umi=.90, p_ninsoku=.46, p_hyakusho=.34, p_botefuri=.26, p_shokunin=.36, p_chonin=.22, p_hi_chonin=.22, k_chonin=.22, k_chonin_c=.22, p_shonin=.24, k_shonin=.24, k_shonin_c=.24, p_kuge=.40, k_kuge=.40, p_min=2, p_joseon=2, p_nanban=3, p_bateren=3).items(): MODELS[k_]['beard'] = v_
 

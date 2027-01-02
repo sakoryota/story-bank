@@ -1,7 +1,7 @@
 """Build every model, bake vertex AO, quantise, write <out>/models.bin.gz + models.json.
 usage: python pack.py <outdir> <ao.dylib> [--rooms] [name ...]   (with names, only those models are rebuilt inside the existing files;
 --rooms builds what is only needed indoors into rooms.bin.gz + rooms.json, fetched when somebody first goes for a walk)"""
-import sys, json, gzip, time, importlib, os, ctypes, numpy as np
+import sys, json, gzip, time, importlib, os, ctypes, subprocess, numpy as np
 from concurrent.futures import ProcessPoolExecutor
 from jp import *
 ROOMS = '--rooms' in sys.argv; FILE = 'rooms' if ROOMS else 'models'
@@ -174,11 +174,13 @@ def one(a):
 if __name__ == '__main__':
     out, dylib, names = sys.argv[1], sys.argv[2], [a for a in sys.argv[3:] if a != '--rooms']; R = registry(); lost = [n for n in names if n not in R]; lost and sys.exit(f"No {'room' if ROOMS else 'model'} is called {', '.join(lost)}." + ('' if ROOMS else ' Rooms need --rooms.')); names = [n for n in R if n in names] if names else list(R); t = time.time()
     with ProcessPoolExecutor(6) as ex: res = list(ex.map(one, [(n, dylib) for n in names]))
+    split = lambda *a: ROOMS or subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hito.mjs'), *a, out], check=True)      # what is only seen of people from close by lies in a file of its own
     if len(names) < len(R) and os.path.exists(f'{out}/{FILE}.json'):                              # keep everything that was not rebuilt
+        split('--join')
         old = json.load(open(f'{out}/{FILE}.json'))['models']; raw = gzip.decompress(open(f'{out}/{FILE}.bin.gz', 'rb').read()); at = sorted(m['at'] for m in old.values()) + [len(raw)]; new = {n: (m, b) for n, m, b in res}
         res = [(n, *(new[n] if n in new else ({k: v for k, v in old[n].items() if k != 'at'}, raw[old[n]['at']:at[at.index(old[n]['at']) + 1]]))) for n in R if n in new or n in old]
     man, blob = {}, b''
     for n, m, b in res: m['at'] = len(blob); man[n] = m; blob += b
     json.dump(dict(layers=list(TILE), palette=[[round(c / 255, 4) for c in v] for v in PAL.values()], palNames=list(PAL), models=man), open(f'{out}/{FILE}.json', 'w'), separators=(',', ':'))
     open(f'{out}/{FILE}.bin.gz', 'wb').write(gzip.compress(blob, int(os.environ.get('GZ', 9)), mtime=0)); tr = [sum(m['lod'][q]['i'] for m in man.values()) // 3 for q in range(3)]
-    print(len(man), 'models', tr, 'raw %.1fMB gz %.1fMB' % (len(blob) / 1e6, os.path.getsize(f'{out}/{FILE}.bin.gz') / 1e6), '%.1fs' % (time.time() - t))
+    print(len(man), 'models', tr, 'raw %.1fMB gz %.1fMB' % (len(blob) / 1e6, os.path.getsize(f'{out}/{FILE}.bin.gz') / 1e6), '%.1fs' % (time.time() - t)); split()

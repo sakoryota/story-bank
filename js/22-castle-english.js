@@ -473,7 +473,7 @@ const CASTLE_PHRASES = `
 今朝はいい鯛が揚がりました。 | We landed some beautiful sea bream this morning.
 沖で見ると、この町の灯が日に日に増えていくのがわかるんですよ。 | From out at sea, I can see your town lights growing day by day.
 鯛で祝う | Celebrate with the fish
-浜でささやかな宴になった。 | It turned into a cozy little party on the beach.
+今夜は、どの長屋も鯛の膳。うわさを聞いて、人が越してくる。 | There is sea bream on every table tonight. Word gets round, and people move in.
 市に出す | Send it to the market
 市で飛ぶように売れた。 | It sold out in no time.
 旅の琵琶法師 | Traveling Lute Player
@@ -499,7 +499,7 @@ const CASTLE_PHRASES = `
 あんたが、この浜の主か。 | So you’re the one who runs this shore.
 潮の流れは銭では動かん。だが、男の約束なら、わしらは動く。 | Money can’t move the tide. But give us your word, and we’ll move for you.
 盟約の話をする | Discuss an alliance
-頭領はにやりと笑った。次の盟約が安くなった。 | The chief grinned. Your first alliance will cost less.
+頭領はにやりと笑い、盟約の礼金を負けてくれた。 | The chief grinned, and took something off the price of an alliance.
 酒をくみかわす | Share a drink
 夜どおし海の話を聞いた。浜の者たちとも打ちとけた。 | You listened to sea stories all night, and his crew warmed to the locals.
 九鬼の船大将 | Captain of the Kuki
@@ -513,7 +513,7 @@ const CASTLE_PHRASES = `
 要は、相手の目を見て話せるかどうか。それだけのことです。 | It all comes down to one thing. Can you look the other person in the eye when you speak?
 海の道を教わる | Learn the sea routes
 五島から明への道が、ぐっと近くなった。 | The route to China suddenly feels much shorter.
-ともに朝餉をとる | Have breakfast together
+ともに膳をかこむ | Share a meal together
 「あなたの声は、よく通る」と当主は言った。 | “Your voice carries well,” he told you.
 島では、海のむこうの灯が見えます。 | From our island, we can see the lights on the other side.
 橋のない海に、橋をかけるのが、わたしどもの役目でございます。 | There is no bridge across this sea, so it is our job to be the bridge.
@@ -526,7 +526,7 @@ const CASTLE_PHRASES = `
 この町の人は、よく笑う。よい殿がおられるのだと、すぐに分かりました。 | People here laugh a lot. I knew at once that they had a good leader.
 行列で迎える | Welcome them with a parade
 大手通を楽の音がとおり、町じゅうが道に出た。 | Music filled Main Street, and the whole town came out to watch.
-書をかわす | Exchange writings
+書をかわす | Talk in writing
 夜がふけるまで、筆だけで語りあった。 | You talked late into the night, using only your brushes.
 明の船主 | Ship Owner from Ming China
 ニイハオ。この湊、水が深くて、とてもよろしい。 | Ni hao. The water in this harbor is deep. Very good.
@@ -538,6 +538,13 @@ const CASTLE_PHRASES = `
 南蛮の宣教師 | European Missionary
 コンニチハ。ワタシ、日本ノ話、大好キデス。 | Hello! I love stories from Japan.
 人ノ心ヲ動カス話ニハ、カナラズ「ナゼ」ガアリマス。 | A story that moves people always has a “why” in it.
+南蛮の使節 | Envoy from Europe
+海のむこうで、この町のうわさを聞きました。 | I heard of this town far across the sea.
+殿がどのように問いに答える方なのか、この目と耳でたしかめたい。 | I want to see and hear for myself how its lord answers a question.
+会見にのぞむ | Meet the envoy
+使節は、殿の言葉をひとつのこらず書きとめた。 | The envoy wrote down every word you said.
+茶でもてなす | Offer him tea
+使節は湯のみを両手で持ち、しばらく黙っていた。 | The envoy held the cup in both hands and said nothing for a while.
 南蛮船の船長 | Captain of a European Ship
 やあ、友よ！　三つの海をこえて来たぞ。 | Hello, my friend! I crossed three oceans to get here.
 嵐の夜、舵をにぎって何を考えていたと思う？　この町の灯のことさ。 | One stormy night, my hands on the wheel, what do you think was on my mind? The lights of this town.
@@ -596,14 +603,12 @@ const CASTLE_PHRASES = `
 殿さま、こちらへどうぞ。いちばんいい枝の下です。 | Over here, my lord! We saved you the best spot under the tree.
 一年でいちばん、みんなの声が明るい日です。 | This is the day of the year when everyone sounds happiest.
 いっしょに座る | Sit down with them
-日が暮れるまで、笑い声がたえなかった。 | The laughter went on until sunset.
+その日は、いつまでも笑い声がたえなかった。 | There was no end to the laughter that day.
 酒をさしいれる | Bring them some sake
 川ぞいは、夜まで花見客でうまった。 | The riverside was packed until late at night.
 暦の学者 | Calendar Scholar
 星は、毎晩おなじ話を、すこしずつ角度を変えて語ります。 | Every night the stars tell the same story, each time from a slightly different angle.
 くりかえしの中にしか、見えないものがあるのです。 | Some things can only be seen through repetition.
-楽しみにお待ちしております。 | I look forward to it.
-では、またの折に。 | Another time, then.
 金 +{#0} | +{#0} gold
 {#0}秒で　金 +{#1}〜{#2} | {#0} s: +{#1}–{#2} gold
 金 {#0} | {#0} gold
@@ -618,7 +623,7 @@ const CASTLE_PHRASES = `
 {0}に「{=1}」を語る | Tell {~0} “{=1}”
 語ると 金 +{#0} | +{#0} gold when you tell it
 {#0}秒話すと、稽古1回になる | Speak for {#0} seconds and it counts as a practice
-つぎに語る日が決まった | The day to tell it again is set
+つぎに語る日が決まった | Your next practice day is set
 {0}からの船、あと1話で帰港 | The ship from {0} is one story from home
 {1}からの船、あと{#0}話で帰港 | The ship from {1} is {#0|story|stories} from home
 見込み 金 +{#0} | about +{#0} gold
@@ -647,6 +652,9 @@ const CASTLE_PHRASES = `
 {0}「{=1}」 | {0}: “{=1}”
 「{=0}」を語った | You told “{=0}”
 {0}が喜んだ +{#1} | You made the {_0} very happy, +{#1}
+{0}の耳にも、この話が届いた +{#1} | Word of it reached the {_0} too, +{#1}
+{0}の耳にも、話が届いた | Word of it reached the {_0} too
+「{=0}」が、人づてに{1}へ届いた | Word of “{=0}” reached the {_1}
 {0}から船が戻った +{#1} | A ship is back from {0}, +{#1}
 あと1話で{0}の船が着く | One more story, and the ship from {0} is in
 あと{#0}話で{1}の船が着く | {#0|more story|more stories}, and the ship from {1} is in
@@ -668,7 +676,7 @@ const CASTLE_PHRASES = `
 明の商人 | Chinese Merchant
 高麗の学士 | Korean Scholar
 騎馬の侍 | Samurai on Horseback
-おはようさん。今日はどの家の普請だい。 | Morning! Whose house are we building today?
+やあ、どうも。今日はどの家の普請だい。 | Hello there! Whose house are we building today?
 隣に新しい家が建ちましてね。引っ越しそばをいただきました。 | A new house went up next door. They brought us noodles to say hello.
 この通り、去年は草っぱらだったんですよ。 | Last year, this street was nothing but grass.
 軒先に燕が来ました。いい町のしるしです。 | Swallows are nesting under our roof. That’s the sign of a good town.
@@ -682,7 +690,7 @@ const CASTLE_PHRASES = `
 素振り千本、終えたところでござる。 | I have just finished a thousand practice swings.
 殿の語りは、間がよい。剣も同じでござる。 | You pause at just the right moments, my lord. It’s the same with a sword.
 門前の松を植えかえ申した。十年後が楽しみでござる。 | I planted a new pine by the gate. I look forward to seeing it in ten years.
-静かな朝でござるな。こういう日に、よく稽古が進む。 | A quiet morning. I always make good progress on days like this.
+静かな日でござるな。こういう日に、よく稽古が進む。 | A quiet day. I always make good progress on days like this.
 武士も近ごろは、人前で話す稽古をいたす。 | Even samurai practice public speaking these days.
 長屋の若い者が、殿のまねをして語っておりますぞ。 | The young men in the row houses are trying to speak like you, my lord.
 一日一話。それだけで、一年後には見える景色が違います。 | One story a day. That alone will change your view a year from now.
@@ -816,8 +824,8 @@ const CASTLE_PHRASES = `
 桜餅の葉っぱ、食べる派ですか。むく派ですか。 | Do you eat the leaf on a sakura mochi, or peel it off?
 山のほうは、まだ雪が残ってるそうですよ。 | They say there's still snow up in the mountains.
 風鈴を吊ったら、風が通るようになった気がします。 | Now that I've hung a wind chime, it feels as if there's more of a breeze.
-打ち水、いっしょにやりませんか。 | Would you like to help me sprinkle water on the street?
-子どもらは、もう川から上がってきやしません。 | There's no getting the children out of the river.
+打ち水をすると、風まで涼しくなりますね。 | Sprinkle a little water on the street, and even the wind turns cool.
+子どもらは、一日じゅう川から上がってきやしません。 | There's no getting the children out of the river all day long.
 西瓜は、叩いた音で選ぶんですよ。ぽん、とね。 | You choose a watermelon by its sound. It should go 'pon.'
 虫の声で、夜が長くなったのがわかります。 | You can tell the nights are getting longer by the insects.
 さんまの煙で、通りがいい匂いだ。 | The whole street smells good from the grilled fish.
@@ -849,7 +857,7 @@ const CASTLE_PHRASES = `
 冷やし瓜、いかがです。 | How about some chilled melon?
 夕立が来そうだ。いい匂いがする。 | Smells like rain. A shower’s on its way.
 今夜は川べりが涼しいですよ。 | It’ll be nice and cool by the river tonight.
-蝉が、朝から元気だねえ。 | The cicadas have been at it since morning.
+蝉のやつ、朝から晩まで元気だねえ。 | Those cicadas are at it from morning till night.
 山が燃えるようですね。 | The mountains look like they’re on fire.
 新米が炊けましたよ。 | The first rice of the season is ready!
 月がきれいな夜がつづきますね。 | The moon has been beautiful night after night.
@@ -884,7 +892,6 @@ const CASTLE_PHRASES = `
 眺め | View
 刻 | Time
 音 | Sound
-Story Bank へ | Back to Story Bank
 町を出る | Leave
 建てる | Build
 見る | Look
@@ -961,7 +968,7 @@ Story Bank へ | Back to Story Bank
 回る | Turn
 見回す | Look around
 旗をおろす | Take the flags down
-千里鏡をおろす | Put the glass down
+千里鏡をおろす | Lower the spyglass
 旗を押して、建てる物をえらぶ | Press a flag to choose what to build there
 {#0}か所の空き地 | {#0|empty plot|empty plots}
 指で動かす・二本の指で回す、近づく | Move with one finger. Turn and zoom with two.
@@ -974,7 +981,8 @@ Story Bank へ | Back to Story Bank
 Esc で戻る | Press Esc to come back
 とじる | Close
 描画が止まった | The picture stopped
-絵が止まった。画面を開きなおすと、元に戻る。 | The picture stopped. Open this screen again to bring it back.
+町の絵が止まった。語りは、この頁で続く | The picture of the town has stopped. Your story goes on here.
+絵が止まった。いちど町を出て入りなおすと、元に戻る。 | The picture stopped. Leave the town and come back in, and it returns.
 # language
 日本語 | Japanese
 オフライン。声は届かない | You're offline. No voice can come
@@ -1023,7 +1031,23 @@ Esc で戻る | Press Esc to come back
 この町を歩く | Walk through this quarter
 走る | Run
 走りつづける | Keep running
+跳ぶ・登る | Jump, climb
+駆ける | Gallop
+駆けつづける | Keep galloping
+話す・降りる | Talk, get off
+力いっぱい漕ぐ | Row hard
+岸に上がる | Go ashore
+漕ぐ | Row
+舵をとる | Steer
+さがる | Back
+潮が速い | A strong current
+ここから沖へは、泳いで出られない | Nobody swims out past here
+霧が深い | Thick mist
+この先は、隣の国 | Beyond here lies the next province
+この先は潮が速い。舵を戻しますぜ。 | The current runs hard out there. I'm bringing her about.
+跳ぶ | Jump
 話す・乗る | Talk or ride
+話す・拾う | Talk or pick up
 馬を呼ぶ | Call your horse
 自分の目線 | Through your own eyes
 絵図 | Map
@@ -1045,7 +1069,8 @@ M でひらく・とじる | M to open or close
 舟で、ここへ | Go there by boat
 ここへ行く | Go here
 地面を押すと、そこまで歩く | Press the ground to walk there
-ここには降りられない | There is nowhere to come down here
+この旅の話は、もう帳面にない | The story of this journey is no longer in the book
+ここには降りられない | You can’t land here
 鳥居の前では、馬を降りる | Riders dismount before the gates
 {0}　{1}に完成 | {0}, finished in {_1}
 {0}　名所「{1}」 | {0}　famous for: {1}
@@ -1087,15 +1112,15 @@ M でひらく・とじる | M to open or close
 ことばをつなぐ人たちが、国と国をつなぐ。 | Those who join languages join countries, too.
 名刀の里 | The Home of Fine Blades
 打つ者と振るう者が、毎日顔を合わせる。 | The smith and the swordsman meet every day.
-名所 | Famous places
-名所　{#0}／{#1} | Famous places　{#0} of {#1}
-隣りあう施設の組み合わせで、名所が生まれる。 | The right two facilities side by side become a famous place.
-名所「{0}」になる | Makes a famous place: {0}
+名所 | Landmarks
+名所　{#0}／{#1} | Landmarks　{#0} of {#1}
+隣りあう施設の組み合わせで、名所が生まれる。 | Put the right two buildings side by side, and they become a landmark.
+名所「{0}」になる | Makes a landmark: {0}
 まだ見ぬ名所 | Not found yet
 {0}と{1}を隣どうしに | {0} and {1}, side by side
 {0}＋{1} | {0} + {1}
-となりに{0}ができると、名所になる | {a0} next door would make a famous place
-名所「{0}」が生まれた | A famous place was born: {0}
+となりに{0}ができると、名所になる | {a0} next door would make a landmark
+名所「{0}」が生まれた | A new landmark: {0}
 
 # what happens
 家が{#0}軒、建った | {#0|new house has|new houses have} gone up
@@ -1121,6 +1146,7 @@ M でひらく・とじる | M to open or close
 話をひとつ語るたび、家が建ち、船が進む | Every story you tell builds a house and moves a ship
 ここを、天下一の城下に | Turn it into the finest town in the land
 「客人」をひらくと会える | Open Guests to meet them
+{0}で待っている | Waiting at {~0}
 「{0}」が建った | You built the {0}!
 {0}を船に積めるようになった | Your ships can now carry {_0}
 「{0}」、{1}へ船出 | The {0} has set sail for {1}
@@ -1137,8 +1163,6 @@ M でひらく・とじる | M to open or close
 {0}の船は、これより守られる | Ships in {0} will be protected
 {0}が市で評判になった | Everyone at the market talked about the {_0}
 家が{#0}軒、増えた | {#0|more house|more houses} in town
-町じゅうが道に出た | The whole town came out to watch
-通信使の行列 | The envoys’ parade
 ここまで、{#0}話 | {#0|story|stories} so far
 # building
 施設ごとに、伸びる力がちがう | Every building makes the town strong in its own way
@@ -1188,7 +1212,7 @@ M でひらく・とじる | M to open or close
 二 | 2
 三 | 3
 施設 {#0} | buildings {#0}
-名所 {#0} | famous places {#0}
+名所 {#0} | landmarks {#0}
 大普請 {#0} | great works {#0}
 宝物 {#0} | treasures {#0}
 話の出来 {#0} | how well you tell stories {#0}
@@ -1292,11 +1316,11 @@ M でひらく・とじる | M to open or close
 頭領とは顔なじみ。礼金が安くすむ | You have met their chief, so it costs less
 # guests and storehouse
 番頭 | Head Clerk
-「{=0}」を、楽しみにお待ちしております。 | I look forward to hearing “{=0}.”
-いまは、どなたもお見えではございません。あと{#0}話ほど語るころ、どなたか訪ねてまいりましょう。 | No one is visiting at the moment. Tell about {#0|more story|more stories}, and someone is sure to stop by.
+いまは、だれも訪ねてきていない。あと{#0}話ほど語るころ、だれか来る | No one is visiting now. Someone will come after about {#0|more story|more stories}
+いまは、どなたもお見えではございません。あと{#0}話ほど語るころ、どなたか訪ねてまいりましょう。 | No one is visiting at the moment. After about {#0|more story|more stories}, someone is sure to stop by.
 いま語る | Tell it now
 あとで語ると約束する | Promise to tell it later
-またの機会に | Maybe another time
+またの機会に | Maybe later
 見送る | See them off
 宝物ひとつで、稽古の実入り +{#0}% | Each treasure adds {#0}% to what a practice earns
 宝物 {0} | Treasures {0}
@@ -1326,23 +1350,21 @@ M でひらく・とじる | M to open or close
 あと1話で、山が色づく | One more story, and the hills turn red and gold
 あと1話で、雪の季節が来る | One more story, and the snow begins
 あと1話で、花の季節が来る | One more story, and the cherry trees bloom
-この話を稽古する | Practise this story
+この話を稽古する | Practice this story
 いちばん伸びる話 | Your story with the most room to grow
 「{=0}」を語れるただひとつの話 | Your only story about “{=0}”
 「{=0}」の話を書き足す | Write a story about “{=0}”
 どんな問いにも、答えられるように | So that no question can surprise you
-「{=0}」は、これからいちばん伸びる話とうかがいました。聞かせていただけませんか。 | I hear “{=0}” has the most room to grow. Would you tell it to me?
-「{=0}」を語れる話は、「{=1}」ひとつきりとうかがいました。聞かせていただけませんか。 | I hear “{=1}” is your only story about “{=0}”. Would you tell it to me?
 自己ベスト {#0} → {#1} | Personal best {#0} → {#1}
 自己ベスト {#0} → {#1}　+{#2} | Personal best {#0} → {#1}　+{#2}
 吉報の早馬が、城下へ向かう | A rider is taking the good news to town
 吉報の早馬 | A rider brings good news
-通し稽古　自己ベスト {#0} → {#1} | Live mock interview, personal best {#0} → {#1}
+通し稽古　自己ベスト {#0} → {#1} | Full rehearsal, personal best {#0} → {#1}
 「{=0}」　自己ベスト {#1} → {#2} | “{=0}”, personal best {#1} → {#2}
 鶴が舞い、城に虹がかかった | Cranes take wing, and a rainbow stands over the castle
 夜空いっぱいに、大輪の花が咲いた | Great flowers of fire fill the night sky
 町じゅうの評判　金 +{#0} | The whole town is talking about it　+{#0} gold
-通し稽古が、いままででいちばんの出来になった | Your live mock interview went better than ever before
+通し稽古が、いままででいちばんの出来になった | That was your best full rehearsal yet
 「{=0}」の稽古が、いままででいちばんの出来になった | “{=0}” went better than ever before
 
 # after practice
@@ -1355,12 +1377,13 @@ M でひらく・とじる | M to open or close
 西 | W
 # whole sentences put together on the spot
 あと{#0}話ほど | about {#0|more story|more stories}
+ここは、あなたの城下 | This town is yours
+町へおりて、だれかに話しかける | Walk in and talk to anyone
 ようこそ、城下へ | Welcome to your town
-音も、刻も、英語も、右上の「三」から | Sound, time of day and language are behind the three strokes at the top right
+声に出して一話語ると、町が育つ | Tell one story aloud, and the town grows
 {0}「{1}」が進水した | Launched the {1} ({0})
 {0}に「{=1}」を語った | You told “{=1}” to the {_0}
 {0}が{1}から戻った。{2} | The {0} is back from {1}. {2}
-「{=0}」を、聞かせていただけませんか。 | Would you tell me your story, “{=0}”?
 金が{#0}足りない。あと{#1}話で届く | {#0} more gold. {#1|more story|more stories} and you’ll have it
 金が{#0}足りない（あと{#1}話） | {#0} more gold ({#1|more story|more stories})
 {0}（{%1}の段） | {0}, level {%1}
@@ -1380,6 +1403,12 @@ M でひらく・とじる | M to open or close
 操作 | Controls
 城下の仕事 | Things to do in town
 墨をすっている | Grinding the ink
+色をのせている | Laying on the colors
+きょうの話 | Today's story
+人を呼んでいる | Calling the people together
+話を声に出すと、金が入る | Tell a story aloud, and gold comes in
+金で家が建ち、町が広がる | Gold builds houses, and the town grows
+町の外には、言葉を奪う妖が七つ | Beyond the town, seven yokai steal people's words
 町の絵を取りよせている。長くかかるのは、はじめの一度だけ | Fetching the pictures of the town. Only the first time takes this long
 水軍の関船 | Navy warship
 九鬼の安宅船 | Kuki battleship
@@ -1414,6 +1443,12 @@ M でひらく・とじる | M to open or close
 茉莉花 | Jasmine Flower
 アリラン | Arirang
 城下絵巻 | The Town on a Scroll
+槌の音 | The Sound of Hammers
+川風 | River Breeze
+旅路 | The Open Road
+夜道 | Night Road
+火のそば | By the Fire
+峠の茶屋 | The Teahouse on the Pass
 # the quarters one can walk through
 商人町 | Merchants’ Quarter
 日よけのれんの大店 | Great Shop with Long Awnings
@@ -1482,7 +1517,7 @@ M でひらく・とじる | M to open or close
 ツキってのはね、よく笑うやつに寄ってくる。 | Luck, you know, comes to people who laugh a lot.
 灯が入ると、ここは昼より明るいよ。 | Once the lanterns are lit, it’s brighter here than at noon.
 煮込みのうまい店、教えてやろうか。 | Want to know who makes the best stew around here?
-今夜は、となり町の旦那衆も来てるってさ。 | I hear some gentlemen from the next town are here tonight.
+近ごろは、となり町の旦那衆も来てるってさ。 | I hear gentlemen from the next town have started coming, too.
 この子は今朝、はじめて走ったんですよ。 | This little one ran for the first time this morning.
 馬はね、乗り手の声で、気持ちが分かるんです。 | A horse can tell how its rider feels from the voice.
 草の匂いがすると、よく眠れます。 | I sleep well when I can smell the grass.
@@ -1505,11 +1540,64 @@ M でひらく・とじる | M to open or close
 （金色の目が、こちらを見ている） | (Its golden eyes are looking at you.)
 # within reach
 {0}に話しかける | Talk to {~0}
+{0}のいる{1}に入る | Go in to see {0}
 {0}に入る | Enter {~0}
+{0}にのぼる | Climb {~0}
+{0}の上 | Top of {~0}
 {0}に乗る | Ride {0}
 {0}から降りる | Get off {0}
 てっぺんへ上がる | Climb to the top
 下へ降りる | Go down
+井戸の水を飲む | Drink from the well
+半鐘の綱をひく | Pull the rope of the fire bell
+駕籠に乗る | Take the palanquin
+「へい、どちらまで」 | “Where to, my lord?”
+牛車の簾をあげる | Lift the blind of the ox carriage
+水車の音をきく | Listen to the water wheel
+天水桶をのぞく | Look into the rain barrel
+酒樽をたたく | Knock on the sake casks
+手をたたいて鯉をよぶ | Clap to call the carp
+舞台の板をたたく | Knock on the boards of the stage
+舟べりをなでる | Run a hand along the boat
+舟底をたたく | Knock on the hull
+鎧の重さをたしかめる | Feel the weight of the armor
+刀に手をかける | Put a hand to the sword
+手を清める | Wash your hands
+絵馬を読む | Read the wishes
+地蔵に手をあわせる | Pray to the Jizo
+的に小石を投げる | Throw a pebble at the target
+薪を割る | Split some wood
+空砲を撃つ | Fire a blank
+案山子にあいさつする | Greet the scarecrow
+窯をのぞく | Look into the kiln
+戸に手をかける | Try the door
+腰をおろす | Sit down
+立ちあがる | Stand up
+隅櫓 | Corner Turret
+部屋で休む | Rest in a room
+湯につかる | Get into the bath
+一服いただく | Have a cup of tea
+座って、茶をいただく | Sit down for tea
+ひとつ、いただく | Have one
+ひと皿もらう | Have a plate of it
+器を手にとる | Pick up a bowl
+息をととのえる | Steady your breath
+泡の音を聞く | Listen to the bubbles
+ならんで坐る | Sit beside the priest
+庭を見せてもらう | See the garden
+床にすわってみる | Sit on the warm floor
+椅子にかけてみる | Try the chair
+四つ数えて、吸う | Breathe in for four
+六つ数えて、吐く | Breathe out for six
+じゃんけんをする | Play rock, paper, scissors
+ぐう | Rock
+ちょき | Scissors
+ぱあ | Paper
+もう一回 | Once more
+殿 | You
+朝まで眠る | Sleep until morning
+夕方まで休む | Rest until evening
+夜まで休む | Rest until night
 外へ出る | Go outside
 馬に乗る | Get on the horse
 馬から降りる | Get off the horse
@@ -1536,7 +1624,9 @@ M でひらく・とじる | M to open or close
 てっぺん | The Top
 会話 | Conversation
 城下絵図 | Castle Town Map
-つづき | More
+つづき | Go on
+下へつづく | More
+つぎの一手 | The next move
 ほか{#0}点 | {#0} more
 英語 | English
 海の上 | Out at Sea
@@ -1575,11 +1665,11 @@ W で漕ぐ　A と D で舵をとる | W to row, A and D to steer
 仔馬をえらぶ | Choose a foal
 英語でおしゃべりする | Chat in English
 英語の問いを受ける | Answer a question in English
-仕事の話を聞く | Ask about their work
+仕事の話を聞く | Ask about work
 あなたのことを聞く | Get to know them
-町のうわさを聞く | Ask what’s new in town
+町のうわさを聞く | Ask for news
 いまは、聞きたいことを胸にしまっておきます。 | For now, I’ll keep my question to myself.
-合う話を教えてもらう | Ask which story would fit
+どの話が合うか聞く | Which story fits?
 満員の客席 | A Full House
 舞台を降りる | Step down from the stage
 約束の話を語る | Tell the story I promised
@@ -1591,14 +1681,20 @@ W で漕ぐ　A と D で舵をとる | W to row, A and D to steer
 原稿 | The script
 声 | Voice
 録って、講評を受ける | Record it for a review
-録らずに、刻だけ計る | Only keep the time
+録らずに、刻だけ計る | Just the clock, no recording
 語りおえる | Finish
 次のひとこと | Next line
+止めて、文を直す | Stop and edit a line
+いまの話の文を直す | Edit this story
+先に、文を直す | Edit a line first
+文を直す | Edit a line
+自分の話の文を、直してもらう | Have my own lines edited
 やめる | Stop
-声を録れない。ブラウザの設定で、マイクを許すと使える。 | Your voice cannot be recorded. Allow the microphone in the browser’s settings.
+声が、まだ町に届いていない。 | The town can't hear you yet.
+マイクが閉じている。アドレスの横の印で許すと、届く。 | Your microphone is off. Turn it on with the icon in the address bar, then try again.
 もう一度試す | Try again
-録らずに、刻だけ計って語る | Tell it with only the clock
-いまの語りは、どうだった？ | How was that, in your own eyes?
+録らずに、刻だけ計って語る | Just time me, don't record
+いまの語りは、どうだった？ | How do you feel that went?
 もう一度 | Once more
 まずまず | Not bad
 身についた | I know it by heart
@@ -1610,12 +1706,15 @@ W で漕ぐ　A と D で舵をとる | W to row, A and D to steer
 もう一度、相手に届く声で。減るものは、何もない。 | Once more, loud enough to reach them. Nothing is lost.
 3秒よりも長く、声に出して語る。 | Speak aloud for longer than three seconds.
 講評は、あとで届く | The review comes later
-採点のAIが混んでいる。届いたら、町に知らせが入る。次の話に進んでよい。 | The scoring AI is busy. Word reaches the town when it is ready, and you can go on to the next story.
+書き役の手がふさがっている。届いたら、町に知らせが入る。次の話に進んでよい。 | The one who writes them has their hands full. Word reaches the town when it is ready, and you can go on to the next story.
 講評が、届かなかった | The review did not come
+この見本では、講評は止めてある | There are no reviews in this demo
+自分の町では、点数と、よかった所と、次のひと工夫が、ここに出る。 | In your own town, your score comes here, with what was good and what to try next.
+声は録っていない。刻だけで数えた | Nothing was recorded. Only the time was counted
 語りの金は、もう受けとっている。 | The gold for telling it is already yours.
 もう一度、講評を頼む | Ask for the review again
 講評を待つ | Waiting for the review
-声を聞きかえしている。そのあいだに、自分で出来を決めてよい。 | Your words are being listened to. Meanwhile, judge them yourself.
+声を聞きかえしている。そのあいだに、自分で出来を決めてよい。 | They are going over your answer. While you wait, decide for yourself how it went.
 声を聞いている | Listening to your voice
 10秒に届かない | Less than ten seconds
 10秒よりも長く語ると、稽古になる。 | Tell it for longer than ten seconds and it is a practice.
@@ -1637,7 +1736,7 @@ W で漕ぐ　A と D で舵をとる | W to row, A and D to steer
 数で締め、学びをひとこと | A number, and one thing you learned
 2分をこえた | Past two minutes
 ひとことで、結ぶ | Close it in one sentence
-{0}秒黙ると、次のひとことが出る | Fall silent for {0} seconds and the next line appears
+{0}秒黙ると、次のひとことが出る | Pause for {0} seconds and the next line appears
 「次のひとこと」を押すと、次の行が出る | Press “Next line” and it appears
 「{=0}」が、ぴったりだと思います。 | I think “{=0}” would be just right.
 やめておく | Not now
@@ -1646,6 +1745,30 @@ W で漕ぐ　A と D で舵をとる | W to row, A and D to steer
 ほかの話をする | Talk about something else
 城下は、いたって平穏にござりまする。 | All is quiet in the town, Your Lordship.
 もうひとつ | One more
+短く明るく。二文で十分。 | Short and warm. Two sentences are enough.
+通じるけれど、少しそっけない。「thank you」をひとつ添えると柔らかくなる。 | They will understand, but it sounds a little cold. Add a “thank you” and it softens.
+正直でよい。最後に「but I made it!」と明るく閉じると、もっとよい。 | Honest, and that is good. End on a bright “but I made it!” and it is even better.
+聞きなおす理由まで言えると、丁寧で頼もしい。 | You say why you are asking again. That is polite, and it gives confidence.
+自分の言葉で言いかえて確かめる。とても強いやり方。 | You check it in your own words. A very strong move.
+一度なら大丈夫。二度めは、何を聞きたいのかまで言おう。 | Once is fine. The second time, say what it is you want to hear again.
+黙るより、ひとこと置いてから考える。五秒もらえる。 | Better than silence. Say a few words, then think. It gives you five seconds.
+選んで話す、という落ちつきが伝わる。 | It shows that you are calm enough to choose.
+終わってしまう。「Let me think」に置きかえて、時間をもらおう。 | That ends the talk. Say “Let me think” instead, and take the time.
+結果から。数字がひとつ入ると、続きを聞きたくなる。 | The result comes first. One number, and they want to hear the rest.
+問題と、自分のしたこと。二つだけにしぼれている。 | The problem, and what you did. Two things and no more.
+長い前置きは後まわし。結果をひとこと言ってから戻ろう。 | Keep the long opening for later. Say the result in a few words, then go back.
+「roughly」で正直に、測り方で信用を。 | “Roughly” is honest, and how you measured it earns their trust.
+覚えていない時の、いちばん誠実な言い方。 | The most honest thing to say when you do not remember.
+大きさだけだと弱い。割合、時間、人数のどれかひとつを。 | “Big” alone is weak. Give a share, a length of time or a number of people.
+「I」で始めて、動詞を二つ。これで十分伝わる。 | It begins with “I” and has two verbs. That is all it takes.
+仲間を立てつつ、自分の分をはっきり。 | You give the team its due and still make your own part clear.
+美しいけれど、面接官は困る。自分の動詞をひとつ探そう。 | Kind words, but they tell the interviewer nothing. Find one verb that is yours.
+入ったあとの自分を考えている、と伝わる。 | It shows that you already see yourself in the job.
+相手が笑顔になる質問。空気がやわらぐ。 | A question that makes people smile. The room warms up.
+もったいない。ひとつだけ、いつも用意しておこう。 | A chance missed. Always have one question ready.
+時間へのお礼と、楽しかったこと。これで締まる。 | Thanks for their time, and that you enjoyed it. A good way to close.
+話の中身にひとつ触れると、覚えてもらえる。 | Mention one thing from the talk, and they will remember you.
+元気でよい。前に「Thank you so much」を。 | Cheerful, and that is good. Put “Thank you so much” in front of it.
 # coins and what they buy
 おひねりを投げる | Throw some coins
 読売を一枚もらう | Buy a news sheet
@@ -1731,6 +1854,14 @@ J で呼ぶと、どこへでも来る | Press J, and it comes to you anywhere
 「{0}」が建つと、{1}が来る | Build {a0}, and {1} comes to town
 家が増えると、{0}が来る | {0} comes as the town grows
 {0}に会いに行く | Go and see {0}
+{0}のもとへ行く | Go and see the {_0}
+{0}は、この先 | {0} is up ahead
+あと{#0}歩 | {#0|pace|paces} to go
+待っている　あと{#0}歩 | Waiting for you, {#0|pace|paces} away
+{#0}歩 | {#0|pace|paces}
+すぐそこ | right here
+名札を押すと、そちらへ走る | Press the name to run towards it
+名札を押すと、そちらへ走る　J で馬を呼ぶ | Press the name to run towards it, or J to call your horse
 {0}から受けとる | Collect it from {0}
 {0}を待つ | Wait for {0}
 「{0}」を受けとる | Receive: {_0}
@@ -1769,6 +1900,11 @@ W A S D で向きを変える　Shift で急ぐ | Steer with W A S D, hold Shift
 正解 | Right
 こたえ | Answer
 選んだのは、「{=0}」の答え | The one you chose belongs to “{=0}”
+自分の受け持ち | Your part in it
+選ばなかった道 | The road not taken
+数の出どころ | Where the number comes from
+いまなら変えること | What you would do differently
+選んだのは、この話の「{0}」 | That line is from this same story, but it belongs to “{0}”
 名声が上がった | Your fame has grown
 名声まで、あと{#0}問 | {#0|more right answer|more right answers} to a point of fame
 今日は、もう答えた問い | Already answered today
@@ -1781,7 +1917,7 @@ W A S D で向きを変える　Shift で急ぐ | Steer with W A S D, hold Shift
 はじまり | How it began
 したこと | What you did
 結果 | What came of it
-町へ出て、問答をする | Go into town and be asked
+町へ出て、問答をする | Go into town and take some questions
 間違えても、減るものはない。答えを見て、少しあとにもう一度。 | A wrong answer costs nothing. You see the right one, and the question comes back a little later.
 話ごとの覚え | How well you know each story
 まだ問われていない | Not asked yet
@@ -1816,7 +1952,6 @@ W A S D で向きを変える　Shift で急ぐ | Steer with W A S D, hold Shift
 宮守 | Shrine keeper
 山奥の宮へ | To the mountain shrine
 山奥の宮へ参る | Visit the mountain shrine
-妖のもとへ | To the yokai
 「{0}」のもとへ | Go to {0}
 妖のことを聞く | Ask about the yokai
 お告げを受ける | Hear the god’s word
@@ -1824,13 +1959,190 @@ W A S D で向きを変える　Shift で急ぐ | Steer with W A S D, hold Shift
 話をひとつ書きとめると、妖に挑める | Write down a story first, and then you can face the yokai
 絵が動く端末で行ける | You can go there on a device that shows the moving town
 いる所 | Where it is
+
+# the journeys
+旅の道 | The road
+旅に出る | Set out
+旅の続き | Go on with the journey
+もう一度、この道を行く | Take this road again
+道を行き、話のかけらを取り返す | Walk the road and win back the pieces of your story
+妖の前で、話をまるごと語る | Tell the whole story in front of the yokai
+旅の支度 | On the road
+道のみやげ | From the road
+茶屋 | Teahouse
+五つのかけらを見る | Look at the five pieces
+語りに戻る | Back to the telling
+出 | open
+場 | scene
+行 | action
+数 | The number
+結 | end
+出だし | The opening
+場面 | The scene
+したこと | What you did
+結び | The ending
+「{0}」の道を、終わりまで歩いた | You walked “{0}” to its end
+英語を聞く | Hear the English
+この話には、まだ書かれていない | Your story does not have this part yet
+火のそばで休む | Rest by the fire
+つづらを開ける | Open the chest
+灯籠に声をかける | Speak to the lanterns
+声をかける | Speak to her
+足もとを払う | Sweep at its foot
+山へ呼びかける | Call out to the mountain
+糸を斬る | Cut the threads
+屋台の主に話す | Tell the man at the stall
+あとにする | Later
+道なりに進む | Follow the road
+絵巻に、つぎの場所が出る | The scroll shows where to go next
+右上の絵巻に、つぎの場所が出る | The scroll at the upper right shows where to go next
+画面を押すと、戻る | Press the picture to come back
+画面を押すか、Esc で戻る | Press the picture or Esc to come back
+押した所へ進む　押しつづけると駆ける | Tap to ride there. Hold to gallop
+海を押すと、そこへ漕ぐ | Tap the water to row there
+「馬」を押すと、どこへでも来る | Tap the horse, and it comes to you anywhere
+押しつづけると走る | Hold to run
+つまむと、もっと遠くまで | Pinch to see farther
+なでると、向きが変わる | Drag to turn
+押す | Tap
+2度押す | Double-tap
+押しつづける | Hold
+なでる | Drag
+つまむ | Pinch
+海を押す | Tap the water
+絵巻を押す | Tap the scroll
+2本でひねる | Twist
+そこまで歩く | Walk there
+そこまで走る | Run there
+前へ進む | Keep going
+近づく・離れる | Closer, farther
+そこまで進む | Ride there
+そこへ漕ぐ | Row there
+まっすぐ漕ぐ | Row straight on
+取り返す話 | The story to win back
+手下の問いに答えると、かけらが戻る。まちがえると体力が減る。尽きても、火のそばで目が覚めるだけで、金も話も減らない。 | Answer the questions of its servants, and the pieces come back. A wrong answer costs strength. Run out of it, and you simply wake up by the fire. You never lose gold or stories.
+道を行く | On along the road
+茶屋から始める | Start from the teahouse
+この言葉を覚えて、休み所まで運ぶ | Remember these words, and carry them to the next fire
+握り飯 +{#0} | Rice ball +{#0}
+お守り +{#0} | Charm +{#0}
+覚えた。道を行く | I have them. Let’s go on
+体力と技が戻った | Your strength is back, and so are everyone’s skills
+灯とのれんをつけると、休むたびに握り飯がひとつ。体力 +{#0} | With lanterns and a curtain, you get a rice ball at every rest. Strength +{#0}
+建てると、つぎの旅をここから始められる。体力 +{#0} | Build it, and your next journey can start from here. Strength +{#0}
+ここに建つ茶屋 | A teahouse could stand here
+旅を続ける | Go on
+茶屋を立派にする　金 {#0} | Improve the teahouse, {#0} gold
+茶屋を建てる　金 {#0} | Build the teahouse, {#0} gold
+{0}に、灯とのれんがついた | {0} got its lanterns and a curtain
+{0}が建った | {0} was built
+灯とのれんがついた | It has lanterns and a curtain now
+つぎの旅は、ここから始められる | Your next journey can start from here
+いったん退く | Step back for now
+隼人が、代わりに受けた | Hayato took the blow for you
+お守りが、身代わりになった | The charm took the blow for you
+体力 −{#0} | Strength −{#0}
+体力 +{#0} | Strength +{#0}
+雲海の経　体力 +{#0} | Unkai’s sutra: strength +{#0}
+体力が尽きた | You have no strength left
+目を閉じる | Close your eyes
+かけらを取り返す | Take back the piece
+声に出して言う | Say it aloud
+全文を見る | Show all of it
+声を出さずに、選んで答える | Answer without speaking
+声が届いていない。刻だけ計る | Your voice does not come through. Only the time is counted
+聞き返しに答える | Take a follow-up question
+答えの文を見る | Show my written answer
+声に出して答える | Answer out loud
+いまは答えない | Not now
+会見をはじめる | Begin the meeting
+自己紹介と、問いが{#0}つ。途中でやめてもよい | An introduction and {#0|question|questions}. Stop at any time
+本番の日を決めておく | Set the day of my interview
+本番の日を変える | Change the day of my interview
+町を出て、AIの面接官と話す | Leave town and talk to the AI interviewer
+本番まで、あと{#0}日 | {#0|day|days} to your interview
+きょうが、本番の日 | Your interview is today
+まだ語っていない話が{#0}つ | {#0|story|stories} never told yet
+会見で、つづけて語っておく | Tell them in a row, at a meeting
+{#0}日あと | In {#0} days
+まだ決まっていない | Not set yet
+これでよい | That is right
+1日早く | One day earlier
+1日遅く | One day later
+日を取り消す | Remove the date
+自己紹介 | About yourself
+自分の文を見る | Show my own words
+文を出す | Show the words
+次のくだりへ | Next part
+自己紹介の文を直す | Mend my introduction
+自己紹介はとばす | Skip the introduction
+名、いまの役目、いちばんの働き、これからしたいこと。この順に、ひとことずつ | Your name, what you do now, your best work, and what you want to do next. A few words on each, in that order
+問い　{#0}／{#1} | Question {#0} of {#1}
+次の問いへ | Next question
+最後の挨拶へ | On to the closing words
+この問いはとばす | Skip this question
+ここまでにする | Stop here
+書状を読んでもらう | Hear the letter
+王への書状 | Letter to the king
+{#0}点 | {#0} points
+講評を読む | Read the feedback
+語った話 | Story you told
+書状に戻る | Back to the letter
+使節を見送る | See the envoy off
+べつの問いで、もう一度 | Once more, with other questions
+南蛮の使節との会見で、{#0}つの話をつづけて語った | At a meeting with the envoy from Europe, you told {#0|story|stories} in a row
+帳面の答え | The answer in your book
+答えは、帳面にある。まず、思い出して言う | The answer is in your book. First, try to say it from memory
+聞き返しへの答え | Answered a follow-up question
+自分の言葉で、英語にする | Put it into English in your own words
+声が届くのを待っている | Waiting for your voice to come through
+声は聞くだけで、録らない | Your voice is only listened to. Nothing is recorded
+言いおえたら、押す | Press when you are done
+言いおえた | Done
+届いた | They heard you
+最後まで言ったら、終わり | Finish your sentence, and that is it
+道中の語り | Telling on the road
+みんなに、語る | Tell it to all of them
+妖の前に立つ | Stand before the yokai
+まだ、歩く | Walk a little more
+夜が明ける | Day breaks
+{0}が、仲間に加わった | {0} joins you
+つづらが開いた | The chest is open
+握り飯 | Rice ball
+お守り | Charm
+体力 | Strength
+宿 | inn
+主 | lair
+箱 | chest
+道の口 | Where the road begins
+妖の手下 | Its servants
+人影 | Somebody on the road
+休み所 | A place to rest
+散った言葉 | Scattered words
+道の果て | the end of the road
+夜明け | Daybreak
+つぎ | Next
+旅の帳 | Travel book
+かけら | Pieces
+仲間 | Companions
+荷 | In the bag
+食べると、体力が{#0}戻る | Eat it, and you get {#0} strength back
+まちがえたとき、一撃を防いでくれる | Takes one blow when an answer is wrong
+町へ帰る | Go back to town
+旅は、ここまでのところから続けられる | You can go on from here whenever you like
+まだ、取り返していない | You have not won it back yet
+体力は、減っていない | You are at full strength
+握り飯は、もうない | There are no rice balls left
+小夜の技は、火のそばで戻る | Sayo can do this again after the next rest
+問いを受けているときに使う | Use it while there is a question to answer
+聞かせる英語が、いまはない | There is no English to read just now
 鎮めると | If you calm it
 得たもの | What you gained
 語れば、かならず一太刀。お告げを守れば、会心の二太刀。 | Every story you tell is a stroke. Keep to the god’s word, and it is a perfect one, worth two.
 あと{#0}太刀 | {#0|stroke|strokes} to go
 太刀をとって、語る | Take up the sword, and speak
 ほかの話にする | Choose another story
-いまは退く | Withdraw for now
+いまは退く | Withdraw
 一太刀 | One stroke
 会心 | Perfect
 会心の一太刀 | A perfect stroke
@@ -1842,10 +2154,10 @@ W A S D で向きを変える　Shift で急ぐ | Steer with W A S D, hold Shift
 町へ戻る | Back to the town
 太刀は、届かなかった | The sword did not reach it
 出来を答えると、語りが太刀になる | Say how it went, and your story becomes the stroke
-{#0}秒より長く語ると、一太刀になる | Speak for more than {#0} seconds, and it is a stroke
+{#0}秒より長く語ると、一太刀になる | Speak for more than {#0} seconds, and it counts as a stroke
 2分をこえた。ひとことで結ぶ | Over 2 minutes. End it in one sentence
-助けを見た。一太刀にはなる | You looked at the help. It is still a stroke
-一太刀にはなる | It is still a stroke
+助けを見た。一太刀にはなる | You looked at the prompts. It still counts as one stroke
+一太刀にはなる | It still counts as one stroke
 六つの力が、みな +{#0} | All six powers +{#0}
 石灯籠に、灯がともった | The stone lanterns are lit
 宮の石灯籠に、灯がともった | The stone lanterns at the shrine are lit
@@ -1855,6 +2167,9 @@ W A S D で向きを変える　Shift で急ぐ | Steer with W A S D, hold Shift
 黒龍が、白い龍になった | The black dragon has turned white
 これからは、町の空を守る | From now on, it guards the sky over the town
 七体の妖は、みな鎮まった | All seven yokai are at peace
+復習の日 | Due for review
+足りない所 | What was missing
+聞きとった言葉 | What was heard
 黙りこむ | Falling silent
 原稿に頼る | Leaning on the script
 同じ話ばかり | Always the same story
@@ -1874,7 +2189,7 @@ function castlePhraseBook() {
   if (castleReader.book) return castleReader.book;
   let named = false; const exact = new Map(), names = new Set(), forms = [], hole = /^\{([#%=]?)(\d)\}$/, wide = { '#': '(\\d[\\d,.]*)', '%': '([元一二三四五六七八九十]+)', '=': '(.+?)', '': '([^　]+?)' };
   for (const line of [CASTLE_PHRASES, ...(typeof CASTLE_BOOKS === 'undefined' ? [] : CASTLE_BOOKS)].join('\n').split('\n')) {
-    if (line[0] === '[') named = /^\[(name|house|cast)/.test(line);
+    if (line[0] === '[') named = /^\[(name|house|cast|tomo\.|hito\.)/.test(line);
     const cut = line.indexOf(' | '), ja = line.slice(0, cut), en = line.slice(cut + 3);
     if (cut < 0) continue;
     if (!ja.includes('{')) { exact.set(ja, en); if (named) names.add(ja); continue; }
@@ -1927,7 +2242,7 @@ function castleUnread(root) {
 }
 /** show a part of the page in the chosen language, now and whenever it changes */
 function castleReadIn(root, follow) {
-  const R = castleReader; if (R.watch && follow) { R.watch.disconnect(); R.watch = null; } castleUnread(root); R.mode = castleLang(); root.dataset.lang = R.mode; root.lang = R.mode === 'en' ? 'en' : 'ja'; const b = castleEl('castle-lang'); if (b) b.innerHTML = R.mode === 'en' ? '日本語' : R.mode === 'both' ? '英語<span class="ct-en">English</span>' : '英語'; if (R.mode === 'ja') return; castleReadAll(root); if (!follow) return;
+  const R = castleReader; if (R.watch && follow) { R.watch.disconnect(); R.watch = null; } castleUnread(root); R.mode = castleLang(); root.dataset.lang = R.mode; root.lang = R.mode === 'en' ? 'en' : 'ja'; const b = castleEl('castle-lang'); if (root.id === 'view-castle') for (const t of document.querySelectorAll('[data-castle-tab]')) t.textContent = R.mode === 'en' ? 'Castle Town' : '城下町'; /* the way in is named in the language that is spoken inside */ if (b) b.innerHTML = R.mode === 'en' ? '日本語' : R.mode === 'both' ? '英語<span class="ct-en">English</span>' : '英語'; if (R.mode === 'ja') return; castleReadAll(root); if (!follow) return;
   R.watch = new MutationObserver(list => { for (const m of list) { if (m.type === 'characterData') castleReadNode(m.target); else for (const n of m.addedNodes) { if (n.nodeType === 3) castleReadNode(n); else if (n.nodeType === 1 && !n.classList.contains('ct-en')) castleReadAll(n); } } }); R.watch.observe(root, { subtree: true, childList: true, characterData: true });
 }
 function setCastleLang(lang) { const ct = ensureCastleTownState(); if (!Object.hasOwn(CASTLE_LANGS, lang)) return; ct.lang = lang; ct.updatedAt = Date.now(); castleSave(); castleHush(); if (window.SB_DEMO) demoSpeak(lang); castleReadIn(castleEl('view-castle'), true); if (castleView.panel === 'minato') renderCastleSea(); }

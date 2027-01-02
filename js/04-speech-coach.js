@@ -15,6 +15,7 @@ const speechCoach = {
   chunks: [],
   mimeType: 'audio/mp4',
   startMs: 0,
+  heldAt: 0, // since when the answer waits while one of its lines is mended (holdAnswer), 0 while it runs
   elapsedSec: 0,
   timerId: null,
   evaluatingByKey: {},
@@ -22,6 +23,22 @@ const speechCoach = {
   retryByKey: {}, // the take that could not be scored, by panel. One the AI was only too busy for waits in speechTakes (js/28) instead
   errorByKey: {}
 };
+
+/** how long the answer has been recorded: the time it waited is not part of it */
+const speechSecs = () => Math.max(0, ((speechCoach.heldAt || Date.now()) - speechCoach.startMs) / 1000);
+/** An answer waits: nothing is recorded and no clock runs, until releaseAnswer. Recorded or only timed; gives false when there is none */
+function holdAnswer() {
+  const C = speechCoach; if (C.heldAt || C.starting || C.stopping || !C.recording && !(inDrillAnswer() && state.pacerRunning)) return false;
+  C.heldAt = Date.now(); stopPacer();
+  if (C.recording) { try { C.recorder.pause(); } catch (e) { C.stream.getAudioTracks().forEach(t => { t.enabled = false; }); } }   // a browser that cannot pause records silence instead
+  return true;
+}
+function releaseAnswer() {
+  const C = speechCoach; if (!C.heldAt) return;
+  C.startMs += Date.now() - C.heldAt; C.heldAt = 0;
+  if (C.recording) { if (C.recorder.state === 'paused') C.recorder.resume(); C.stream.getAudioTracks().forEach(t => { t.enabled = true; }); }
+  if (C.recording ? C.mode === 'drill' : inDrillAnswer()) startPacer();
+}
 
 function validateWorkerOrigin(raw) {
   const value = String(raw || '').trim().replace(/\/+$/, '');
@@ -93,6 +110,7 @@ function cleanupRecorderStream() {
     speechCoach.stream = null;
   }
   speechCoach.recorder = null;
+  speechCoach.heldAt = 0;
   speechCoach.recording = false;
   speechCoach.starting = false;
   speechCoach.stopping = false;
@@ -154,12 +172,14 @@ function syncRecordingBarsAndPanels() {
   const dockPacer = document.getElementById('drawer-dock-pacer');
   const dockListen = document.getElementById('dock-listen-btn');
   const dockAi = document.getElementById('dock-ai-btn');
+  const dockPolish = document.getElementById('dock-soudan-btn');
   const dockCancel = document.getElementById('drawer-rec-cancel-btn');
   const dockMain = document.getElementById('drawer-rec-main-btn');
   const dockLbl = document.getElementById('drawer-rec-main-label');
   if (dockPacer) dockPacer.classList.toggle('hidden', !recInDrawer);
   if (dockListen) dockListen.classList.toggle('hidden', recInDrawer);
   if (dockAi) dockAi.classList.toggle('hidden', recInDrawer);
+  if (dockPolish) dockPolish.dataset.soudan = recInDrawer ? 'pause' : '';
   if (dockCancel) dockCancel.classList.toggle('hidden', !recInDrawer);
   if (dockMain) dockMain.disabled = Boolean(evalInDrawer || speechCoach.starting);
   if (dockLbl) {
@@ -240,7 +260,7 @@ async function startSpeechRecording(mode, story, targetLp, question = '') {
     speechCoach.storyId = storyId;
     speechCoach.targetLp = targetLp || (story && story.lps && story.lps[0] ? story.lps[0].lp : 'Tell Me About Yourself');
     speechCoach.question = question || '';
-    speechCoach.startMs = Date.now();
+    speechCoach.startMs = Date.now(); speechCoach.heldAt = 0;
     speechCoach.elapsedSec = 0;
     speechCoach.starting = false;
     speechCoach.recording = true;
@@ -264,7 +284,7 @@ async function startSpeechRecording(mode, story, targetLp, question = '') {
 
     speechCoach.timerId = setInterval(() => {
       if (!speechCoach.recording || mySession !== speechCoach.sessionId) return;
-      speechCoach.elapsedSec = Math.floor((Date.now() - speechCoach.startMs) / 1000);
+      speechCoach.elapsedSec = Math.floor(speechSecs());
       if (speechCoach.elapsedSec >= SPEECH_MOST) {
         stopAndEvaluateRecording();
         return;
@@ -316,6 +336,7 @@ function clearSpeechRetry(key) {
 
 function stopAndEvaluateRecording() {
   if (!speechCoach.recording || speechCoach.stopping || !speechCoach.recorder) return;
+  releaseAnswer();
   speechCoach.stopping = true;
   speechCoach.recording = false;
   if (speechCoach.timerId) { clearInterval(speechCoach.timerId); speechCoach.timerId = null; }
@@ -327,7 +348,7 @@ function stopAndEvaluateRecording() {
   const targetLp = speechCoach.targetLp;
   const question = speechCoach.question;
   const promptId = mode === 'drill' ? state.currentPromptId : null;
-  const durationSec = Math.max(1, Math.round((Date.now() - speechCoach.startMs) / 1000));
+  const durationSec = Math.max(1, Math.round(speechSecs()));
   const fallbackMime = speechCoach.mimeType;
 
   rec.onstop = async () => {
@@ -593,6 +614,7 @@ function renderSpeechCoachInto(containerId, story, mode, targetLp) {
         ${isRecHere ? `
           <span class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold ink-primary"><span class="rec-dot"></span><span data-coach-timer class="tabular">${formatClock(speechCoach.elapsedSec)}</span></span>
           <button type="button" data-coach-cancel class="btn-ghost h-9 rounded-xl px-3 text-xs font-semibold">Cancel</button>
+          <button type="button" data-soudan="pause" class="btn-ghost h-9 rounded-xl px-3 text-xs font-semibold">${escapeHtml(aiSays('Pause & polish', '止めて、文を直す'))}</button>
           <button type="button" data-coach-stop class="btn-primary h-9 rounded-xl px-3.5 text-xs font-semibold">Stop &amp; Score</button>
         ` : `
           <button type="button" data-coach-start="${mode}" class="btn-primary h-9 rounded-xl px-3.5 text-xs font-semibold transition" ${(isEvalHere || speechCoach.starting) ? 'disabled' : ''}>${isEvalHere ? 'Scoring…' : (speechCoach.starting ? 'Mic…' : 'Record & Score')}</button>

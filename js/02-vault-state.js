@@ -178,7 +178,8 @@ function savePersisted(opts = {}) {
       globalMemo: state.globalMemo,
       healthAudit: state.healthAudit || null,
       castleTown: state.castleTown || null,
-      deletedStoryIds: state.deletedStoryIds || {}
+      deletedStoryIds: state.deletedStoryIds || {},
+      kept: typeof soudanKeptNow === 'function' ? soudanKeptNow() : {} // earlier wordings of what was changed at the writing desk (js/41)
     });
     localStorage.setItem(STORAGE_KEY, lastStored);
     // The town once more, under a name that older versions do not know. A page still open on one of them writes over the state above, not over this (js/12 reads both)
@@ -192,7 +193,9 @@ function savePersisted(opts = {}) {
     }
     return true;
   } catch (e) {
-    showToast('Storage full — export a JSON backup now');
+    // no room on this device. The cloud takes what is in memory all the same, and the next change tries again to keep it here
+    showToast(aiSays('No room left in this browser. Nothing new is kept on this device: free some space, or export a backup.', 'このブラウザの保存場所がいっぱい。新しい分は、この端末に残らない。ほかのサイトの保存分を消すか、控えを書き出す。'));
+    try { if (!(opts && opts.skipCloudSync) && typeof markSyncDirtyAndSchedule === 'function') markSyncDirtyAndSchedule(); } catch (err) {}
     return false;
   }
 }
@@ -281,6 +284,7 @@ const state = {
   localUpdatedAt: 0,
   vaultSyncedAt: 0,
   deletedStoryIds: {},
+  kept: {},
   stories: [],
   tmay: { general: [], mobility: [] },
   mastery: {},

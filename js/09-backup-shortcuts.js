@@ -219,7 +219,7 @@ document.getElementById('reset-all-btn').addEventListener('click', (e) => {
   state.stories = deepClone(DEFAULT_STORIES);
   state.tmay = deepClone(DEFAULT_TMAY);
   state.mastery = {}; state.usedInLoop = {}; state.srs = {}; state.globalMemo = '';
-  state.healthAudit = null; state.deletedStoryIds = {};
+  state.healthAudit = null; state.deletedStoryIds = {}; state.kept = {};
   state.vaultSyncedAt = VAULT_UPDATED_AT || Date.now();
   savePersisted(); buildDrillQueue(); renderProgress(); switchView(state.view); closeDataModal();
   showToast('Reset to vault default');

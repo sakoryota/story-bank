@@ -141,3 +141,15 @@ def kakashi(q):
     F.blob(m, (0, 1.455, .0), (.098, .122, .100), 'cream', n=20, p=2.2); F.tube(m, [(.075 * np.sin(a), 1.352, .062 * np.cos(a)) for a in np.linspace(0, TAU, 9)], [.012] * 9, [.012] * 9, 'straw', n=6, rows=18, close=False)
     ink = lambda *P: F.tube(m, [(x, 1.455 + y, .0995 * np.sqrt(max(0, 1 - (x / .100) ** 2 - (y / .128) ** 2)) + .0015) for x, y in P], [.0042] * len(P), [.0042] * len(P), 'black', n=5, rows=9, close=False)
     [(ink((s * .062, .034), (s * .040, .052), (s * .018, .036)), ink((s * .050, .014), (s * .034, .022), (s * .024, .010), (s * .036, .002), (s * .046, .010))) for s in (-1, 1)]; ink((.004, .020), (.010, -.010), (-.004, -.026), (.010, -.030)); ink((-.026, -.056), (0, -.050), (.026, -.058)); return m
+@model('kakashi_f', (1, 1))
+def kakashi_f(q):
+    """the same one on the road where nobody gets on without a paper: it holds out a page in either hand, and has one pinned to its chest"""
+    m = kakashi(q); g = np.random.default_rng(12)
+    for x, y, z, w, h, a, b in ((-.70, 1.02, .065, .30, .42, .10, .16), (.68, .98, .070, .30, .42, -.14, -.22), (.01, 1.02, .135, .26, .34, .04, 0)):
+        t = Mesh(); n = V(0, 0, 1); quad(t, (-w / 2, -h / 2, 0), (w / 2, -h / 2, .012), (w / 2, h / 2, 0), (-w / 2, h / 2, .006), 'cloth', 'cream', n=n); quad(t, (w / 2, -h / 2, .010), (-w / 2, -h / 2, -.002), (-w / 2, h / 2, .004), (w / 2, h / 2, -.002), 'cloth', 'cream', n=-n)
+        for i in range(5 if q < 2 else 0):
+            u, v = w * (.38 - .19 * i), h * .42; end = -h * (.40 - .3 * g.random() * (i == 4))
+            while v > end:
+                l = h * g.uniform(.045, .10) if q == 0 else h * .8; d = .010 if q == 0 else .006; quad(t, (u - d, v - l, .0135), (u + d, v - l, .0135), (u + d * g.uniform(.3, 1), v, .0135), (u - d * g.uniform(.3, 1), v, .0135), 'cloth', 'black', n=n); v -= l + h * .022
+        c, s = np.cos(a), np.sin(a); cb, sb = np.cos(b), np.sin(b); t.xf((np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.]]) @ np.array([[cb, 0, sb], [0, 1, 0], [-sb, 0, cb]]), V(x, y, z))); m.put(t)
+    return m

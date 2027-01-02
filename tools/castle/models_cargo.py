@@ -48,6 +48,22 @@ def makiwari(q):
     for i in range((34, 14, 0)[q]): u = g.random(); a = g.random() * TAU; t = Mesh(); split(t, 0, .07, 0, (.075, .10)[q], .19, 4 if q == 0 else 3, g, q); m.put(t, -.35 + .62 * np.cos(a) * u ** .5 + .10 * (i % 3), .0 + max(0, .20 - .30 * u) * (i % 3), .05 + .62 * np.sin(a) * u ** .5, g.random() * TAU)
     if q == 2: lathe(m, [(.62, 0), (.40, .20), (.02, .26)], 7, (-.35, 0, .05), 'shiraki', 'kinu')
     return m
+@model('kagari', (1.1, 1.1), lights=[[0., 1.42, 0., .85]])
+def kagari(q):
+    """a brazier for the night: three legs of iron that cross under a basket of iron bands, and split pine standing in it. What glows between the bands glows only where somebody has lit it"""
+    m = Mesh(); g = np.random.default_rng(4); n = (7, 4, 3)[q]; H = 1.02; R = lambda y: .155 + .46 * (y - H) ** .8 if y > H else .155
+    for i in range(3): a = TAU * i / 3 + .3; c, s = np.cos(a), np.sin(a); cyl(m, (c * .43, -.10, s * .43), (-c * .165, H + .02, -s * .165), .019, .016, n, 'metal', 'iron', False)
+    ring = lambda y, r, t, k: [cyl(m, (r * np.cos(TAU * i / k), y, r * np.sin(TAU * i / k)), (r * np.cos(TAU * (i + 1) / k), y, r * np.sin(TAU * (i + 1) / k)), t, t, n - 2 if q == 0 else 3, 'metal', 'iron', False) for i in range(k)]
+    [ring(y, R(y), .012, (18, 9, 6)[q]) for y in ((H, H + .17, H + .36) if q < 2 else (H + .36,))]; ring(.46, .125, .011, (14, 7, 5)[q])
+    for i in range((11, 9, 5)[q]):
+        a = TAU * i / (11, 9, 5)[q]; Y = [H, H + .09, H + .20, H + .41 + .03 * (i & 1)] if q == 0 else [H, H + .40]
+        for y0, y1 in zip(Y, Y[1:]): cyl(m, (R(y0) * np.cos(a), y0, R(y0) * np.sin(a)), (R(y1) * np.cos(a), y1, R(y1) * np.sin(a)), .010, .010, 4 if q == 0 else 3, 'metal', 'iron', False)
+    cyl(m, (0, H + .01, 0), (0, H + .03, 0), .155, .155, (14, 8, 5)[q], 'metal', 'soot')
+    for i in range((9, 6, 3)[q]):
+        a = TAU * (i * .382) + .4; r0, r1 = .05 + .05 * g.random(), .13 + .16 * g.random(); b = a + g.uniform(-.7, .7); y = H + .40 + .20 * g.random(); w = .034 + .014 * g.random()
+        cyl(m, (r0 * np.cos(a), H + .03, r0 * np.sin(a)), (r1 * np.cos(b), y, r1 * np.sin(b)), w, w * .86, 5 if q == 0 else 4, 'shiraki', ('kuri', 'soot', 'tea')[i % 3])
+    k = (9, 6, 4)[q]; [quad(m, (0, H + .24, 0), (.20 * np.cos(TAU * i / k), H + .17, .20 * np.sin(TAU * i / k)), (.20 * np.cos(TAU * (i + .5) / k), H + .19, .20 * np.sin(TAU * (i + .5) / k)), (.20 * np.cos(TAU * (i + 1) / k), H + .17, .20 * np.sin(TAU * (i + 1) / k)), 'cloth', 'glow', n=UP, flag=220) for i in range(k)]
+    return m
 def log(m, a, b, r0, r1, n, bark, g, q, pal='none'):
     """a trunk with its ends sawn off: rings and a darker heart"""
     a, b = V(*a), V(*b); ax = unit(b - a); t = unit(np.cross(ax, UP)); w = np.cross(ax, t); e = np.linspace(0, TAU, n + 1); L = np.linalg.norm(b - a); s = np.linspace(0, 1, (15, 5, 2)[q]); ph = g.random(6) * TAU

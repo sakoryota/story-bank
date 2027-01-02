@@ -100,7 +100,7 @@ function renderMemorize() {
           </div>
           <div class="mt-2.5 flex items-center justify-between border-t pt-2 text-xs" style="border-color: var(--border);">
             <span data-reveal-card-field="${escapeHtml(s.id)}:metric" class="tabular font-medium ink-primary ${metMask}">${escapeHtml(s.metric)}</span>
-            <span class="ink-muted">${s.lps.length} LPs</span>
+            <span class="ink-muted">${s.lps.length} LP${s.lps.length === 1 ? '' : 's'}</span>
           </div>
         </div>
       `;

@@ -2,6 +2,7 @@
 //   node tools/castle/film/make.mjs wide out.mp4    1920 × 1080
 //   node tools/castle/film/make.mjs tall out.mp4    1080 × 1350, for the feed on a phone
 //   node tools/castle/film/make.mjs page            castle/film.mp4 and every picture beside it
+//   node tools/castle/film/make.mjs film            only castle/film.mp4
 //   node tools/castle/film/make.mjs stills town-0 street …   only these pictures
 // Needs macOS, Chrome and cwebp. A film takes about eight minutes, because the page's clock waits for every picture. What was taken stays in the temporary folder: with KEEP=1 the film is only cut again.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
@@ -12,7 +13,7 @@ const run = (args, env = {}) => new Promise((done, no) => spawn(process.execPath
 
 /** two cameras at a time: more of them do not open */
 async function take(name, w, h, dpr) {
-  const dir = path.join(TMP, name), half = ['grow', 'street', 'talk'], env = { W: w, H: h, DPR: dpr, FPS };
+  const dir = path.join(TMP, name), half = ['hook', 'grow', 'street', 'yo1', 'yo2', 'yo3'], env = { W: w, H: h, DPR: dpr, FPS };
   if (!process.env.KEEP) await Promise.all([half, Object.keys(SCENES).filter(s => !half.includes(s))].map(L => run([path.join(HERE, 'shoot.mjs'), L.join(','), dir], env))); return dir;
 }
 /** the piece the scenes are cut to, from the bar where the film begins, with a fade at the end */
@@ -53,6 +54,6 @@ async function stills(names) {
 const [what, ...rest] = process.argv.slice(2);
 if (what === 'wide') join(await take('wide', 1920, 1080, 1.5), rest[0] || 'castle-town-16x9.mp4', 1920, 1080, 12);
 else if (what === 'tall') join(await take('tall', 1080, 1350, 1.5), rest[0] || 'castle-town-4x5.mp4', 1080, 1350, 11);
-else if (what === 'page') { join(await take('wide', 1920, 1080, 1.5), path.join(PAGE, 'film.mp4'), 1280, 720, 2.4); await stills(Object.keys(STILLS)); }
+else if (what === 'film' || what === 'page') { join(await take('wide', 1920, 1080, 1.5), path.join(PAGE, 'film.mp4'), 1280, 720, 2.4); if (what === 'page') await stills(Object.keys(STILLS)); }
 else if (what === 'stills') await stills(rest.length ? rest : Object.keys(STILLS));
-else console.log('wide | tall | page | stills'); process.exit(0);
+else console.log('wide | tall | page | film | stills'); process.exit(0);

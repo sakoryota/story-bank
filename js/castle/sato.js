@@ -84,7 +84,7 @@ export class Sato {
   /** the town's painting keeps the rice off whatever is trodden, with a strip of grass between */
   trim() {
     const v = this.cv ||= new OffscreenCanvas(GW, GD), q = v.getContext('2d'), im = q.getImageData(0, 0, GW, GD), d = im.data, N = this.near; for (let j = 0; j < GD; j++) for (let i = 0; i < GW; i++) { const k = j * GW + i, o = k * 4, n = N[k]; d[o] = d[o + 1] = 0; d[o + 3] = 255; d[o + 2] = n > 4 || this.lots[this.id[(2 * j + 1) * W + 2 * i + 1]].is !== 1 ? 0 : 255 * (1 - smooth(-.3, 1.3, n + frayed(X0 + i * S + 1, Z0 + j * S + 1))); }
-    q.putImageData(im, 0, 0); const g = this.G.g2; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighten'; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(v, X0 + 1024, Z0 + 1000, W, D); g.restore(); this.G.tex.splat.needsUpdate = true;
+    q.putImageData(im, 0, 0); const g = this.G.g2; g.save(); g.setTransform(1, 0, 0, 1, 0, 1024); g.globalCompositeOperation = 'lighten'; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(v, X0 + 1024, Z0 + 1000, W, D); g.restore(); this.G.tex.splat.needsUpdate = true;
   }
   /** no tree stands in the rice; thickets on the poor soil, one here and there on a ridge */
   woods(c, wild, plan) {

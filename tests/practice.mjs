@@ -1,6 +1,7 @@
 // What a practice is worth: a voice is paid for, silence is not.
 // node tests/practice.mjs   (npm test runs it too)
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { read, tally, loadCastle, paperPage } from './castle-load.mjs';
@@ -49,6 +50,8 @@ async function stuck() {
   const r = room({ files: ['32-prompter.js'], page: { ...sentences, getPromptById: () => prompt } }), { X } = r, S = X.PROMPTER, story = { script: { open: 'This is the story of a rule that nobody liked.', st: 'Every request took six weeks. My director wanted it done in three.', action: 'I sat with each team for half a day. I drew the whole way on one sheet of paper. Then I let them correct it with a pencil. In the end the drawing became the only form we use.', result: 'It now takes nine days. I learned that people do not argue with what they helped to draw.' } };
   const lines = X.prompterLines(story); assert.equal(lines.length, 9); assert.deepEqual([...new Set(lines.map(l => l.part))], ['st', 'action', 'result']); assert(lines.every(l => l.secs >= 1 && l.secs < 12)); const all = lines.reduce((s, l) => s + l.secs, 0);
   const bare = X.prompterLines({ hook: 'One rule', context: '', beats: ['Sat with them', 'Drew it', 'Let them correct it'], close: 'Nine days' }); assert.deepEqual(Array.from(bare, l => l.text), ['One rule', 'Sat with them', 'Drew it', 'Let them correct it', 'Nine days'], 'A story without a script has its beats'); assert.equal(X.prompterLines({ beats: [] }).length, 0); assert.equal(X.prompterLines(story, true).length, 0, 'The bones are not the script');
+  { const lps = [{ lp: 'Ownership', closeEn: 'That sheet is still on the wall. I draw first now.' }, { lp: 'Dive Deep', closeEn: 'So I look at the paper before I look at the people.' }], end = (more, lp) => X.prompterLines({ ...story, ...more }, false, lp).slice(9).map(l => [l.part, l.path, l.at, l.text]); // the sentence an answer ends with belongs to it, for the principle that was asked about, and is not said twice
+    assert.deepEqual(JSON.parse(JSON.stringify(end({ lps }))), [['result', 'lps.0.closeEn', 0, 'That sheet is still on the wall.'], ['result', 'lps.0.closeEn', 1, 'I draw first now.']]); assert.deepEqual(JSON.parse(JSON.stringify(end({ lps }, 'Dive Deep').map(l => l[1]))), ['lps.1.closeEn']); assert.equal(end({ lps: [{ lp: 'Ownership', closeEn: 'I learned that people do not argue with what they helped to draw' }] }).length, 0); assert.equal(end({ lps: [{ lp: 'Ownership', closeEn: '' }] }).length, 0); }
   /** the microphone hears this. Gives what was shown at every look */
   const hear = (p, x) => { const step = S.look / 1000, seen = []; for (let i = 0; i + 512 <= x.length; i += step * RATE) { X.prompterStep(p, X.prompterHears(p, x.subarray(i, i + 512), RATE), step); seen.push(p.shown); } return seen; }, start = (aid = 'stuck') => X.newPrompter(lines, aid);
 
@@ -97,9 +100,11 @@ async function visitor() {
   // the first script of the page: a visitor gets a store of their own, everybody else keeps the browser's
   const first = /<script>\s*(\/\/ \?demo=1[\s\S]*?)<\/script>/.exec(read('index.html'))[1]; assert(read('index.html').indexOf(first) < read('index.html').indexOf('localStorage.getItem'), 'It runs before anything reads the store');
   for (const [search, demo] of [['?demo=1&town=30', true], ['?town=30', false], ['', false]]) {
-    const mine = { getItem: () => 'mine', setItem() { assert(!demo, 'The real store is written to'); } }, win = { localStorage: mine }; vm.runInNewContext(first, { window: win, location: { search }, URLSearchParams, Map });
+    const mine = { getItem: () => 'mine', setItem() { assert(!demo, 'The real store is written to'); } }, win = { localStorage: mine }; const seen = new Set(), look = {}, root = { classList: { add: c => seen.add(c) }, style: { setProperty: (k, v) => { look[k] = v; } } }; vm.runInNewContext(first, { window: win, location: { search }, URLSearchParams, Map, URL, Image: class {}, document: { documentElement: root, baseURI: 'https://example.org/town/index.html' } });
+    assert.equal(seen.has('is-opening'), demo, 'Only a visitor sees the town before a lock'); if (demo) assert.equal(look['--machi'], 'url("https://example.org/town/castle/town-30.webp")', 'and it is the town he has asked for');
     win.localStorage.setItem('a', 1); assert.equal(win.localStorage.getItem('a'), demo ? '1' : 'mine'); assert.equal(!!win.SB_DEMO, demo); if (demo) { assert.equal(win.localStorage.getItem('b'), null); assert.equal(win.localStorage.length, 1); win.localStorage.clear(); assert.equal(win.localStorage.length, 0); }
   }
+  for (const n of [0, 10, 30, 60, 150]) assert(fs.existsSync(new URL(`../castle/town-${n}.webp`, import.meta.url)), `The town of ${n} stories has its picture`); assert(/html\.is-opening #lock-screen \{ display: none; \}/.test(read('styles/app.css')) && /classList\.remove\('is-opening'\)/.test(read('js/35-demo.js')), 'No passphrase is asked of a visitor');
   assert(/if \(window\.SB_DEMO\) \{ startDemo\(window\.SB_DEMO\); return; \}[\s\S]*VAULT_REMEMBER_KEY/.test(read('js/12-boot.js')), 'The owner\'s vault is not even looked for');
   // nothing is asked of the AI, which the owner pays for, and what has been spoken still counts
   const r = room({ page: { SB_DEMO: new URLSearchParams('demo=1'), Response }, files: ['35-demo.js'] }), had = r.ct.koku; r.record('S1', talk(40)); await until(() => r.C.errorByKey['drawer:S1'], 'it says why there is no score'); assert(/見本/.test(r.C.errorByKey['drawer:S1'])); assert.equal(r.calls.length, 0, 'The AI is asked'); assert(r.ct.koku > had); assert.equal(r.T.list.length, 0); assert.equal(r.store.rows.size, 0);

@@ -20,15 +20,20 @@ const PROMPTER_PARTS = { st: ['S/T', 25], action: ['Action', 70], result: ['Resu
 
 const hasScript = story => Boolean(story && story.script && ['open', 'st', 'action', 'result'].some(k => String(story.script[k] || '').trim()));
 
-/** The lines somebody has to say, in order, with the seconds each of them takes. A story without a script has its beats */
-function prompterLines(story, bones = false) {
+/** The sentence an answer ends with, for the principle that is asked about. Many a script stops at the result, and then nobody hears what came of it */
+function prompterClose(story, lp) {
+  const L = story.lps || [], i = Math.max(0, L.findIndex(a => a && a.lp === lp)), t = String((L[i] || {}).closeEn || '').trim(), flat = s => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return !flat(t) || flat(Object.values(story.script).join(' ')).includes(flat(t)) ? [] : [['lps.' + i + '.closeEn', 'result', t]];
+}
+/** The lines somebody has to say, in order, with the seconds each of them takes, and where each stands in the story (js/41 finds it there again). A story without a script has its beats */
+function prompterLines(story, bones = false, lp = '') {
   if (!story) return [];
   if (!bones && hasScript(story)) {
-    return [['open', 'st'], ['st', 'st'], ['action', 'action'], ['result', 'result']].flatMap(([key, part]) =>
-      splitScriptSentences(story.script[key] || '').map(s => s.text.trim()).filter(Boolean).map(text => ({ part, text, secs: Math.max(1, text.split(/\s+/).length / PROMPTER.words) })));
+    return [...[['open', 'st'], ['st', 'st'], ['action', 'action'], ['result', 'result']].map(([key, part]) => ['script.' + key, part, story.script[key]]), ...prompterClose(story, lp)].flatMap(([path, part, text]) =>
+      splitScriptSentences(text || '').map(s => s.text.trim()).filter(Boolean).map((text, at) => ({ part, text, secs: Math.max(1, text.split(/\s+/).length / PROMPTER.words), path, at })));
   }
-  const L = [['st', story.hook], ['st', story.context], ...(story.beats || []).map(b => ['action', b]), ['result', story.close || story.metric]].filter(([, t]) => String(t || '').trim());
-  return L.map(([part, text]) => ({ part, text: String(text).trim(), secs: PROMPTER_PARTS[part][1] / L.filter(([p]) => p === part).length }));
+  const L = [['st', story.hook, 'hook'], ['st', story.context, 'context'], ...(story.beats || []).map((b, i) => ['action', b, 'beats.' + i]), ['result', story.close || story.metric, story.close ? 'close' : 'metric']].filter(([, t]) => String(t || '').trim());
+  return L.map(([part, text, path]) => ({ part, text: String(text).trim(), secs: PROMPTER_PARTS[part][1] / L.filter(([p]) => p === part).length, path, at: 0 }));
 }
 
 /** a prompter at the start of an answer */
@@ -52,13 +57,13 @@ function prompterShow(p, why) {
   return true;
 }
 
-/** What a moment of voice or of silence changes. A sound that stands alone is a knock on the desk: a voice is heard again within a breath */
+/** What a moment of voice or of silence changes. A sound that stands alone is a knock on the desk: a voice is heard again within a breath. mum: silence calls for nothing, and a line comes only when it is asked for */
 function prompterStep(p, heard, secs) {
   p.since += secs; p.quiet = heard && p.since <= VOICE.breath ? 0 : p.quiet + secs; if (heard) p.since = 0;
   if (heard || (p.spoken && p.quiet < VOICE.breath)) { p.spoken += secs; p.back += secs; }
   if (p.aid !== 'stuck') return;
   if (p.shown === 'quiet' && p.back >= PROMPTER.gone) p.shown = '';
-  else if (!p.shown && p.quiet >= (p.spoken ? PROMPTER.quiet : PROMPTER.first) && prompterAt(p) < p.lines.length) prompterShow(p, 'quiet');
+  else if (!p.shown && !p.mum && p.quiet >= (p.spoken ? PROMPTER.quiet : PROMPTER.first) && prompterAt(p) < p.lines.length) prompterShow(p, 'quiet');
 }
 
 /** Is somebody speaking at this moment? */
@@ -81,10 +86,10 @@ function syncPrompter() {
 }
 function startPrompter() {
   const story = getActiveDrillStory(); if (!story) return;
-  const p = prompter = { ...newPrompter(prompterLines(story, state.drillAid === 'beats'), state.drillAid), storyId: story.id, spoken: state.pacerElapsed, at: performance.now() };
+  const p = prompter = { ...newPrompter(prompterLines(story, state.drillAid === 'beats', getPromptById(state.currentPromptId).lp), state.drillAid), storyId: story.id, spoken: state.pacerElapsed, at: performance.now() };
   p.timer = setInterval(() => {
     if (!inDrillAnswer()) { stopPrompter(); return; }
-    const now = performance.now(), secs = Math.min(2, (now - p.at) / 1000); p.at = now;
+    const now = performance.now(), secs = Math.min(2, (now - p.at) / 1000); p.at = now; if (speechCoach.heldAt) return;
     prompterStep(p, prompterListens(p), secs); renderPrompter();
   }, PROMPTER.look);
 }
@@ -106,7 +111,7 @@ function setDrillAid(aid) {
   if (!Object.hasOwn(DRILL_AIDS, aid)) return;
   const p = prompter; state.drillAid = aid; savePersisted({ skipCloudSync: true });
   if (p && p.aid !== aid) {
-    const bones = aid === 'beats', done = prompterAt(p) / Math.max(1, p.lines.length), lines = prompterLines(getStoryById(p.storyId), bones);
+    const bones = aid === 'beats', done = prompterAt(p) / Math.max(1, p.lines.length), lines = prompterLines(getStoryById(p.storyId), bones, getPromptById(state.currentPromptId).lp);
     const same = bones === (p.aid === 'beats'); Object.assign(p, { aid, lines, shown: '', helped: p.helped || aid !== 'stuck' }); prompterPoint(p, same ? prompterAt(p) : Math.floor(done * lines.length));
   }
   renderDrillAids(); renderPrompter();
@@ -125,6 +130,15 @@ function movePrompter(by) {
   renderPrompter();
 }
 
+/** the line one is at, or the one that was called for */
+const prompterHere = p => p && p.lines.length ? p.lines[Math.min(p.lines.length - 1, p.shown === 'quiet' ? p.from.line : prompterAt(p))] : null;
+/** The text was mended while the answer waited: the lines are read again, and the answer goes on from this one, which stays in view */
+function prompterMend(path, at) {
+  const p = prompter, s = p && getStoryById(p.storyId); if (!s) return; p.lines = prompterLines(s, p.aid === 'beats', getPromptById(state.currentPromptId).lp); if (!p.lines.length) return;
+  const i = p.lines.findIndex(l => l.path === path && l.at === Math.max(0, at)); prompterPoint(p, i < 0 ? prompterAt(p) : i); p.quiet = 0; if (p.aid === 'stuck' && i >= 0) { p.shown = 'asked'; p.helped = true; }
+  document.getElementById('drill-prompter').dataset.face = ''; renderPrompter();
+}
+
 /** what the chosen kind of help does, in one or two sentences */
 function drillAidTells() {
   const aid = DRILL_AIDS[state.drillAid];
@@ -139,9 +153,10 @@ function renderDrillAids() {
   document.getElementById('drill-aid-kinds').innerHTML = Object.entries(DRILL_AIDS).map(([k, a]) => `<button type="button" data-drill-aid="${k}" aria-pressed="${k === state.drillAid}" class="${k === state.drillAid ? 'tab-pill-active' : 'tab-pill-idle'} h-8 rounded-lg px-3 text-xs font-semibold transition">${escapeHtml(aiSays(a.en, a.ja))}</button>`).join('');
   document.getElementById('drill-aid-label').textContent = aiSays('Help while speaking', '話す間の助け');
   document.getElementById('drill-aid-note').textContent = drillAidTells();
-  document.getElementById('drill-keys').textContent = (phase === 'prompt' ? ['Space: start', 'H: LP hint'] : phase === 'reveal' ? ['1 / 2 / 3: rate', 'S: script', 'E: open card'] : ['Space: ' + (state.drillMicOn ? 'stop & score' : 'done'), ...(state.drillAid === 'stuck' ? ['H: next line'] : []), '← →: move', 'S: script', ...(state.drillMicOn ? [] : ['P: pause'])]).join(' · ');
+  document.getElementById('drill-keys').textContent = (phase === 'prompt' ? ['Space: start', 'H: LP hint'] : phase === 'reveal' ? ['1 / 2 / 3: rate', 'S: script', 'E: open card'] : ['Space: ' + (state.drillMicOn ? 'stop & score' : 'done'), ...(state.drillAid === 'stuck' ? ['H: next line'] : []), 'F: pause & polish', '← →: move', 'S: script', ...(state.drillMicOn ? [] : ['P: pause'])]).join(' · ');
 }
 
+const prompterMendButton = () => prompterButton('mend', aiSays('Pause & polish', '止めて、文を直す'), 'F', 'The answer waits while you mend this line', 'この文を直す間、語りは待っている');
 const prompterButton = (act, sign, key, en, ja) => `<button type="button" data-prompter="${act}" class="btn-ghost h-9 rounded-lg px-3 text-xs font-semibold" title="${escapeHtml(aiSays(en, ja))}" aria-label="${escapeHtml(aiSays(en, ja))}">${escapeHtml(sign)}${key ? `<span class="kbd-hint">（${key}）</span>` : ''}</button>`;
 /** the script takes the height that the rest of the card leaves, so that the button that stops the recording stays in sight */
 function fitPrompterPage() {
@@ -157,10 +172,10 @@ function renderPrompter() {
   if (box.dataset.face === face && box.dataset.at === String(at)) return;
   const was = box.dataset.face, kept = was === face; box.dataset.face = face; box.dataset.at = at; box.classList.toggle('hidden', !kind); if (!kind) { box.innerHTML = ''; return; }
   if (kind === 'wait') {
-    box.innerHTML = `<div class="prompter-wait"><p>${escapeHtml(drillAidTells())}</p>${prompterButton('ask', aiSays('Next line', '次のひとこと'), 'H', 'Show the next line', '次のひとことを出す')}</div>`; return;
+    box.innerHTML = `<div class="prompter-wait"><p>${escapeHtml(drillAidTells())}</p><div>${prompterButton('ask', aiSays('Next line', '次のひとこと'), 'H', 'Show the next line', '次のひとことを出す')}${prompterMendButton()}</div></div>`; return;
   }
   const story = getStoryById(p.storyId), prompt = getPromptById(state.currentPromptId), name = `${story.num}　${story.title}`;
-  const head = `<header>${(prompt.alts || []).length ? `<button type="button" data-prompter="story" title="${escapeHtml(aiSays('Telling another story?', '別の話をしている時'))}"><span>${escapeHtml(name)}</span> ▾</button>` : `<span>${escapeHtml(name)}</span>`}<div>${prompterButton('back', '←', '', 'One line back', '前の行へ')}${prompterButton('on', '→', '', 'One line on', '次の行へ')}${page ? '' : prompterButton('hide', aiSays('Hide', 'しまう'), 'H', 'Hide the line', '行をしまう')}</div></header>`;
+  const head = `<header>${(prompt.alts || []).length ? `<button type="button" data-prompter="story" title="${escapeHtml(aiSays('Telling another story?', '別の話をしている時'))}"><span>${escapeHtml(name)}</span> ▾</button>` : `<span>${escapeHtml(name)}</span>`}<div>${prompterMendButton()}${prompterButton('back', '←', '', 'One line back', '前の行へ')}${prompterButton('on', '→', '', 'One line on', '次の行へ')}${page ? '' : prompterButton('hide', aiSays('Hide', 'しまう'), 'H', 'Hide the line', '行をしまう')}</div></header>`;
   if (!page) {
     const line = (i, cls) => L[i] ? `<p class="${cls}">${escapeHtml(L[i].text)}</p>` : '';
     box.innerHTML = `${head}<div class="prompter-line${kept ? '' : ' is-new'}">${line(at - 1, 'is-past')}${line(at, 'is-now')}${line(at + 1, 'is-next')}</div>`; return;
@@ -193,12 +208,12 @@ function pickDrillStory(id) {
 /** the keys while somebody is answering; true when one of them was for the prompter */
 function prompterKey(key) {
   if (!prompter) return false; const k = key.toLowerCase();
-  if (k === 'h' && prompter.aid === 'stuck') askPrompter(); else if (k === 's') setDrillAid(state.drillAid === 'script' ? 'stuck' : 'script'); else if (k === 'arrowleft') movePrompter(-1); else if (k === 'arrowright') movePrompter(1); else return false;
+  if (k === 'h' && prompter.aid === 'stuck') askPrompter(); else if (k === 's') setDrillAid(state.drillAid === 'script' ? 'stuck' : 'script'); else if (k === 'arrowleft') movePrompter(-1); else if (k === 'arrowright') movePrompter(1); else if (k === 'f') soudanPause(); else return false;
   return true;
 }
 
 document.getElementById('panel-drill').addEventListener('click', e => {
   const aid = e.target.closest('[data-drill-aid]'), act = e.target.closest('[data-prompter]'), line = e.target.closest('[data-prompter-line]'); if (!aid && !act && !line) return;
-  if (aid) setDrillAid(aid.dataset.drillAid); else if (line) { if (prompter) { prompterPoint(prompter, Number(line.dataset.prompterLine)); renderPrompter(); } } else ({ ask: askPrompter, hide: askPrompter, back: () => movePrompter(-1), on: () => movePrompter(1), story: toggleDrillStories })[act.dataset.prompter]();
+  if (aid) setDrillAid(aid.dataset.drillAid); else if (line) { if (prompter) { prompterPoint(prompter, Number(line.dataset.prompterLine)); renderPrompter(); } } else ({ ask: askPrompter, hide: askPrompter, back: () => movePrompter(-1), on: () => movePrompter(1), story: toggleDrillStories, mend: () => soudanPause() })[act.dataset.prompter]();
   if (e.detail) document.activeElement.blur(); // the space bar belongs to the recording, not to the button that was just pressed
 });

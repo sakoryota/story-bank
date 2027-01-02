@@ -27,10 +27,10 @@ export class Courier {
   at(s) { const { P, S } = this, L = S[S.length - 1], q = clamp(s, 0, L), pos = u => { const v = clamp(u, 0, L); let i = Math.min(S.length - 2, Math.floor(v)); while (i && S[i] > v) i--; while (i < S.length - 2 && S[i + 1] < v) i++; const k = (v - S[i]) / (S[i + 1] - S[i]); return [0, 1, 2].map(a => lerp(P[i][a], P[i + 1][a], k)); }, a = pos(q - 1.4), b = pos(q + 1.4), p = pos(q), l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, ux = (b[0] - a[0]) / l, uz = (b[2] - a[2]) / l; return [p[0] + ux * (s - q), p[1], p[2] + uz * (s - q), ux, uz]; }
   lay(P) { this.P = P; this.S = [0]; for (let i = 1; i < P.length; i++) this.S.push(this.S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2])); return this.S[P.length - 1]; }
   /** where to stand to see him come, and pass: beside the road, with as much of it in sight as there is. [metres along, metres to his left] */
-  stand() {
+  stand(S = [34, 31, 37, 28, 40], O = [2.6, -2.6, 3.2, -3.2], side = 0) {
     const { P, feet: F } = this, X = P.map(p => p[0]), Z = P.map(p => p[2]); F.take(Math.min(...X) - 9, Math.min(...Z) - 2, Math.max(...X) + 9, Math.max(...Z) + 2); let best = null, most = -1;
-    for (const s of [34, 31, 37, 28, 40]) for (const o of [2.6, -2.6, 3.2, -3.2]) { const [x, y, z] = this.beside(s, o); if (F.probe(x, z, y + .1)[1]) continue; let n = -.06 * Math.abs(s - 34) - .3 * (Math.abs(o) - 2.6); for (let q = 2; q < s - 2; q += 4) { const r = this.at(q); for (const h of [1, 2.1]) if (F.clear(x, z, r[0], r[2], r[1] + h)) n++; } if (n > most) { most = n; best = [s, o]; } }
-    return best || [34, 2.6];
+    for (const s of S) for (const o of O) { const [x, y, z] = this.beside(s, o); if (F.probe(x, z, y + .1)[1]) continue; let n = -.06 * Math.abs(s - S[0]) - .3 * (Math.abs(o) - Math.abs(O[0])) + side * (o * O[0] > 0); for (let q = 2; q < s - 2; q += 4) { const r = this.at(q); for (const h of [1, 2.1]) if (F.clear(x, z, r[0], r[2], r[1] + h)) n++; } if (n > most) { most = n; best = [s, o]; } }
+    return best || [S[0], O[0]];
   }
   beside(s, o) { const [x, , z, ux, uz] = this.at(s), X = x + uz * o, Z = z - ux * o; return [X, this.w.town.works.floor(X, Z), Z]; }
   /** the people in the street while he rides: some of those about stand along the road to see him pass, and nobody is where he will be */

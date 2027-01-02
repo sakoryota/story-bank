@@ -6,7 +6,7 @@ const CASTLE_YOKAI_TEXT = `
 [yokai.mikoshi]
 見越し入道 | Mikoshi-nyudo
 黙りこむ癖 | the habit of falling silent
-人が黙るたびに、大きくなって見おろす。 | Each time you fall silent, it grows and looks down on you.
+人が黙るたびに、大きくなって見おろす。 | Each time you fall silent, it grows taller and looms over you.
 宮の鳥居 | the gate of the shrine
 [rei.mikoshi]
 黙るな | Do not fall silent
@@ -20,14 +20,17 @@ const CASTLE_YOKAI_TEXT = `
 塗壁 | Nurikabe
 原稿に頼る癖 | the habit of leaning on the script
 覚えた文の外へ、一歩も出させない。 | It will not let you take one step outside the lines you learned.
-大手通 | the main street
+古い関所の門 | the gate of the old barrier
 [rei.nurikabe]
-頼るな | Do not lean on it
-助けを見ずに、自分の言葉で語る | Speak in your own words, without looking at any help
+頼るな | Do not lean on the script
+助けを見ずに、自分の言葉で語る | Tell it in your own words, without looking at the prompts
 [ask.yokai.nurikabe]
 ここは通さぬ。紙を見ねば、なにも言えまい。 | You shall not pass. Without your paper, you have nothing to say.
 [hit.yokai.nurikabe]
 ぐ……ひびが、入った。 | Ugh... I am cracking.
+[toki.yokai]
+刻だけは、たしかに流れた。……声のほうは、ここまで届いておらぬぞ。 | The time went by, I grant you that. ... But no voice has reached me here.
+また、刻だけか。次は、その声を聞かせてみろ。 | Only the clock again? Next time, let me hear that voice of yours.
 [sore.yokai.nurikabe]
 紙を、見たな。……だが、いまの声は、効いた。 | You looked at your paper. ...But I felt that voice.
 [end.yokai.nurikabe]
@@ -37,7 +40,7 @@ const CASTLE_YOKAI_TEXT = `
 山彦 | Yamabiko
 同じ話ばかりする癖 | the habit of telling the same story
 どこで何を聞かれても、いつもの話をくり返す。 | Whatever you are asked, it repeats the same old story.
-湖のほとり | the lakeside
+湖の北の谷 | the valley north of the lake
 [rei.yamabiko]
 くり返すな | Do not repeat yourself
 しばらく語っていない話を語る | Tell a story you have not told for a while
@@ -54,7 +57,7 @@ const CASTLE_YOKAI_TEXT = `
 鎌鼬 | Kamaitachi
 早口になる癖 | the habit of rushing
 あわてた言葉を、風に乗せて切り散らす。 | It cuts hurried words to pieces in the wind.
-里の田 | the village fields
+里の奥の風の原 | the windy fields beyond the village
 [rei.kamaitachi]
 急ぐな | Do not hurry
 1分より長く、間をとって語る | Speak for more than a minute, and leave pauses
@@ -71,9 +74,9 @@ const CASTLE_YOKAI_TEXT = `
 土蜘蛛 | Tsuchigumo
 話が長くなる癖 | the habit of going on too long
 終わらない話の糸で、聞く人をからめとる。 | It ties up the listener in the thread of a story that never ends.
-山ぎわの森 | the edge of the forest
+山奥の竹の道 | the bamboo road in the mountains
 [rei.tsuchigumo]
-結べ | Tie it up
+結べ | Wrap it up
 40秒から2分のあいだで、話を結ぶ | End the story between 40 seconds and 2 minutes
 [ask.yokai.tsuchigumo]
 もっと話せ、もっと。糸なら、いくらでもある。 | Tell me more, and more. I have all the thread in the world.
@@ -88,9 +91,9 @@ const CASTLE_YOKAI_TEXT = `
 のっぺらぼう | Nopperabo
 数をぼかす癖 | the habit of leaving out the numbers
 顔も話も、つるりとして、なにも残らない。 | Its face and its story are both smooth and blank, and nothing stays with you.
-川べり | the riverside
+東の浜 | the eastern beach
 [rei.nopperabo]
-数えよ | Count
+数えよ | Name the number
 話の数を言い当ててから語る | Name the number in the story, and then tell it
 数をひとつ足して、語る | Put one number in, and tell it
 [ask.yokai.nopperabo]
@@ -127,7 +130,7 @@ const CASTLE_YOKAI_TEXT = `
 [oku.1]
 ようこそ、ここまで。ここは言霊の宮。声に出した言葉にだけ、力を貸す神さまがおられます。 | Welcome. You have come a long way. This is the Shrine of the Spoken Word. The god here lends strength only to words that are said aloud.
 [oku.2]
-面接で飲みこまれた言葉が、七体の妖になり、町を囲んでおります。一体一体が、言葉につまる癖なのです。 | The words people swallowed in interviews have turned into seven yokai, and they surround the town. Each one is a habit that stops people from speaking.
+ここ一番で飲みこまれた言葉が、七体の妖になり、町を囲んでおります。一体一体が、言葉につまる癖なのです。 | The words people swallowed when it mattered most have turned into seven yokai, and they surround the town. Each one is a habit that stops people from speaking.
 [oku.3]
 神さまのお告げは、いつもひとこと。それを守って、妖の前で殿の話を語られませ。その声が、太刀になります。 | The god always speaks in a few short words. Keep to them, and tell your own story in front of the yokai. Your voice will be the sword.
 [oku.again]
@@ -141,15 +144,15 @@ const CASTLE_YOKAI_TEXT = `
 CASTLE_BOOKS.push(CASTLE_YOKAI_TEXT);
 
 // ==================== THE RULES ====================
-/** The seven, in the order in which they are met. tachi: how many strokes it takes; boon: the power that the town gets back with it ('' for all of them); rei: how the god's word is kept. koe: seconds of voice; from, to: the seconds the whole telling lasts, pauses and all; sora: nothing was read from the screen; betsu: a story that has rested; kazu: its number was named first. walk: where one stands, as in WALKS of main.js; look: how it is seen from there (haunt of main.js) */
+/** The seven, in the order in which they are met. tachi: how many strokes it takes; boon: the power that the town gets back with it ('' for all of them); rei: how the god's word is kept. koe: seconds of voice; from, to: the seconds the whole telling lasts, pauses and all; sora: nothing was read from the screen; betsu: a story that has rested; kazu: its number was named first. walk: where one stands, at the end of its road (js/castle/michi.js), as in WALKS of main.js; look: how it is seen from there (haunt of main.js) */
 const CASTLE_YOKAI = {
-  mikoshi: { tachi: 1, boon: 'bunka', rei: { koe: 30 }, walk: [-350, -1790, 0], look: { far: 13 } },
-  nurikabe: { tachi: 2, boon: 'akinai', rei: { sora: 1 }, walk: [20, 354, 0], look: {} },
-  yamabiko: { tachi: 2, boon: 'meisei', rei: { betsu: 1 }, walk: [-716, -196, 100], look: { far: 9, size: 1.35, lift: .36 } },
-  kamaitachi: { tachi: 2, boon: 'bu', rei: { from: 60 }, walk: [842, 91.4, 62], look: { far: 15.5, lift: .30 } },
-  tsuchigumo: { tachi: 3, boon: 'waza', rei: { from: 40, to: 120 }, walk: [-420, -880, 0], look: { far: 13 } },
-  nopperabo: { tachi: 3, boon: 'nanban', rei: { kazu: 1 }, walk: [562.4, 424, -6], look: { far: 8.5, eye: [.9, 1.7, 2.6], lift: .40 } },
-  kokuryu: { tachi: 5, boon: '', rei: {}, walk: [-350, -1859.6, 0], look: { pos: [-350, -1882], size: 1.25, eye: [1.5, 1.7, 4.6], lift: .05, fov: 58 } }
+  mikoshi: { tachi: 1, boon: 'bunka', rei: { koe: 30 }, walk: [-350, -1780, 0], look: { far: 11.6 } },
+  nurikabe: { tachi: 2, boon: 'akinai', rei: { sora: 1 }, walk: [604, -1476, -.6], look: {} },
+  yamabiko: { tachi: 2, boon: 'meisei', rei: { betsu: 1 }, walk: [-962.7, -858.1, -9.8], look: { far: 9, size: 1.35, lift: .36 } },
+  kamaitachi: { tachi: 2, boon: 'bu', rei: { from: 60 }, walk: [1006, -770, .8], look: { far: 15.5, lift: .30 } },
+  tsuchigumo: { tachi: 3, boon: 'waza', rei: { from: 40, to: 120 }, walk: [-813.1, -1218.5, 26.2], look: { far: 13 } },
+  nopperabo: { tachi: 3, boon: 'nanban', rei: { kazu: 1 }, walk: [996, 780.5, -83.3], look: { far: 8.5, eye: [.9, 1.7, 2.6], lift: .40 }, near: { mid: 3.45, near: 1.2, eye: [.62, 2.75, 1.9], lift: .30, fov: 36 } },
+  kokuryu: { tachi: 5, boon: '', rei: {}, walk: [-350, -1859.6, 0], look: { pos: [-350, -1882], size: 1.25, eye: [1.5, 1.7, 4.6], lift: .10, fov: 58 } }
 };
 /** kaishin: what a telling that keeps the god's word is worth, in strokes; one, all: the points of power for each of the first six, and for the dragon; growth: how the town takes a breath when one of them is gone; keep: milliseconds after which one no longer stands before it */
 const CASTLE_YO = { kaishin: 2, one: 4, all: 3, growth: 8, keep: 36e5 };
@@ -196,16 +199,17 @@ function castleYoNight() { const V = castleView, w = V.world; V.minute = Infinit
 /** To the one that is next. The first way leads past the shrine, where one hears what this is all about */
 async function castleYoGo() {
   const V = castleView, w = V.world, ct = ensureCastleTownState(), k = castleYoNow(ct), q = k && castleYoStory(ct, k); if (!k) return false; if (!q) { castleRefuse('話をひとつ書きとめると、妖に挑める'); return false; }
-  if (!w) { ct.yo = castleYoVow(k, q); castleSave(); startCastlePractice(q.storyId, q.id); return true; } if (V.fading || V.replay || V.skip) return false; if (V.talk) castleTalkEnd(); return ct.met.oku ? castleYoStand(k) : castleOkuGo();
+  if (!w) { ct.yo = castleYoVow(k, q); castleSave(); startCastlePractice(q.storyId, q.id); return true; } if (V.fading || V.replay || V.skip) return false; if (V.talk) castleTalkEnd(); return ct.met.oku ? castleMichiGo(k) : castleOkuGo();
 }
-async function castleYoStand(k) {
-  const V = castleView, w = V.world, Y = CASTLE_YOKAI[k], C = castleEl('view-castle').classList; let H = null; w.yo.ready(k);
-  if (!await castleJump(Y.walk, { name: castleLines('yokai.' + k)[3], dark: () => { castleYoNight(); H = w.haunt(k, Y.look); if (H) { w.converse(H.p, H.view); w.mix = null; C.add('has-chat'); } } }) || !H) { C.remove('has-chat'); return false; }
-  const alive = () => V.on && w.walk && w.yo.on === k && !V.talk; castlePlaySound('ayakashi'); await castleWait(1500); if (!alive()) return false; castleCaption(castleYoName(k), castleLines('yokai.' + k)[1], 2300, 'high'); await castleWait(1900); if (!alive()) return false; castleTalkTo(H.p, 'yo:ask', { who: castleYoWho(k), view: H.view }); return true;
+/** it rises before one's feet, while nobody sees it. Gives { p, view }, or null */
+function castleYoRise(k) { const w = castleView.world; castleYoNight(); const H = w.haunt(k, CASTLE_YOKAI[k].look); if (H) { w.converse(H.p, H.view); w.mix = null; castleEl('view-castle').classList.add('has-chat'); } return H; }
+/** a moment to look at it, its name, and then it speaks */
+async function castleYoSpeak(k, H) {
+  const V = castleView, w = V.world, alive = () => V.on && w.walk && w.yo.on === k && !V.talk; castlePlaySound('ayakashi'); await castleWait(1500); if (!alive()) return false; castleCaption(castleYoName(k), castleLines('yokai.' + k)[1], 2300, 'high'); await castleWait(1900); if (!alive()) return false; castleTalkTo(H.p, 'yo:ask', { who: castleYoWho(k), view: H.view }); return true;
 }
-/** where the next of them is waiting, for the name that hangs over the place */
+/** where the next of them is waiting, for the name that hangs over the place; on foot, where the road to it begins */
 function castleYoPlace(w) {
-  const ct = ensureCastleTownState(), k = castleYoNow(ct); if (!k || castleOwed(ct)) return null; const Y = CASTLE_YOKAI[k], a = Y.walk[2] * Math.PI / 180, far = Y.look.far || 11, [x, z] = Y.look.pos || [Y.walk[0] - Math.sin(a) * far, Y.walk[1] - Math.cos(a) * far], g = w.town.works.floor(x, z);
+  const ct = ensureCastleTownState(), k = castleYoNow(ct); if (!k || castleOwed(ct)) return null; const Y = CASTLE_YOKAI[k], a = Y.walk[2] * Math.PI / 180, far = Y.look.far || 11, [x, z] = w.walk ? w.town.michi.road(k).line[0] : Y.look.pos || [Y.walk[0] - Math.sin(a) * far, Y.walk[1] - Math.cos(a) * far], g = w.town.works.floor(x, z);
   return { k: 'go', x, z, high: g + 14, low: g + 5, far: 3600, html: `<b>${escapeHtml(castleYoName(k))}</b>` };
 }
 /** back to the town: it is shown what has changed there */
@@ -249,6 +253,8 @@ function castleYoStep(id) {
   switch (k) {
     case 'ask': castleYoAsk(); break;
     case 'hoka': (T.skip ||= []).push(T.ask.storyId); castleYoAsk(); break;
+    case 'kake': castleChat('', [['yo:muku', '語りに戻る', 'is-main']], castleMichiAll()); break;
+    case 'muku': castleKataAsk('', castleYoOf(T.who) ? castleYoTsuge(ensureCastleTownState(), castleYoOf(T.who)) : ''); break;
     case 'su': castleYoAnswer(Number(a)); break;
     case 'miya': castleOkuSay(Number(a)); break;
     case 'oku': castleOkuGo(); break;
@@ -270,13 +276,15 @@ function castleYoAnswer(i) {
 /** what one can do after a telling */
 function castleYoPicks(K, ct) {
   const r = K.yo, next = castleYoNow(ct); if (!r || !r.slain) return [['tsugi', 'つぎの一太刀', 'is-main'], ['kurikaesu', '同じ話で、もう一太刀'], ['bye', 'いまは退く']];
-  return [...(next ? [['yo:go', '「' + castleYoName(next) + '」のもとへ', 'is-main']] : []), ['yo:oku', '宮の灯籠を見る', next ? '' : 'is-main'], ['bye', '町へ戻る']];
+  return castleView.michi ? castleMichiPicks() : [...(next ? [['yo:go', '「' + castleYoName(next) + '」のもとへ', 'is-main']] : []), ['yo:oku', '宮の灯籠を見る', next ? '' : 'is-main'], ['bye', '町へ戻る']];
 }
 /** what it has come to, over the gold */
 function castleYoHtml(K) {
   const r = K.yo; if (!K.foe) return ''; if (!r) return K.pay.length && K.pay.every(p => p.aside) ? `<p class="ct-yo-ato"><b>太刀は、届かなかった</b><span>${CASTLE_SPOKEN.step}秒より長く語ると、一太刀になる</span></p>` : K.pay.length || K.voice || K.rated !== null || K.secs < CASTLE_SPOKEN.step ? '' : `<p class="ct-yo-ato"><span>出来を答えると、語りが太刀になる</span></p>`; const ct = ensureCastleTownState(), name = castleYoName(r.k); if (!r.slain) return `<p class="ct-yo-ato"><b>${r.kept ? '会心の一太刀' : '一太刀'}</b><span>あと${r.left}太刀</span>${castleYoPips(ct, r.k)}</p>`;
-  return `<p class="ct-yo-ato is-calm"><b>${escapeHtml(name)}、鎮まる</b><span>${castleYoGain(r.k)}</span><span>宮の石灯籠に、灯がともった</span></p>`;
+  return `<p class="ct-yo-ato is-calm"><b>${escapeHtml(name)}、鎮まる</b><span>${castleYoGain(r.k)}</span></p>`;
 }
+/** the page before that one: it is over, and a light burns at the shrine. Nothing is counted on it */
+const castleYoShizumaru = K => `<div class="ct-kata-ato"><p class="ct-yo-ato is-calm"><b>${escapeHtml(castleYoName(K.yo.k))}、鎮まる</b><span>宮の石灯籠に、灯がともった</span></p></div>`;
 
 // ==================== WHILE ONE SPEAKS ====================
 /** Once a picture, while a story is told to one of them: silence makes it swell, the voice throws light on it, and the line under the god's word fills until the word is kept */
@@ -291,9 +299,13 @@ function castleYoFrame(K, w, t, p) {
 async function castleYoBlow(K, r) {
   const V = castleView, w = V.world, y = r.yo, C = castleEl('view-castle').classList, alive = () => V.kata === K, still = castleStill(), up = (ensureCastleTownState().tachi[y.k] || 0) & 1, a = up ? .50 : -.58; K.yo = y; K.queue = []; castleHush(); C.add('has-tachi'); w.yo.want = 0; w.yo.voice = .9;
   await castleWait(still ? 60 : 520); if (!alive()) { C.remove('has-tachi'); return; } castlePlaySound('tachi', { hard: y.kept }); const c = w.project(w.yo.x, w.yo.y + w.yo.mid, w.yo.z); castleYoBrush(K.ink, { x: c.x, y: c.y, a, hard: y.kept, word: y.kept ? '会心' : '一太刀' }); await castleWait(still ? 0 : 150); if (!alive()) { C.remove('has-tachi'); return; }
-  w.yo.strike(a, y.kept ? 1.45 : 1, y.slain); w.jolt(y.kept ? 1.6 : 1.15); castleYoSub(y.kept ? '会心の一太刀' : '一太刀', y.slain ? '' : 'あと' + y.left + '太刀'); if (y.slain) { await castleWait(900); if (alive()) castlePlaySound('suzu'); await castleWait(1500); if (alive()) { castlePlaySound('koto'); castleCaption(castleYoName(y.k) + '、鎮まる', '', 2400, 'high'); } await castleWait(1500); } else await castleWait(1550);
-  C.remove('has-tachi'); if (!alive()) return; const sore = y.slain || y.kept ? [] : castleLines('sore.yokai.' + y.k), L = sore.length ? sore : castleLines((y.slain ? 'end' : 'hit') + '.yokai.' + y.k); K.thanks = L[Math.min(L.length, ensureCastleTownState().tachi[y.k]) - 1] || L[0] || ''; K.hold = false; castleKataDraw(); castleAloud(K.thanks, V.talk.q.m, V.talk.q.seed); castleKataGold(r.totalGain); renderCastleHud(); const Q = K.queue; K.queue = null; for (const q of Q) castleKataPaid(q);
+  w.yo.strike(a, y.kept ? 1.45 : 1, y.slain); w.jolt(y.kept ? 1.6 : 1.15); castleYoSub(y.kept ? '会心の一太刀' : '一太刀', y.slain ? '' : 'あと' + y.left + '太刀'); if (y.slain) { await castleWait(900); if (alive()) castlePlaySound('suzu'); await castleWait(1500); if (alive()) { castlePlaySound('koto'); castleYoLit(w); castleYoNear(w, y.k); castleCaption(castleYoName(y.k) + '、鎮まる', '', 2400, 'high'); } await castleWait(2300); } else await castleWait(1550);
+  C.remove('has-tachi'); if (!alive()) return; const sore = y.slain ? [] : !K.voice ? castleLines('toki.yokai') /* only the clock ran: it cannot speak of a voice */ : y.kept ? [] : castleLines('sore.yokai.' + y.k), L = sore.length ? sore : castleLines((y.slain ? 'end' : 'hit') + '.yokai.' + y.k); K.thanks = L[Math.min(L.length, ensureCastleTownState().tachi[y.k]) - 1] || L[0] || ''; K.hold = false; K.calm = Boolean(y.slain); castleKataDraw(); castleAloud(K.thanks, V.talk.q.m, V.talk.q.seed); if (!K.calm) castleKataGold(r.totalGain); renderCastleHud(); const Q = K.queue; K.queue = null; for (const q of Q) castleKataPaid(q);
 }
+/** one more pair of stone lanterns burns on the way up to the shrine: whoever stands there sees it happen */
+function castleYoLit(w) { const n = castleYoCalm(ensureCastleTownState()).length - 1, L = [...w.town.items.values()].filter(it => it.k === `okto${n}-1` || it.k === `okto${n}1`); if (!w.walk || !L.length || Math.hypot(L[0].x - w.walk.x, L[0].z - w.walk.z) > 90) return; w.town.michi.kindle(L, true); castlePlaySound('tomoru', { i: Math.min(4, n) }); w.poke(3); }
+/** whoever has just been given a face is looked at from near by */
+function castleYoNear(w, k) { const near = CASTLE_YOKAI[k].near; if (!near || !w.chat) return; const s = w.walk, y = w.yo, a = Math.atan2(s.x - y.x, s.z - y.z); w.closer(w.against(y.x, y.y, y.z, { a, hid: 'yo:' + k, ...near }).view, 3.2); }
 /** the size of that word */
 const castleYoBig = (W, H) => Math.min(W * .17, H * .19);
 /** what is left to do, under the word that the brush has written */
@@ -303,16 +315,16 @@ function castleYoSho(word, size, color) {
   const L = [...word], c = document.createElement('canvas'), W = c.width = Math.ceil(size * 1.3), H = c.height = Math.ceil(size * (1.04 * L.length + .3)), g = c.getContext('2d'); g.font = `600 ${size}px ${getComputedStyle(castleEl('view-castle')).getPropertyValue('--mincho')}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = g.strokeStyle = color; g.lineWidth = size * .035; g.lineJoin = 'round'; L.forEach((ch, i) => { const y = size * (.66 + 1.04 * i); g.fillText(ch, W / 2, y); g.strokeText(ch, W / 2, y); });
   g.globalCompositeOperation = 'destination-out'; g.lineCap = 'round'; for (let i = 0; i < 150; i++) { const r = k => castleHash('sho' + k + i), y = H * r('y'), x = W * r('x'), l = W * (.12 + .5 * r('l')); g.globalAlpha = .25 + .75 * r('a'); g.lineWidth = size * (.003 + .011 * r('w')); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l * .5, y - l * .15 - size * .02, x + l, y - l * .22); g.stroke(); } return c;
 }
-/** One stroke of a wide brush through the point x, y of the picture, running at the angle a. ink: what was heard, as js/39 keeps it: [seconds, how loud, …]. Gold where the hairs hold ink, and the night where they run dry; what it cuts flies off it in drops */
-function castleYoBrush(ink, { x, y, a, hard, word }) {
+/** One stroke of a wide brush through the point x, y of the picture, running at the angle a. ink: what was heard, as js/39 keeps it: [seconds, how loud, …]. Gold where the hairs hold ink, and the night where they run dry; what it cuts flies off it in drops. word: what is written beside it, if anything; scale: a smaller stroke for whoever is smaller */
+function castleYoBrush(ink, { x, y, a, hard, word, scale = 1 }) {
   const box = castleEl('view-castle'), W = box.clientWidth, H = box.clientHeight; let c = castleEl('castle-tachi'); if (!c) { c = document.createElement('canvas'); c.id = 'castle-tachi'; c.className = 'ct-tachi'; c.setAttribute('aria-hidden', 'true'); box.append(c); } const k = Math.min(1.5, devicePixelRatio || 1); c.width = W * k; c.height = H * k; const g = c.getContext('2d'); g.scale(k, k);
-  const big = castleYoBig(W, H), sho = castleYoSho(word, Math.round(big * k), hard ? '#dcbd84' : '#f6eedd'), write = (s, al) => { const w = sho.width / k * s, h = sho.height / k * s; g.save(); g.globalAlpha = al; g.shadowColor = '#111214'; g.shadowBlur = 26 * k; g.translate(W * (W > 760 ? .83 : .80), H * .36); g.rotate(-.035); g.drawImage(sho, -w / 2, -h / 2, w, h); g.restore(); }; if (castleStill()) { write(1, 1); castleWait(1300).then(() => g.clearRect(0, 0, W, H)); return; }
+  const big = castleYoBig(W, H), sho = word && castleYoSho(word, Math.round(big * k), hard ? '#dcbd84' : '#f6eedd'), write = (s, al) => { if (!sho) return; const w = sho.width / k * s, h = sho.height / k * s; g.save(); g.globalAlpha = al; g.shadowColor = '#111214'; g.shadowBlur = 26 * k; g.translate(W * (W > 760 ? .83 : .80), H * .36); g.rotate(-.035); g.drawImage(sho, -w / 2, -h / 2, w, h); g.restore(); }; if (castleStill()) { write(1, 1); castleWait(1300).then(() => g.clearRect(0, 0, W, H)); return; }
   const R = (q, i) => castleHash(q + i), n = 72, last = ink.length ? ink[ink.length - 1][0] : 0, heard = ink.some(q => q[1] > .08), v = Array.from({ length: n + 1 }, (_, i) => { if (!heard) return .55 + .25 * Math.sin(i * .31) * Math.sin(i * .13 + 1); const q = ink.find(s => s[0] >= last * i / n) || ink[ink.length - 1]; return q[1]; }), vs = v.map((q, i) => { let t = 0; for (let j = -3; j <= 3; j++) t += v[Math.min(n, Math.max(0, i + j))] / 7; return t; }), top = Math.max(...vs, .01);
-  const L = Math.min(Math.hypot(W, H) * .98, H * 1.75), dx = Math.cos(a), dy = -Math.sin(a), nx = -dy, ny = dx, size = Math.min(W * 1.4, H) * (hard ? .105 : .074), P = Array.from({ length: n + 1 }, (_, i) => { const s = i / n, b = Math.sin(Math.PI * s) * L * .045 * (a > 0 ? -1 : 1); return [x + dx * (s - .46) * L + nx * b, y + dy * (s - .46) * L + ny * b, size * (.58 + .42 * vs[i] / top) * (.40 + .60 * Math.sin(Math.min(1, s * 5) * Math.PI / 2)) * (1 - s) ** .5]; });
+  const L = Math.min(Math.hypot(W, H) * .98, H * 1.75) * scale, dx = Math.cos(a), dy = -Math.sin(a), nx = -dy, ny = dx, size = Math.min(W * 1.4, H) * (hard ? .105 : .074) * (.35 + .65 * scale), P = Array.from({ length: n + 1 }, (_, i) => { const s = i / n, b = Math.sin(Math.PI * s) * L * .045 * (a > 0 ? -1 : 1); return [x + dx * (s - .46) * L + nx * b, y + dy * (s - .46) * L + ny * b, size * (.58 + .42 * vs[i] / top) * (.40 + .60 * Math.sin(Math.min(1, s * 5) * Math.PI / 2)) * (1 - s) ** .5]; });
   /* each hair: where it lies across the brush, how thick it is, and how much ink there is on it along the way: less and less, and in streaks */ const hn = hard ? 132 : 104, hairs = Array.from({ length: hn }, (_, i) => { const f = R('tk', i), p = R('tp', i) * 9, hold = .72 + .9 * R('th', i) - .25 * Math.abs(i / hn * 2 - 1); const o = ((i + .8 * (R('to', i) - .5)) / (hn - 1) - .5) * 2, q = R('tc', i); return { o, from: .030 * (1 - Math.sqrt(Math.max(0, 1 - o * o))) + .022 * R('tb', i), w: size / hn * (1.4 + 3.2 * R('tw', i) ** 2), f, p, c: q < .22 ? '#f6eedd' : q < .44 ? '#111214' : '#dcbd84', al: q < .22 ? .55 : q < .44 ? .34 : 1, wet: Array.from({ length: n + 1 }, (_, j) => Math.max(0, Math.min(1, (hold - .95 * j / n - .30 * Math.sin(j * .55 + p) * Math.sin(j * .21 + p * 2)) * 2.6))) }; });
   const near = Math.min(.42, H * .26 / L), drops = Array.from({ length: hard ? 90 : 56 }, (_, i) => { const s = .46 + (R('s', i) - .5) * 2 * near, side = R('d', i) < .5 ? -1 : 1, q = .25 + 1.1 * R('v', i) ** 2; return { s, side, vx: nx * side * 620 * q + dx * 900 * q, vy: ny * side * 620 * q + dy * 900 * q - 120 * q, r: .8 + 7 * R('r', i) ** 4, gold: R('g', i) < (hard ? .4 : .2) }; });
   const t0 = performance.now(), run = .17, me = c._me = {}, draw = () => {
-    if (c._me !== me) return; const t = (performance.now() - t0) / 1000; g.clearRect(0, 0, W, H); if (t > 1.6 || !castleView.on) return; const u = Math.min(1, (t / run) ** 1.5), gone = Math.max(0, (t - .30) / .85), e = Math.min(1, gone) ** 1.6, N = Math.ceil(u * n), at = (i, d) => { const p = P[i], q = p[2] * d; return [p[0] + nx * q, p[1] + ny * q]; };
+    if (c._me !== me) return; const t = (performance.now() - t0) / 1000; g.clearRect(0, 0, W, H); if (t > (sho ? 1.6 : 1.2) || !castleView.on) return; const u = Math.min(1, (t / run) ** 1.5), gone = Math.max(0, (t - .30) / .85), e = Math.min(1, gone) ** 1.6, N = Math.ceil(u * n), at = (i, d) => { const p = P[i], q = p[2] * d; return [p[0] + nx * q, p[1] + ny * q]; };
     for (const q of drops) { const b = t - run * q.s - .01; if (b < 0) continue; const z = (1 - Math.exp(-b * 2.6)) / 2.6, i = Math.round(q.s * n), [px, py] = at(i, q.side * .6), vx = q.vx * Math.exp(-b * 2.6), vy = q.vy * Math.exp(-b * 2.6) + 900 * b, X = px + q.vx * z, Y = py + q.vy * z + 450 * b * b; g.globalAlpha = Math.max(0, 1 - b / 1.15) ** .7; g.strokeStyle = q.gold ? '#dcbd84' : '#111214'; g.lineCap = 'round'; g.lineWidth = q.r * (1 - .4 * b); g.beginPath(); g.moveTo(X, Y); g.lineTo(X - vx * .022, Y - vy * .022); g.stroke(); }
     if (N > 2 && e < 1) { /* where the brush is full the ground is covered, and that wears thin towards the end */ const a0 = P[0], a1 = P[n], G = g.createLinearGradient(a0[0], a0[1], a1[0], a1[1]); G.addColorStop(0, '#dcbd84'); G.addColorStop(.38, '#dcbd84'); G.addColorStop(.80, 'rgb(220 189 132 / 0)'); g.globalAlpha = .80 * (1 - Math.min(1, e * 1.8)) ** 1.5; g.fillStyle = G; g.beginPath(); for (let i = 2; i <= N; i++) { const [X, Y] = at(i, -.95); if (i > 2) g.lineTo(X, Y); else g.moveTo(X, Y); } for (let i = N; i >= 2; i--) { const [X, Y] = at(i, .95); g.lineTo(X, Y); } g.fill(); }
     g.lineCap = 'butt'; g.lineJoin = 'round'; for (const h of hairs) { const end = Math.min(N, Math.floor(u * n * (1 - .07 * h.f)) + 1), dry = e * (.9 + .9 * h.f); g.strokeStyle = h.c; for (let j = Math.round(h.from * n); j < end; j += 4) { const wet = h.wet[Math.min(n, j + 2)] - dry - .35 * e * (1 - j / n); if (wet <= .04) continue; g.globalAlpha = Math.min(1, wet) * (.62 + .38 * h.f) * h.al; g.lineWidth = h.w * (.55 + .45 * Math.min(1, wet)); g.beginPath(); for (let i = j; i <= Math.min(end, j + 4); i++) { const [X, Y] = at(Math.min(n, i), h.o * (1 + .35 * e) + .035 * Math.sin(i * .4 + h.p)); if (i > j) g.lineTo(X, Y); else g.moveTo(X, Y); } g.stroke(); } }
@@ -324,11 +336,11 @@ function castleYoBrush(ink, { x, y, a, hard, word }) {
 // ==================== THE PAGE ====================
 /** What it is for, how it goes, and all seven from the beginning: who stands next, what the god says, how far it is, and one thing to press */
 function castleYokaiHtml(ct, tabs = '') {
-  const V = castleView, K = Object.keys(CASTLE_YOKAI), next = castleYoNow(ct), k = CASTLE_YOKAI[V.yokai] ? V.yokai : next || K[K.length - 1], [name, kuse, does, where] = castleLines('yokai.' + k), e = escapeHtml, calm = !castleYoLeft(ct, k), [word, how] = castleLines('rei.' + (calm ? k : castleYoWord(ct, k))), did = castleYoCalm(ct).length;
-  const get = castleYoGain(k), go = !castleView.world ? '話を語って、斬る' : ct.met.oku ? '妖のもとへ' : '山奥の宮へ';
-  const card = `<section class="ct-yo${calm ? ' is-calm' : k === next ? ' is-now' : ''}">${castleYoPic(k)}<h3 class="ct-yo-na">${e(name)}</h3><p class="ct-yo-kuse">${e(kuse)}</p><p class="ct-yo-say">${e(does)}</p><p class="ct-yo-tachi">${castleYoPips(ct, k)}<span>${calm ? '鎮まった' : 'あと' + castleYoLeft(ct, k) + '太刀'}</span></p><dl><div class="is-wide"><dt>お告げ</dt><dd><b>${e(word)}</b>${how ? `<span>${e(how)}</span>` : ''}</dd></div><div><dt>いる所</dt><dd>${e(where)}</dd></div><div><dt>${calm ? '得たもの' : '鎮めると'}</dt><dd>${get}</dd></div></dl>${k === next ? `<button type="button" class="ct-do is-wide is-now" data-act="yokai" data-id="go">${go}</button><p class="ct-note">語れば、かならず一太刀。お告げを守れば、会心の二太刀。</p>` : calm ? '' : `<p class="ct-note">「${e(castleYoName(next))}」を鎮めると、姿を現す</p>`}</section>`;
+  const V = castleView, K = Object.keys(CASTLE_YOKAI), next = castleYoNow(ct), k = CASTLE_YOKAI[V.yokai] ? V.yokai : next || K[K.length - 1], [name, kuse, does, where] = castleLines('yokai.' + k), e = escapeHtml, calm = !castleYoLeft(ct, k), m = castleView.world && ct.met.oku ? castleMichiNow(ct, k) : null, [word, how] = castleLines('rei.' + (calm ? k : castleYoWord(ct, k))), did = castleYoCalm(ct).length;
+  const get = castleYoGain(k), go = !castleView.world ? '話を語って、斬る' : !ct.met.oku ? '山奥の宮へ' : m ? '旅の続き' : '旅に出る';
+  const card = `<section class="ct-yo${calm ? ' is-calm' : k === next ? ' is-now' : ''}">${castleYoPic(k)}<h3 class="ct-yo-na">${e(name)}</h3><p class="ct-yo-kuse">${e(kuse)}</p><p class="ct-yo-say">${e(does)}</p><p class="ct-yo-tachi">${castleYoPips(ct, k)}<span>${calm ? '鎮まった' : 'あと' + castleYoLeft(ct, k) + '太刀'}</span></p><dl><div class="is-wide"><dt>お告げ</dt><dd><b>${e(word)}</b>${how ? `<span>${e(how)}</span>` : ''}</dd></div>${castleView.world ? `<div class="is-wide"><dt>旅の道</dt><dd><b>${e(castleLines('dochu.' + k)[0])}</b>${m ? castleMichiSigns(m.got) + `<span data-raw>${e(castleMichiStory(m).title)}</span>` : ''}</dd></div>` : ''}<div><dt>いる所</dt><dd>${e(where)}</dd></div><div><dt>${calm ? '得たもの' : '鎮めると'}</dt><dd>${get}</dd></div></dl>${k === next ? `<button type="button" class="ct-do is-wide is-now" data-act="yokai" data-id="go">${go}</button><p class="ct-note">語れば、かならず一太刀。お告げを守れば、会心の二太刀。</p>` : calm ? castleView.world ? `<button type="button" class="ct-do is-wide" data-act="yokai" data-id="tabi:${k}">${m ? '旅の続き' : 'もう一度、この道を行く'}</button>` : '' : `<p class="ct-note">「${e(castleYoName(next))}」を鎮めると、姿を現す</p>`}</section>`;
   const row = (q, i) => { const left = castleYoLeft(ct, q), L = castleLines('yokai.' + q); return `<button type="button" class="ct-row ct-yo-li${left ? '' : ' is-calm'}${q === k ? ' is-oi' : ''}" data-act="yokai" data-id="${q}">${castleYoPic(q)}<span><b>${e(L[0])}</b><small>${e(L[1])}</small></span>${castleYoPips(ct, q)}</button>`; };
-  return castlePage('妖退治', '飲みこんだ言葉が、七体の妖になった', `<ol class="ct-yo-michi"><li>お告げを聞く</li><li>妖の前で話を語る</li><li>声が太刀になる</li></ol>${card}<section><h3>七体の妖<small data-raw>${did} / ${K.length}</small></h3><div class="ct-list">${K.map(row).join('')}</div>${did ? '' : '<p class="ct-note">七体すべてを鎮めると、黒い龍が、町を守る白い龍になる。</p>'}</section>${castleView.world && ct.met.oku ? `<button type="button" class="ct-do is-wide" data-act="yokai" data-id="oku">山奥の宮へ参る</button>` : ''}`, tabs);
+  return castlePage('妖退治', '飲みこんだ言葉が、七体の妖になった', `<ol class="ct-yo-michi">${castleView.world ? '<li>道を行き、話のかけらを取り返す</li><li>妖の前で、話をまるごと語る</li>' : '<li>お告げを聞く</li><li>妖の前で話を語る</li>'}<li>声が太刀になる</li></ol>${card}<section><h3>七体の妖<small data-raw>${did} / ${K.length}</small></h3><div class="ct-list">${K.map(row).join('')}</div>${did ? '' : '<p class="ct-note">七体すべてを鎮めると、黒い龍が、町を守る白い龍になる。</p>'}</section>${castleView.world && ct.met.oku ? `<button type="button" class="ct-do is-wide" data-act="yokai" data-id="oku">山奥の宮へ参る</button>` : ''}`, tabs);
 }
 /** a press on that page */
-function castleYoPress(id) { const V = castleView; if (id === 'go') { castleClosePanel(true); castleYoGo(); } else if (id === 'oku') { castleClosePanel(true); castleOkuGo(); } else if (CASTLE_YOKAI[id]) { V.yokai = id; castlePlaySound('fumi'); renderCastlePanel(); } }
+function castleYoPress(id) { const V = castleView; if (id === 'go') { castleClosePanel(true); castleYoGo(); } else if (id === 'oku') { castleClosePanel(true); castleOkuGo(); } else if (id.startsWith('tabi:')) { castleClosePanel(true); castleMichiGo(id.slice(5)); } else if (CASTLE_YOKAI[id]) { V.yokai = id; castlePlaySound('fumi'); renderCastlePanel(); } }

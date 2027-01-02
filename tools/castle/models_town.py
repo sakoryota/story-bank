@@ -203,7 +203,7 @@ def hinomi(q):
             r = p0 + (p1 - p0) * y / h
             for a, b in (((-r, -r), (r, -r)), ((r, -r), (r, r)), ((r, r), (-r, r)), ((-r, r), (-r, -r))): cyl(m, (a[0], y, a[1]), (b[0], y, b[1]), .07, None, 4, 'beam', 'soot'); cyl(m, (a[0], y, a[1]), (b[0] * .93, min(y + 2, h), b[1] * .93), .045, None, 4, 'beam', 'soot')
     box(m, -1.3, h - 1.7, -1.3, 1.3, h - 1.55, 1.3, 'planks', 'dark'); body(m, q, 2.4, 2.4, h - 1.55, h - .55, 'b', 'b', 'b', 'b', posts=False); rf, _ = roof(q, 3.7, 3.7, .62, 'yose', 'sangawara', c=.25, lift=.12, ov=.7, rw=.22, rh=.22, rafter=.5); m.put(rf, 0, h + .05, 0)
-    if q < 2: lathe(m, [(.20, -.5), (.18, -.2), (.13, -.04), (.02, 0)], 8, (0, h, 0), 'metal', 'bronze')
+    if q < 2: lathe(m, [(.20, -.5), (.18, -.2), (.13, -.04), (.02, 0)], 8, (0, h, 0), 'metal', 'bronze'); n = 6 if q == 0 else 3; cyl(m, (0, h - .42, .17), (0, h - .50, 1.34), .016, None, n, 'straw', 'straw', False); cyl(m, (0, h - .50, 1.34), (0, 1.34, 1.78), .020, None, n, 'straw', 'straw', False); lathe(m, [(.008, -.34), (.052, -.26), (.044, -.06), (.060, -.03), (.056, .02), (.018, .05)], n + 2, (0, 1.34, 1.78), 'straw', 'straw')   # the rope, led over the rail and down to where a hand can take it
     return m
 def nobori(m, q, x, z, h=5., pal='accent', w=.62):
     if q > 1: return m
@@ -394,14 +394,21 @@ def minka_b(q): return minka_a(q, 9.1, 6.4, 'yose', 'wssdb')
 @model('naya', (7, 5.4))
 def naya(q):
     m = machiya(q, 3, 4.6, False, 'obb', tile='thatch', pitch=.8, c=0, side='b', lamp=0, h1=2.3); (tawara(m, -1.8, 2.7, 0, 0, q, 3, 2) if q < 2 else 0); return m
-@model('suisha', (9, 8), [(0, 1.8, 3.4, .5)], wheel=(4.6, 1.2, 0, 2.1))
+@model('suisha', (9, 8), [(0, 1.8, 3.4, .5)])
 def suisha(q):
-    m = minka_a(q, 7.3, 5.4, 'yose', 'wskd'); box(m, 3.9, -1.5, -.12, 5.4, 1.3, .12, 'beam', 'dark', faces='xXzZY'); return m
-@model('wheel', (4.4, 1))
-def wheel(q):
-    m = Mesh(); n = 16 if q < 2 else 8; [lathe(m, [(2.0, z), (2.2, z), (2.2, z + .1), (2.0, z + .1), (2.0, z)], n, layer='planks', pal='dark') for z in (-.45, .35)]; a = np.linspace(0, 2 * np.pi, n + 1)[:-1]
-    for t in a: c, s = np.cos(t), np.sin(t); quad(m, (c * 1.75, -.45, s * 1.75), (c * 1.75, .45, s * 1.75), (c * 2.2, .45, s * 2.2), (c * 2.2, -.45, s * 2.2), 'planks', 'dark', n=V(-s, 0, c)); quad(m, (c * 1.75, -.45, s * 1.75), (c * 1.75, .45, s * 1.75), (c * 2.2, .45, s * 2.2), (c * 2.2, -.45, s * 2.2), 'planks', 'dark', n=V(s, 0, -c))
-    [cyl(m, (0, z, 0), (np.cos(t) * 2.1, z, np.sin(t) * 2.1), .05, None, 4, 'beam', 'dark') for z in (-.4, .4) for t in a[::2]]; cyl(m, (0, -.9, 0), (0, .9, 0), .14, None, 7, 'beam', 'soot'); m.xf((np.array([[0, 1, 0], [1, 0, 0], [0, 0, 1]], float), V(0, 0, 0))); return m
+    """a mill among the fields: the house where the pestles fall, a stone leat along its side, and in the leat the wheel, which the picture turns (mark 117, `rolled` in js/castle/models.js, where the height of the axle is written too)"""
+    X, Y, R, B, FL = 5.76, 2.05, 2.0, .43, 117; m = minka_a(q, 7.3, 5.4, 'yose', 'wskd'); t = Mesh(); k = (48, 24, 12)[q]; n = (24, 16, 10)[q]
+    for z in (-B - .06, B): lathe(t, [(R - .34, z), (R, z), (R, z + .06), (R - .34, z + .06), (R - .34, z)], k, layer='planks', pal='dark', flag=FL)          # built with its axle upright, and laid over below
+    for i in range(n): b = Mesh(); box(b, R - .46, -B, -.020, R + .05, B, .020, 'planks', 'dark' if i % 3 else 'soot', grain='y', flag=FL); t.put(b, 0, 0, 0, i * TAU / n)
+    for z in (-B + .05, B - .13):
+        for i in range(4 if q < 2 else 2): b = Mesh(); box(b, -R + .20, z + .004 * i, -.055, R - .20, z + .08 + .004 * i, .055, 'beam', 'dark', grain='x', flag=FL); t.put(b, 0, 0, 0, i * TAU / 2 / (4 if q < 2 else 2))
+    cyl(t, (0, 3.58 - X, 0), (0, 1.06, 0), .135, None, (12, 8, 5)[q], 'beam', 'soot', flag=FL); q < 2 and [cyl(t, (0, z - .035, 0), (0, z + .035, 0), .150, None, (12, 8, 5)[q], 'metal', 'black', False, flag=FL) for z in (-1.35, -.62, .62)]
+    t.xf((np.array([[0, 1, 0], [1, 0, 0], [0, 0, 1]], float), V(X, Y, 0))); m.put(t)
+    for s in (-1, 1): x = X + s * (B + .24); box(m, x - .11, -.5, -4.3, x + .11, .58, 4.3, 'kiriishi', 'grey', faces='xXzZY', grain='z')
+    box(m, X - B - .14, .40, -4.3, X + B + .14, .43, 4.3, 'paint', 'water', faces='Y', flag=110)
+    for s in (-1, 1): box(m, X - .80, -.5, s * 4.65 - .36, X + .80, .66, s * 4.65 + .36, 'kiriishi', 'grey', faces='xXzZY')                       # under a slab at either end it goes on to the fields
+    [box(m, X + s * .62 - .06, .5, 4.08, X + s * .62 + .06, 1.62, 4.20, 'beam', 'dark', grain='y') for s in (-1, 1)]; box(m, X - .74, 1.50, 4.07, X + .74, 1.62, 4.21, 'beam', 'dark', grain='x'); box(m, X - .56, .62, 4.11, X + .56, 1.20, 4.17, 'planks', 'tea'); q < 2 and box(m, X - .05, 1.1, 4.10, X + .05, 1.86, 4.18, 'beam', 'tea', grain='y')     # the board that lets the water in
+    [cyl(m, (X + .98, -.4, s * .66), (X + .98, Y - .02, s * .07), .085, None, (8, 5, 4)[q], 'beam', 'dark') for s in (-1, 1)]; box(m, X + .86, Y - .24, -.19, X + 1.10, Y - .12, .19, 'beam', 'soot'); return m
 @model('hazakake', (7, 1.4))
 def hazakake(q):
     """sheaves of cut rice hung over a rail to dry, ears down"""

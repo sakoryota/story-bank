@@ -45,15 +45,17 @@ def trunk(f=False, w=1., who='m'):
     R = [(.78, 0, 0, .160, .112, 2.3), (.90, 0, 0, .162, .112, 2.3), (1.00, 0, 0, .146, .104, 2.3), (1.12, 0, .002, .158, .108, 2.4), (1.24, 0, .002, .170, .112, 2.5), (1.31, 0, -.001, .176, .106, 2.5), (1.355, 0, -.006, .168, .092, 2.4), (1.385, 0, -.010, .140, .078, 2.2), (1.408, 0, -.012, .098, .066, 2.1), (1.432, 0, -.012, .060, .058, 2.)] if not f else [(.78, 0, -.002, .160, .116, 2.2), (.90, 0, -.004, .158, .116, 2.2), (1.03, 0, 0, .128, .098, 2.2), (1.12, 0, .006, .132, .102, 2.3), (1.20, 0, .012, .142, .112, 2.3), (1.27, 0, .004, .146, .100, 2.4), (1.315, 0, -.002, .144, .086, 2.4), (1.355, 0, -.008, .122, .074, 2.2), (1.385, 0, -.012, .090, .064, 2.1), (1.412, 0, -.012, .058, .054, 2.), (1.434, 0, -.011, .044, .050, 2.)]
     if who == 'k': R = R[:-1] + [(1.432, 0, -.011, .0735, .0655, 2.)]; g = 0
     return Loft([(y, x, z, a * w, b * (1 + (w - 1) * .6), p) for y, x, z, a, b, p in R] + ([(1.458, 0, -.0100, .0650, .0640, 2.), (1.486, 0, -.0090, .0630, .0650, 2.), (1.520, 0, -.0080, .0635, .0670, 2.), (1.560, 0, -.0060, .0640, .0690, 2.), (1.600, 0, -.0030, .0600, .0660, 2.)] if not g else [(1.460, 0, -.0118, .0476, .0564, 2.), (1.486, 0, -.0130, .0498, .0595, 2.1), (1.506, 0, -.0150, .0535, .0630, 2.1), (1.522, 0, -.0165, .0565, .0620, 2.2)] if g > .8 else [(1.460, 0, -.0120, .0390, .0480, 2.), (1.486, 0, -.0130, .0410, .0514, 2.1), (1.506, 0, -.0145, .0440, .0548, 2.1), (1.522, 0, -.0155, .0465, .0545, 2.2)]))
-def bust(m, T, skin, who='m', hs=1., low=1.27):
-    """the bare neck and what an open collar shows of the chest, all one skin: the cords of the neck, the collarbones, the hollow between them. Upwards the trunk T runs into the neck that head stands on, and ends point by point where the head begins"""
+def bust(m, T, skin, who='m', hs=1., low=1.27, under=None):
+    """the bare neck and what an open collar shows of the chest, all one skin: the cords of the neck, the collarbones, the hollow between them. Upwards the trunk T runs into the neck that head stands on, and ends point by point where the head begins. under: the shift worn up to the neck beneath a round collar, where the robe lets it be seen at the shoulder"""
     kind = Fa.WHO[who]['kind']; R, N, a, edge, far = Fa.neck(kind); lift = 1.44 * (1 - hs) + UP + HC[1] * hs; Z = (HC[2] + Fa.AXIS) * hs; k = 1. if kind == 'm' else .55; at = lambda y: (y - lift) / hs
     def flesh(th, y):
         d = np.abs((th + np.pi) % TAU - np.pi); e = edge((th + np.pi) % TAU - np.pi) * hs + lift; w = sst(e - .034, e - .003, y); cx, cz, rx, rz, p = (np.interp(y, T.y, v) for v in T.r); S, C = np.sin(th), np.cos(th); q = (np.abs(S) ** p + np.abs(C) ** p) ** (-1 / p); x, z = cx + rx * q * S, cz + rz * q * C - Z; f = np.zeros(np.shape(x))
         for _ in range(4): X, Y = x + f * S, z + f * C; l = np.hypot(X, Y); f = f + (far(np.arctan2(X, Y), at(y)) * hs - l) * l / np.maximum(X * S + Y * C, .3 * l)
         return f * w + (1 - w) * k * (.0032 * bell(d - np.interp(y, [1.38, 1.50], [.20, 1.60]), .20) * sst(1.375, 1.40, y) + .0026 * bell(y - 1.386 - .012 * d, .0075) * sst(.10, .26, d) * sst(1.5, 1.1, d) - .0040 * bell(d, .13) * bell(y - 1.392, .011))
     top = T.y[-1]; B = Loft([(y, *[np.interp(y, T.y, v) for v in T.r]) for y in np.linspace(low - .02, top, 60)], flesh); Q = (HC + R) * hs + V(0, 1.44 * (1 - hs) + UP, 0); n = len(Q); t = np.concatenate([np.linspace(0, .5, 5), np.linspace(.56, 1, 20)])[:, None]; y = low + (Q[None, :, 1] - low) * t; g = np.arctan2(Q[:, 0], Q[:, 2] - np.interp(Q[:, 1], B.y, B.r[1])); even = np.linspace(-np.pi, np.pi, n + 1)[:-1]; even = even + (g - even).mean(); th = even + (g - even) * sst(.45, .85, t)
-    X, M = B.pos(th, y), B.nrm(th, y); X[-1], M[-1] = Q, N; X[-2] += (Q - B.pos(g, Q[:, 1])) * .5; round_ = lambda v: np.concatenate([v, v[:, :1]], 1); X, M = round_(X), round_(M); u = np.concatenate([th, th[:, :1] + TAU], 1) * .055; grid(m, X, M, np.stack([u, -X[..., 1]], -1), 'paint', skin, NECKS); return B
+    X, M = B.pos(th, y), B.nrm(th, y); X[-1], M[-1] = Q, N; X[-2] += (Q - B.pos(g, Q[:, 1])) * .5; round_ = lambda v: np.concatenate([v, v[:, :1]], 1); X, M = round_(X), round_(M); u = np.concatenate([th, th[:, :1] + TAU], 1) * .055; uv = np.stack([u, -X[..., 1]], -1)
+    if under: grid(m, X[:6], M[:6], uv[:6], 'cloth', under, NECKS)
+    k = 5 if under else 0; grid(m, X[k:], M[k:], uv[k:], 'paint', skin, NECKS); return B
 class Limbs:
     """where the arms are: hanging, or with the wrists where a pose puts them (a point, or (point, direction of the fingers, back of the hand, how far they are curled, which way the elbow goes))"""
     def __init__(s, f=False, w=1., hold=(None, None)):
@@ -93,7 +95,7 @@ def person(sex='m', top='accent', obi='accent2', hem=.30, legs='skin', hat=None,
         if hakama and not over: ok &= (X[..., 1] > .972) | (name[0] == 's') | (np.abs(np.abs(np.arctan2(X[..., 0], X[..., 2])) - 1.45) < .42)      # what shows in the open sides of the trousers
         return ok
     if robe: Ro.put(m, P, how, top, L.held if not beat else (False, False), skip=() if not jacket or vest else ('sfl', 'sbl', 'sfr', 'sbr'), seen=seen if jacket or hakama else None, keep=.075 if neck == 'cross' else 0); LAST['P'] = P
-    B = LAST['B'] = bust(m, T, skin, who, hs); th = .016 if over else 0.
+    B = LAST['B'] = bust(m, T, skin, who, hs, under=lining if robe and neck == 'round' else None); th = .016 if over else 0.
     # the collar of the shift beneath, then the two collars of the robe, left over right
     nape = lambda a: .010 * sst(1.6, 2.6, np.abs(a)); col = collar or top; lie = lambda s, q, r, l: [(l if s > 0 else r + (l - r) * sst(1.2, 2.3, np.abs(a)) - .0005 * sst(2.4, 3.0, np.abs(a))) + nape(a) for a, _ in q]; meet = lambda q: [(np.clip(a, -np.pi - .03, np.pi + .03), y) for a, y in q]      # behind the neck the two halves are one strip
     if not robe: pass
@@ -104,7 +106,6 @@ def person(sex='m', top='accent', obi='accent2', hem=.30, legs='skin', hat=None,
         if not hakama or over: collar_tail(m, P, how, col, lo - tilt * .1, 13 if col == top else 99)
     else:
         q = way(1)[:7]; q = [(a - .02 * (i == 0), y) for i, (a, y) in enumerate(q)] + [(-1.50, 1.4335), (-2.2, 1.437), (-np.pi - .06, 1.438)]; B.band(m, [(a, y + .012) for a, y in q], .024, lining, [.0060 + nape(a) for a, _ in q], n=72, prof=STRIP, flat=True); T.band(m, [(a, y - .003) for a, y in q], .034, col, [.0128 + th + nape(a) for a, _ in q], n=84, prof=STRIP, flat=True, clear=(B, [.0110 + th + nape(a) for a, _ in q]))
-        p = T.pos(-.985, 1.4122, .0190 + th); blob(m, p, (.0095, .0085, .0085), col, n=12); tube(m, [p + V(.014, .004, -.004), p + V(.004, .009, .004), p + V(-.010, .003, -.002), p + V(-.004, -.009, .003), p + V(.012, -.006, -.002)], [.0032] * 5, [.0032] * 5, col, n=6, rows=16, close=False)
     if robe and sash and (not hakama or over): girdle(m, T, f, obi, lo, hi, tilt, .0195 + th, style, knot=not jacket)
     if hakama:
         Ro.sheets(m, H, hakama)

@@ -347,6 +347,163 @@ def fuyu():
     return p
 
 
+# ---------------------------------------------------------------- out of the town: the road by day and by night, and the places on the way where one may sit down
+def tabiji():
+    """out of the gate and running: a gallop in the low strings, a horn that has somewhere to be, and once, in the middle, nobody else on the road"""
+    p = Sheet('tabiji', 144, wet=1.05).key('D', True)
+    A = 'A4:1.5 D5:.5 D5:1 E5 | F5:3 E5:.5 D5 | F5:1.5 G5:.5 A5:1 F5 | G5:3 C5:1, | A5:1.5 G5:.5 F5:1 C5 | D5:1.5 F5:.5 G5:2 | F5:1.5 D5:.5 E5:1 G5 | A5:3, -:1 | A4:1.5 D5:.5 D5:1 E5 | F5:2.5 G5:.5 A5:1 | D6:2 C6:1 A5 | C6:1.5 A5:.5 F5:2, | G5:1.5 A5:.5 Bb5:1 D6 | D6:1.5 C6:.5 Bb5:1 G5 | F5:2 G5:1 E5 | D5:4, |'
+    B = 'C6:3 A5:.5 C6 | G5:3 C5:1, | F5:1.5 G5:.5 A5:1 C6 | D6:3 C6:.5 Bb5 | Bb5:2 A5:1 G5 | A5:3 F5:1, | D5:1 F5 Bb5:1.5 A5:.5 | G5:4, | Ab5:3 F5:.5 Ab5 | C6:3 Ab5:1, | Db6:1.5 C6:.5 Bb5:1 F5 | Db6:3 Eb6:.5 F6 | Gb6:2 F6:1 Eb6 | F6:3 Db6:1, | Bb5:1 Db6 Gb6:1.5 F6:.5 | E6:2 C#6:2, |'
+    H = 'F4:2 A4 | A4:3 F4:1 | D4:2 F4 | E4:3 G4:1 | C5:2 A4 | Bb4 D5 | Bb4 C5 | A4:3 F4:1 | F4:2 A4 | A4:3 C5:1 | F4:2 A4 | A4:3 C5:1 | D5:2 Bb4 | Bb4 D5 | C5 C5 | A4:4, |'
+    ha = 'Dm | Dm/C | BbM7 | C | F | Gm7 | Bb:2 C:2 | Dm | Dm | Dm/C | BbM7 | F/A | Gm7 | Bb | C7sus4:2 C:2 | D5'
+    hb = 'F | C/E | Dm7 | Bb | Gm7 | F/A | Bb | C | Db | Ab/C | Bbm7 | Gb | Ebm7 | Db/F | Gb | A7sus4:2 A7:2'
+    hc = 'Dm | Dm/C | BbM7 | BbM7 | Gm6 | Gm6 | A7sus4 | A7sus4 | Dm | Dm/C | BbM7 | A7sus4:2 A7:2'
+    hd = 'Em | Em/D | CM7 | D | G | Am7 | C:2 D:2 | Em | Em | Em/D | CM7 | G/B | Am7 | C | D7sus4:2 D:2 | C'
+    p.force((0, .42), (4, .46), (8, .50), (23, .56), (24, .64), (39, .68), (40, .56), (52, .70), (55.8, .74), (56, .36), (62, .32), (67, .36), (68, .44), (71.8, .86), (72, .92), (86, .96), (88, .92), (90, .60), (94, .34), (98, .16))
+    p.pace((0, .98), (8, 1.), (55, 1.), (56, .97), (67, .95), (68, 1.), (71.5, .97), (72, 1.01), (88, 1.), (94, .95), (98, .82))
+    p.chords(0, 'D5 | D5 | D5 | D5 | Dm | Bb/D | C/D | D5 | ' + ' | '.join((ha, ha, hb, hc)) + ' | Gm7 | Am7 | Bb:2 C:2 | B7sus4:2 B7:2 | ' + hd + ' | D | Em | Em | Em | C/E | D/E | Em | E5 | E5 | E5')
+    G = '.5 .25 .25'
+    # hooves, far off and nearer
+    p.bass('sc', 0, 56, e=-.02, beat=G, lo=38); p.bass('sb', 4, 56, e=-.04, beat='1 1'); p.drums('taiko', 0, 8, 'x...o...x...o.o.', e=-.12); p.drums('shime', 4, 8, 'o.ooo.ooo.ooo.oo', e=-.24); p.play('ct', 0, 15.8, 50, -.02); p.pad('vt vt', 2, 8, e=-.10, seats=[(69, 81), (62, 74)])
+    p.line('koto', 2, '-:2 D6:.25 C6 A5 G5 F5 D5 C5 A4 | D5:1.5 A4:.5 D5:2 | -:2 A5:.25 G5 F5 D5 C5 A4 G4 F4 | D4:1.5 A4:.5 D5:2 |', e=.14); p.line('hn', 4, '-:1 A3 D4:1.5 E4:.5 | F4:3 D4:1 | E4:2 G4 | A4:4, |', e=.16); p.swell('swell', p.b(8), -.20)
+    # the horn sets out
+    p.line('hn', 8, A, up=-12, e=.15); p.line('vc', 16, A.split(' | ', 8)[8], up=-12, e=.02); p.arp('sa', 8, 24, '3 4 5 4 6 5 4 5', .5, 38, e=-.10, hi=74); p.pad('v2 va', 8, 24, e=-.16); p.arp('koto', 8, 24, '4 . 5 6 . 5 7 6', .5, 50, e=-.02, ring=1., hi=86)
+    p.line('vn', 11, '-:2 G5:.5 A5 C6 E6 | C6:2, -:2 | -:4 | -:4 | -:1 D6:.5 E6 F6:1 A6, |', e=-.04); p.line('fl', 19, '-:2 C6:.5 D6 F6 G6 | D6:3, -:1 | -:4 | F6:1 D6 Bb5:2, |', e=-.02)
+    p.drums('odaiko', 8, 24, 'X...........x...', e=-.10); p.drums('taiko', 8, 24, 'x..xx...x..xx.x.', e=-.16); p.drums('shime', 8, 24, 'x.oox.oox.oox.oo', e=-.24)
+    # everybody is running
+    p.line('vn', 24, A, e=.10); p.line('v2:-12', 24, A, e=.05, take=8); p.line('fue', 24, A.split(' | ', 8)[0] + ' | ' + ' | '.join(A.split(' | ')[1:8]) + ' |', up=12, e=-.06); p.line('ob', 32, A.split(' | ', 8)[8], e=-.02); p.line('fl:12', 32, A.split(' | ', 8)[8], e=-.10); p.line('hn', 24, H, e=.02); p.line('vc', 24, H, up=-12, e=.0)
+    p.arp('sa', 24, 40, '3 4 5 4 6 5 4 5', .5, 38, e=-.08, hi=74); p.pad('tb tb', 24, 40, e=-.26, seats=[(53, 65), (45, 57)]); p.bass('tu', 24, 40, e=-.18); p.arp('koto', 24, 40, '3 4 5 6 7 6 5 4', .5, 50, e=-.04, ring=.9, hi=88); p.drums('odaiko', 24, 40, 'X.......x...x...', e=-.10); p.drums('taiko', 24, 40, 'X..xx..xX..xx.xx', e=-.16); p.drums('shime', 24, 40, 'x.xxx.xxx.xxx.xx', e=-.24)
+    p.hit('crash', p.b(24), -.14); p.hit('crash', p.b(32), -.24); p.sweep('harp', p.b(39) + 2, 2, 53, 89, e=-.02, scale={5, 7, 9, 0, 2})
+    # the land opens
+    p.line('vn', 40, B, e=.12); p.line('v2:-12', 40, B, e=.06, take=8); p.line('ob', 48, B.split(' | ', 8)[8], e=-.02); p.line('fl', 41, '-:2 G5:.5 C6 E6 G6 | F6:3, -:1 | -:4 | -:4 | -:1 F6:.5 G6 A6:2, | -:4 | -:2 E6:.5 G6 C7:1, |', e=-.04)
+    p.line('hn', 40, 'A4:3 F4:1 | G4:3 E4:1 | F4:2 A4 | Bb4:3 D5:1 | D5:2 Bb4 | C5:3 A4:1 | F4:2 Bb4 | C5:4, | Ab4:3 F4:1 | Eb4:3 Ab4:1 | F4:2 Bb4 | Bb4:3 Db5:1 | Bb4:2 Gb4 | Ab4:3 F4:1 | Bb4:2 Db5 | D5:2 C#5, |', e=.0); p.line('vc', 40, 'F3:2 C4 | E3 G3 | D3 A3 | Bb3:3 D4:1 | G3:2 D4 | A3 F3 | Bb3 F3 | C4:3 Bb3:1 | Ab3:2 F3 | C4 Ab3 | Bb3 F3 | Gb3 Db4 | Eb4 Bb3 | F3 Ab3 | Gb3 Bb3 | A3 E3, |', e=-.02)
+    p.pad('va', 40, 56, e=-.08); p.arp('harp', 40, 55, '0 2 3 4 5 6 7 6', .5, 41, e=-.02); p.drums('odaiko', 40, 56, 'X...............', e=-.08); p.drums('taiko', 40, 56, 'x.......x...o.o.', e=-.14); p.drums('shime', 40, 56, 'o.ooo.ooo.ooo.oo', e=-.26); p.hit('crash', p.b(40), -.10); p.hit('crash', p.b(48), -.12); p.roll(p.b(54), 7.8, 45, -.34, -.12)
+    # nobody else on the road
+    p.bass('sc', 56, 68, e=-.04, beat=G, lo=38); p.play('ct', p.b(56), 15.8, 50, -.04); p.play('ct', p.b(60), 15.8, 55, -.04); p.pad('vn v2', 56, 68, e=-.16, seats=[(74, 86), (65, 77)], take=4); p.bass('cb', 56, 68, e=-.08)
+    p.line('shaku', 56, '-:1 A5:1.5^ G5:.5 F5:1 | D5:4~, | -:1 F5 A5:1.5 C6:.5 | A5:4, | -:1 Bb5:1.5^ A5:.5 G5:1 | E5:4~, | D5:1 E5 G5:2 | A5:3~, -:1 | -:1 D6:1.5^ C6:.5 A5:1 | F5:2 G5 | A5:1.5 F5:.5 D5:2 | E5:4~, |', e=.34); p.line('koto', 57, '-:2 D4:.5 A4 D5:1 | -:4 | -:2 F4:.5 A4 D5 F5 | -:4 | -:2 G4:.5 Bb4 E5:1 | -:4 | -:2 E5:.5 D5 A4 G4 | -:4 | -:2 A4:.5 D5 F5 A5 |', e=.14); p.drums('odaiko', 56, 68, 'x..o............', e=-.06)
+    # and the gate of the next one is in sight
+    p.bass('sc', 68, 72, e=.0, beat=G, lo=38); p.bass('sb cb', 68, 72, e=-.02, beat='1 1'); p.pad('vt v2 va', 68, 72, e=.0); p.line('hn tp:12', 68, 'D4:3 F4:1 | E4:3 A4:1 | Bb4:2 C5 | B4 D#5 |', e=-.06); p.line('vn', 68, 'D5:3 F5:1 | E5:3 A5:1 | Bb5:1 D6 C6 E6 | E6:2 D#6, |', e=.0); p.drums('taiko', 68, 72, 'x.x.x.x.x.x.xxxx', e=-.14); p.drums('shime', 70, 72, 'xxxxxxxxxxxxxxxx', e=-.22); p.roll(p.b(69), 11.8, 47, -.34, .0); p.swell('swellong', p.b(72), -.06)
+    U = 2; p.line('vn', 72, A, up=U, e=.06); p.line('v2', 72, A, up=U, e=.0, take=8); p.line('fl:12 ob', 72, A, up=U, e=-.06); p.line('tp', 72, A.split(' | ', 8)[0] + ' | ' + ' | '.join(A.split(' | ')[1:8]) + ' |', up=U, e=-.12); p.line('hn', 72, H.replace(', |', ' |'), up=U, e=.02); p.line('tb', 72, H, up=U - 12, e=-.16); p.line('vc', 72, H, up=U - 12, e=-.02)
+    p.bass('sc', 72, 88, e=.0, beat=G, lo=40); p.bass('cb tu', 72, 88, e=-.02, beat='1.5 .5 2'); p.pad('va', 72, 88, e=-.06); p.arp('koto', 72, 88, '3 4 5 6 7 6 5 4', .5, 52, e=-.02, ring=.9, hi=90); p.arp('harp', 72, 88, '0 2 3 4 5 6 7 6', .5, 40, e=-.06); p.line('tp', 80, 'B4:3 F#5:1 | G5:3 F#5:1 | E5:4 | D5:3 G5:1 | E5:2 A5 | G5:2 E5 | G5:2 F#5 | G5:4, |', e=-.10)
+    p.drums('odaiko', 72, 88, 'X.......X...x...', e=-.08); p.drums('taiko', 72, 88, 'X..xX..xX..xX.xx', e=-.14); p.drums('shime', 72, 88, 'x.xxx.xxx.xxx.xx', e=-.22); p.hit('crash', p.b(72), -.04); p.hit('crash', p.b(80), -.10); p.hit('crash', p.b(87), -.08); p.hit('gong', p.b(72), -.16); [p.hit('timp', p.b(72 + b), -.10, m) for b, m in ((0, 40), (2, 48), (3, 50), (7, 40), (8, 40), (10, 48), (12, 45), (14, 50))]; p.roll(p.b(87), 7.6, 48, -.26, .0)
+    # over the hill and gone
+    p.line('vn', 88, 'A5:3 F#5:1 | B5:4 | B5:4, |', e=.0); p.line('v2', 88, 'F#5:3 D5:1 | G5:4 | G5:4, |', e=-.04, take=8); p.bass('sc', 88, 96, e=-.02, beat=G, lo=40); p.bass('cb', 88, 97, e=-.02); p.pad('va vc', 88, 97, e=-.06, seats=[(55, 67), (47, 59)]); p.drums('taiko', 88, 94, 'x..xx...x..xx...', e=-.14); p.drums('shime', 88, 95, 'o.ooo.ooo.ooo.oo', e=-.24); p.drums('odaiko', 88, 96, 'X...............', e=-.12); p.hit('crash', p.b(89), -.10)
+    p.line('hn', 91, '-:1 B3 E4:1.5 F#4:.5 | G4:3 E4:1 | F#4:2 A4 | B4:4 | B4:4, |', e=.20); p.line('shaku', 95, '-:1 B5:1.5^ A5:.5 G5:1 | E5:4~, |', e=.30); p.arp('koto', 94, 96, '2 3 4 5 6 5 4 3', .5, 52, e=.04, ring=1.5); p.play('harp', p.b(97), 4, 40, .12); p.play('harp', p.b(97) + .1, 4, 64, .12); p.play('harp', p.b(97) + .2, 4, 71, .12)
+    return p
+
+
+def yomichi():
+    """a road at night with one lantern: a fiddle by itself, and for a while the town's own tune, a long way behind"""
+    p = Sheet('yomichi', 66, wet=1.3).key('B', True)
+    A = 'F#5:2.5 E5:.5 D5:1 | B4:2 D5:1 F#5 | E5:2.5 F#5:.5 G5:1 | F#5:2 C#5:2, | B4:1 D5 F#5:1.5 A5:.5 | A5:2.5 F#5:.5 D5:1 | B5:2 A5:1 F#5 | E5:1 C#5 F#5:2, |'
+    ha = 'Bm | GM7 | Em7 | F#7sus4:2 F#7:2 | Bm | D/A | GM7 | F#m7'
+    hb = 'Em | Em/D | C#m7b5 | F#7 | G | A | Bm | F#m7'
+    hc = 'D | Bm7 | GM7 | A7sus4:2 A:2 | D/F# | GM7 | Em7:2 F#7sus4:2 | Bm'
+    p.force((0, .22), (4, .34), (12, .38), (18, .46), (20, .36), (26, .48), (28, .46), (33, .58), (35.5, .44), (36, .32), (42, .14)); p.pace((0, .92), (4, 1.), (11.6, .92), (12, .98), (19.6, .86), (20, 1.), (27.5, .9), (28, 1.02), (35.6, .84), (36, .92), (42, .68))
+    p.chords(0, 'B5 | B5 | GM7/B | F#m7/B | ' + ' | '.join((ha, hb, hc, ha)) + ' | Em6 | Bm | Em6 | Bm/D | Bsus2 | B5 | B5')
+    # steps, and the dark on both sides
+    p.drums('odaiko', 0, 40, 'x..o............', e=-.02); p.bass('pb', 0, 36, e=.06, beat='1 1 1 1', fifth=True); p.pad('vt vt', 0, 12, e=-.10, seats=[(74, 86), (66, 78)]); p.play('cb', 0, 15.6, 35, .0); p.line('koto', 1, '-:2 F#5:.5 E5 B4:1~ | -:4 | -:1.5 C#5:.5 E5 F#5 B5:1~ |', e=.20); p.play('ro', 2., 4, 59, .18)
+    p.line('solo', 4, A, e=.22); p.arp('harp', 4, 12, '0 . 3 . 5 . 4 .', .5, 35, e=.02); p.pad('va vc', 4, 12, e=-.08, seats=[(55, 66), (45, 57)]); p.bass('cb', 4, 12, e=-.06)
+    # somebody answers from the hill
+    p.line('shaku', 12, '-:1 B5:1.5^ A5:.5 G5:1 | E5:4~, | -:1 G5 E5:1.5 C#5:.5 | F#5:3~, -:1 | -:1 D6:1.5^ B5:.5 A5:1 | E5:2 A5 | F#5:4~, | -:4 |', e=.26); p.pad('v2 va vc', 12, 20, e=-.06, seats=[(62, 74), (54, 66), (45, 57)]); p.bass('cb', 12, 20, e=-.04); p.line('solo', 13, '-:2 B4:.5 D5 E5:1, | -:4 | -:2 C#5:.5 E5 A#4:1, | -:4 | -:2 E5:.5 C#5 A4:1, | -:2 D5:1 F#5, | E5:1.5 C#5:.5 A4:2, |', e=.08)
+    p.line('koto', 12, 'E4:.5 B4 -:3 | -:4 | C#4:.5 G4 -:3 | -:4 | G3:.5 D4 B4:1 -:2 | -:4 | B3:.5 F#4 D5:1 -:2 |', e=.12)
+    # the lights of the town, remembered
+    p.line('hn', 20, 'D4:1.5 A3:.5 D4:1 E4 | F#4:1.5 E4:.5 F#4:1 A4 | B4:3 A4:.5 F#4 | E4:3, -:1 | D4:1.5 A3:.5 D4:1 E4 | F#4:1.5 A4:.5 B4:1 D5 | A4:1.5 F#4:.5 E4:1 F#4:.5 E4 | B3:4, |', e=.20); p.pad('vn v2 va', 20, 28, e=-.06, seats=[(69, 81), (62, 74), (54, 66)]); p.bass('vc cb', 20, 28, e=-.02); p.arp('harp', 20, 28, '0 2 3 4 5 6 5 4', .5, 38, e=.06); p.line('glock', 23, '-:2 A5:1 E6 | -:4 | -:2 B5:1 D6 |', e=.0); p.line('fl', 26, '-:2 F#5:.5 A5 B5:1 | F#5:4, |', e=.08)
+    # and on
+    p.line('vn:-12', 28, A, e=.12); p.line('solo', 28, A, e=.14); p.line('vc', 28, 'D4:3 B3:1 | G3:2 B3 | G3 B3 | C#4 A#3 | B3 D4 | F#3 A3 | G3 D4 | A3 C#4, |', e=.02); p.pad('v2 va', 28, 36, e=-.08, seats=[(59, 71), (52, 64)]); p.bass('cb', 28, 36, e=.0); p.arp('harp', 28, 36, '0 2 3 4 5 4 3 2', .5, 35, e=.04); p.line('shaku', 31, '-:2 C#6:1.5^ B5:.5 | F#5:2~, -:2 | -:4 | -:2 D6:1^ B5, |', e=.10)
+    p.line('solo', 36, 'G5:2.5 F#5:.5 E5:1 | D5:4, | -:4 | -:1 B4 C#5:1.5 D5:.5 | F#5:4~, |', e=.16); p.pad('v2 va vc', 36, 42, e=-.02, seats=[(59, 71), (52, 64), (43, 55)]); p.bass('cb', 36, 42, e=.0); p.line('koto', 37, '-:2 F#4:.5 B4 D5:1~ | -:4 | -:4 | -:2 C#5:.5 F#5 B5:1~ |', e=.16); p.play('ro', p.b(38), 4, 59, .20)
+    return p
+
+
+def takibi():
+    """by the fire: a lullaby in three, for people who have walked all day"""
+    p = Sheet('takibi', 88, beats=3, wet=1.1).key('G')
+    A1 = 'D5:1 G5 A5 | B5:2 A5:1 | G5:1 E5 G5 | D5:3, | E5:1 G5 A5 | B5:1.5 D6:.5 B5:1 | A5:2 G5:.5 E5 | A5:3, |'
+    A2 = 'D5:1 G5 A5 | B5:2 D6:1 | E6:1.5 D6:.5 B5:1 | A5:2 G5:1, | E5:1 G5 B5 | A5:1.5 G5:.5 E5:1 | D5:1 E5 A5 | G5:3, |'
+    B = 'B5:1.5 A5:.5 G5:1 | F#5:2 D5:1 | E5:1 G5 B5 | D5:3, | C5:1 E5 A5 | G5:1.5 F#5:.5 E5:1 | D5:1 E5 G5 | A5:3, |'
+    h1, h2 = 'G | Em7 | C | G/B | C | Em7 | Am7 | D7sus4', 'G | G/B | C | Am7 | C | Am7 | D7sus4:2 D7:1 | G'
+    p.force((0, .22), (4, .32), (12, .38), (20, .46), (27, .44), (28, .48), (36, .58), (43, .54), (44, .36), (50, .14)); p.pace((0, .9), (4, .98), (19.5, .96), (20, 1.), (27.6, .88), (28, 1.), (43.5, .88), (44, .92), (50, .62))
+    p.chords(0, 'Gadd9 | CM7/G | Gadd9 | D7sus4/G | ' + ' | '.join((h1, h2)) + ' | Em | Bm7 | C | G/B | Am7 | Em7 | CM7 | D7sus4:2 D7:1 | ' + ' | '.join((h1, h2)) + ' | C | Cm6 | G | CM7 | Cm6 | G | Gadd9')
+    p.arp('harp', 0, 44, '0 3 4 5 4 3', .5, 43, e=.08); p.pad('v2 va', 0, 4, e=-.04); p.line('koto', 1, '-:1.5 D5:.5 E5 G5 | -:3 | -:1.5 A5:.5 G5 D5 |', e=.20)
+    p.line('cl', 4, A1 + ' ' + A2, e=.20); p.pad('v2 va vc', 4, 20, e=-.08); p.bass('cb', 4, 20, e=-.02); p.line('fl', 7, '-:1 B5:.5 D6 G6:1 | E6:3, | -:3 | -:3 | -:1 A5:.5 D6 F#6:1, |', e=.0); p.line('fl', 12, A2, e=.08); p.line('hn', 12, 'B3:3 | D4:2 G4:1 | G4:3 | E4:2 C4:1 | G4:3 | E4:2 C4:1 | D4:2 C4:1 | B3:3, |', e=.02)
+    p.line('solo', 20, B, e=.16); p.pad('v2 va vc', 20, 28, e=-.06, seats=[(59, 71), (54, 65), (43, 57)]); p.bass('cb', 20, 28, e=.0); p.line('cl', 20, 'G4:3 | F#4:2 A4:1 | G4:3 | B4:3 | A4:2 C5:1 | B4:3 | G4:2 B4:1 | C5:3, |', e=.0); p.line('koto', 20, 'E4:.5 B4 G4:2 | B3:.5 F#4 D4:2 | C4:.5 G4 E5:2 | B3:.5 G4 D5:2 | A3:.5 E4 C5:2 | E4:.5 B4 G5:2 | C4:.5 G4 B4:2 | D4:.5 A4 C5:2 |', e=.08)
+    p.line('vn:-12', 28, A1 + ' ' + A2, e=.14); p.line('ob', 28, A1, e=.02); p.line('fl', 36, A2, e=.06); p.line('v2:-12', 36, A2, e=.06, take=8); p.line('vc', 28, 'B3:3 | G3:2 B3:1 | E4:3 | D4:2 B3:1 | G3:3 | B3:2 G3:1 | C4:2 E4:1 | D4:3 | B3:3 | D4:2 B3:1 | G3:3 | A3:2 C4:1 | E4:3 | C4:2 A3:1 | C4:2 A3:1 | B3:3, |', e=.0); p.pad('va hn', 28, 44, e=-.10, seats=[(55, 67), (50, 62)]); p.bass('cb', 28, 44, e=.0); p.arp('koto', 28, 43, '4 . 5 . 6 .', .5, 50, e=.0, ring=1.8); p.line('glock', 31, '-:2 D6:1 | G6:3 | -:3 | -:3 | -:2 A6:1 |', e=-.04)
+    p.line('cl', 44, '-:1 G4 C5 | Eb5:2 C5:1 | D5:3, |', e=.18); p.pad('v2 va vc', 44, 50, e=.0); p.bass('cb', 44, 51, e=.0); p.arp('harp', 44, 49, '0 3 4 5 4 3', .5, 43, e=.06); p.line('koto', 46, '-:1 G5:.5 E5 D5:1 | E5:1.5 D5:.5 B4:1 | -:1 C5:.5 G4 Eb4:1 | G4:3~ |', e=.20); p.play('glock', p.b(50), 3, 91, .0); p.play('harp', p.b(50), 3, 43, .06)
+    return p
+
+
+def chaya():
+    """a tea house where nobody expected one: a koto that hums to itself, a flute that knows the same song"""
+    p = Sheet('chaya', 104, wet=.95).key('D')
+    A = 'A4:.5 B4 D5:1 E5:.5 D5 B4:1 | A4:.5 B4 D5:1 F#5:2 | E5:.5 F#5 A5:1 F#5:.5 E5 D5:1 | E5:3, -:1 | B5:1 A5:.5 F#5 A5:2 | F#5:.5 E5 D5 E5 F#5:1 A5 | B4:1 D5 E5:.5 F#5 E5:1 | D5:3, -:1 |'
+    B = 'F#5:1.5 E5:.5 D5:1 B4 | C#5:1 E5 A4:2, | B4:.5 D5 G5:1 F#5:.5 E5 D5:1 | A4:3, -:1 | G5:1 F#5:.5 E5 B4:1 E5 | A5:1.5 G5:.5 E5:1 C#5 | D5:.5 F#5 A5:1 B5 A5 | G5:.5 F#5 E5:1 A4:2, |'
+    ha, hb = 'D | D/F# | G | A7sus4 | G | D/F# | Em7:2 A7sus4:2 | D', 'Bm7 | F#m7 | G | D/F# | Em7 | A7 | D:2 B7:2 | Em7:2 A7sus4:2'
+    p.force((0, .46), (4, .46), (12, .48), (20, .46), (28, .58), (36, .56), (44, .44), (48, .22)); p.pace((0, .96), (4, 1.), (19.6, .96), (20, 1.), (27.7, .92), (28, 1.01), (43.6, .93), (44, .96), (48, .74))
+    p.chords(0, 'D | G/D | D | A7sus4 | ' + ' | '.join((ha, ha, hb, ha, ha)) + ' | G | Gm6 | D/F# | A7sus4 | D69 | D')
+    O4 = '0 . 3 . 2 . 3 .'; p.arp('pc', 0, 44, O4, .5, 38, e=-.02, hi=62); p.bass('pb', 4, 44, e=.02, beat='2 1 1', fifth=True); p.arp('pa', 4, 44, '. 4 . 5 . 4 . 5', .5, 43, e=-.12, hi=72); p.drums('wood', 4, 44, '....x.......x.o.', e=-.20); p.drums('hyo', 12, 44, 'o...............', e=-.20); p.line('koto', 1, '-:2 D5:.5 B4 A4:1 | -:4 | -:1 E5:.5 D5 B4 A4 E4:1 |', e=.14)
+    p.line('koto', 4, A, e=.24); p.line('koto:-12', 4, 'D5:1 -:3 | A4:1 -:1 D5 -:1 | G4:1 -:3 | A4:1 -:1 E5 -:1 | G4:1 -:3 | A4:1 -:1 D5 -:1 | G4:1 -:1 A4 -:1 | D5:1 -:3 |', e=.0); p.pad('cl', 4, 12, e=-.10, seats=[(57, 70)]); p.line('fs', 7, '-:1 A5:.5 B5 E6:1 A5 |', e=.0)
+    p.line('fue', 12, A, up=0, e=.16); p.line('cl', 12, 'D4:2 F#4 | F#4:3 D4:1 | G4:2 B4 | A4 G4 | B4 G4 | A4 F#4 | G4 E4 | F#4:3, -:1 |', e=.02); p.arp('koto', 12, 20, '3 4 5 4 6 5 4 5', .5, 50, e=.02, ring=1.2); p.pad('v2 va', 12, 20, e=-.14)
+    p.line('fl', 20, B, e=.18); p.line('cl:-12', 24, ' | '.join(B.split(' | ')[4:]), e=.04); p.pad('v2 va vc', 20, 28, e=-.10); p.line('koto', 20, '-:2 B5:.5 F#5 D5:1 | -:2 E5:.5 C#5 A4:1 | -:2 D5:.5 B4 G4:1 | D5:.5 E5 F#5 A5 D6:2 | -:2 B5:.5 G5 E5:1 | -:2 G5:.5 E5 C#5:1 | -:4 | -:2 D5:.5 E5 A4:1 |', e=.12)
+    p.line('vn:-12 fl', 28, A, e=.12); p.line('fue', 36, A, e=.12); p.line('vn:-12', 36, A, e=.08); p.line('ob', 28, A, e=.0); p.line('vc', 28, 'F#3:2 A3 | A3:3 F#3:1 | B3:2 D4 | A3 D4 | D4 B3 | A3 D4 | B3 A3 | F#3:3, -:1 | F#3:2 A3 | A3:3 F#3:1 | B3:2 D4 | A3 D4 | D4 B3 | A3 D4 | B3 A3 | F#3:3, -:1 |', e=.0); p.pad('va hn', 28, 44, e=-.14, seats=[(55, 67), (50, 62)]); p.arp('koto', 28, 44, '3 4 5 4 6 5 4 5', .5, 50, e=.04, ring=1.1); p.drums('shime', 28, 44, 'o...o.o.o...o.oo', e=-.26); p.drums('taiko', 28, 44, 'x.........o.....', e=-.20); p.hit('chin', p.b(28), -.10); p.hit('chin', p.b(36), -.10)
+    p.line('koto', 44, 'B5:1 A5:.5 F#5 D5:1 B4 | Bb4:1 D5 G5:2 | F#5:.5 E5 D5 E5 A4:2 | B4:1 D5 E5:2~ | D5:4~ |', e=.20); p.line('fue', 46, '-:2 D6:1 A5, | -:4 | -:1 A5:.5 B5 D6:2, |', e=.10); p.pad('v2 va vc', 44, 49, e=-.06); p.bass('cb', 44, 49, e=-.02); p.play('pb', p.b(48), 3, 38, .06); p.hit('chin', p.b(48) + 2, -.06)
+    return p
+
+
+def miya():
+    """before the god of words: mouth organs that hardly breathe, a flute older than the town, and a drum that waits"""
+    p = Sheet('miya', 50, wet=1.45).key('E', True)
+    p.force((0, .26), (4, .36), (12, .44), (17, .52), (20, .38), (26, .20)); p.pace((0, .92), (4, 1.), (11.6, .92), (12, 1.), (19.5, .88), (20, .94), (26, .7))
+    p.chords(0, 'Esus2 | Esus2 | D69 | Esus2 | Em7 | A7sus4 | Em7 | Bm7 | CM7 | D69 | Em7 | B7sus4 | Am7 | Em7/B | CM7 | G/D | Am9 | Bm7 | CM7 | B7sus4:2 B7:2 | Esus2 | D69 | Esus2 | Am6 | Esus2 | E5 | E5')
+    p.pad('vt vt fl', 0, 12, e=-.06, seats=[(78, 90), (71, 83), (74, 88)]); p.pad('vn v2', 12, 20, e=-.06, seats=[(74, 86), (66, 78)]); p.pad('vt vt fl', 20, 26, e=-.04, seats=[(78, 90), (71, 83), (74, 88)]); p.pad('va vc', 4, 24, e=-.06, seats=[(54, 66), (43, 57)]); p.bass('cb', 0, 26, e=.0)
+    [p.hit('odaiko', p.b(b), .02) for b in (1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23)]; [p.hit('odaiko', p.b(b) - .5, -.16) for b in (5, 9, 13, 17, 21)]; [p.hit('kane', p.b(b), -.02) for b in (0, 8, 20)]; [p.hit('chin', p.b(b) + 2, .0) for b in (2, 6, 10, 14, 18, 22, 25)]
+    p.line('fue', 4, '-:1 B5:2^ A5:1 | E5:3~, -:1 | G5:1 A5 B5:2 | F#5:3~, -:1 | -:1 E6:2^ D6:1 | B5:2 A5 | G5:1 A5 E5:2~ | F#5:4~, |', e=.26); p.line('koto', 4, 'E4:.5 B4 E5:3 | A3:.5 E4 A4:3 | E4:.5 G4 D5:3 | B3:.5 F#4 A4:3 | C4:.5 G4 B4:3 | D4:.5 A4 E5:3 | E4:.5 B4 G5:3 | B3:.5 F#4 E5:3 |', e=.14)
+    p.line('hn', 12, 'E4:2 C4 | B3 E4 | G4 E4 | D4:3 B3:1 | C4:2 E4 | F#4:2 D4 | G4 E4 | F#4 D#4, |', e=.12); p.line('shaku', 12, 'C5:1 E5 A5:2 | G5:3 E5:1 | B5:2 G5 | D5:3~, -:1 | E5:1 G5 B5:2 | A5:1.5 F#5:.5 D5:2 | E5:1 G5 B5:2 | A5:2 B4~, |', e=.24); p.arp('harp', 12, 20, '0 2 3 4 5 6 5 4', .5, 40, e=.02)
+    p.line('koto', 20, 'E4:.5 B4 E5 F#5 B5:2~ | D4:.5 A4 E5:3 | E4:.5 B4 F#5:3 | A3:.5 E4 C5:3 | E4:.5 B4 E5:3~ |', e=.18); p.line('fue', 21, '-:1 B5:2^ A5:1 | E5:4~, | -:1 C6:1 A5 F#5 | E5:4~, |', e=.20); p.play('ro', p.b(24), 4, 52, .20)
+    return p
+
+
+def tsuchi():
+    """the street of the craftsmen: hammers, a tune one works to, and no time to stop"""
+    p = Sheet('tsuchi', 118, wet=.95).key('G')
+    A = 'E5:.5 A5:1 G5:.5 E5 D5 E5:1 | F#5:.5 E5 D5:1 A4:2, | C5:.5 D5:1 E5:.5 G5 A5 G5:1 | F#5:3, -:1 | G5:.5 A5:1 C6:.5 A5 G5 E5:1 | D5:.5 E5 G5:1 B5:2, | A5:.5 G5 E5:1 D5:.5 E5 G5:1 | A5:3, -:1 |'
+    B = 'C6:2 A5:1 C6 | G5:3 E5:1, | F5:1 A5 C6 D6 | C6:1.5 B5:.5 G5:1 E5, | A5:1 C6 F6:1.5 E6:.5 | D6:3 B5:1, | G5:1 B5 D6 B5 | A5:2 G#5, |'
+    ha, hb = 'Am7 | D | Am7 | D | C | G | Em7 | Am', 'F | C/E | Dm7 | Am7 | F | G | Em7 | E7sus4:2 E7:2'
+    p.force((0, .36), (4, .48), (12, .56), (20, .58), (27.8, .70), (28, .74), (36, .44), (40, .64), (48, .78), (55, .70), (56, .50), (60, .28)); p.pace((0, 1.), (59, 1.), (60, .86))
+    p.chords(0, 'Am7 | D/A | Am7 | D/A | ' + ' | '.join((ha, ha, hb, ha)) + ' | Am7 | D/A | Am7 | D/A | ' + ' | '.join((hb, ha)) + ' | Am7 | D/A | Am7 | D/A | A5')
+    R = 'A3:.5 E4 A4 G4 -:.5 E4 G4 E4 | D4:.5 A4 D5 A4 -:.5 F#4 A4 E4 |'
+    # two hammers and a saw
+    p.drums('wood', 0, 60, 'x..ox...x..ox.o.', e=-.10); p.drums('hyo', 0, 60, '....x.......x...', e=-.14); p.drums('taiko', 2, 60, 'X.....x...x.....', e=-.12); p.drums('oke', 4, 36, '..o...o...o...oo', e=-.18); p.drums('oke', 40, 60, '..o...o...o...oo', e=-.18); p.line('koto', 0, R, times=2, e=.16); p.bass('pb', 2, 60, e=.06, beat='1.5 .5 1 1', fifth=True); p.line('sc', 2, 'A2:.5 A2:.5 -:1 E3:.5 G3 -:1 | A2:.5 A2:.5 -:1 D3:.5 F#3 -:1 |', e=-.04)
+    p.line('shaku', 4, A, e=.22); p.arp('koto', 4, 20, '2 4 5 4 . 3 5 4', .5, 45, e=.02, ring=.9, hi=79); p.arp('bs', 4, 20, '0 . . 2 . . 3 .', .5, 40, e=-.10, hi=62); p.arp('pa', 4, 20, '. . 4 . . . 5 .', .5, 45, e=-.04, hi=74)
+    p.line('fl ob', 12, A, e=.10); p.line('cl:-12', 12, A, e=.02); p.pad('v2 va', 12, 20, e=-.16); p.line('hn', 12, 'C4:2 E4 | F#4:3 D4:1 | E4:2 G4 | A4:3 F#4:1 | G4:2 E4 | D4:2 G4 | G4 E4 | E4:3, -:1 |', e=-.02); p.line('koto', 15, '-:1 D6:.25 B5 A5 F#5 E5:.5 D5 A4:1 |', e=.06)
+    p.line('vn', 20, B, e=.12); p.line('v2:-12', 20, B, e=.06, take=8); p.line('vc', 20, 'A3:3 F3:1 | G3:3 C4:1 | F3:2 A3 | E3 G3 | C4:3 A3:1 | B3:3 G3:1 | B3:2 G3 | A3 B3, |', e=.0); p.pad('va hn', 20, 28, e=-.10, seats=[(55, 67), (50, 62)]); p.arp('koto', 20, 28, '3 4 5 4 6 5 4 5', .5, 45, e=.0, ring=.9, hi=84); p.line('fl', 21, '-:2 C6:.5 D6 E6 G6 | -:4 | -:4 | -:4 | -:1 G5:.5 B5 D6:1 G6, |', e=-.02); p.drums('shime', 20, 28, 'o.o.x.o.o.o.x.oo', e=-.24)
+    p.line('vn ob', 28, A, e=.06); p.line('v2:-12 cl:-12', 28, A, e=.04, take=8); p.line('fue', 28, A, up=12, e=-.14); p.line('hn', 28, 'E4:2 G4 | A4:3 F#4:1 | G4:2 C5 | A4:3 D5:1 | E5:2 C5 | B4:2 D5 | B4 G4 | A4:3, -:1 |', e=.02); p.pad('tb tb', 28, 36, e=-.24, seats=[(52, 64), (43, 55)]); p.pad('va', 28, 36, e=-.12); p.bass('cb', 28, 36, e=-.02); p.arp('koto', 28, 36, '3 4 5 4 6 5 4 5', .5, 45, e=.0, ring=.9, hi=84); p.drums('shime', 28, 36, 'x.oox.oox.oox.oo', e=-.22); p.hit('crash', p.b(28), -.20)
+    # a breath, and the hammers by themselves
+    p.line('koto', 36, R, times=2, e=.16); p.line('cs', 37, '-:2 A4:.5 D5 F#5 A5 | -:4 | -:2 F#5:.5 D5 A4 F#4 |', e=.0); p.line('fs', 38, '-:1 E6:.5 D6 C6 A5 G5:1 |', e=.0); p.drums('shime', 38, 40, '....o.o.o.o.xxxx', e=-.16)
+    p.line('vn', 40, B, e=.08); p.line('v2:-12', 40, B, e=.04, take=8); p.line('ob', 40, B, e=-.04); p.line('hn', 40, 'A4:3 F4:1 | G4:3 E4:1 | A4:2 F4 | E4 G4 | C5:3 A4:1 | B4:3 G4:1 | B4:2 G4 | D5 B4, |', e=.0); p.pad('va vc', 40, 48, e=-.08); p.bass('cb', 40, 56, e=-.02); p.arp('koto', 40, 56, '3 4 5 4 6 5 4 5', .5, 45, e=.0, ring=.9, hi=84); p.drums('shime', 40, 56, 'x.oox.oox.oox.oo', e=-.22); p.roll(p.b(46), 7.6, 40, -.34, -.12)
+    p.line('vn', 48, A, e=.08); p.line('fl:12 ob', 48, A, e=-.04); p.line('v2', 48, A, e=.02, take=8); p.line('shaku', 48, A, e=-.02); p.line('hn', 48, 'E4:2 G4 | A4:3 F#4:1 | G4:2 C5 | A4:3 D5:1 | E5:2 C5 | B4:2 D5 | B4 G4 | A4:3, -:1 |', e=.02); p.line('tp', 52, 'G4:2 C5:1 E5 | D5:3 B4:1 | G4:2 B4 | C5:3, -:1 |', e=-.12); p.pad('va vc', 48, 56, e=-.10); p.pad('tb tb', 48, 56, e=-.22, seats=[(52, 64), (43, 55)]); p.hit('crash', p.b(48), -.14); p.drums('odaiko', 48, 56, 'X...............', e=-.14)
+    p.line('koto', 56, R, times=2, e=.16); p.line('shaku', 57, '-:2 A5:.5^ F#5 D5:1, | -:2 G5:.5^ E5 C5:1, | -:2 F#5:1 D5, |', e=.16); p.play('koto', p.b(60), 3, 57, .18); p.play('koto', p.b(60), 3, 64, .18); p.play('pb', p.b(60), 3, 33, .10); p.hit('wood', p.b(60), .0); p.hit('odaiko', p.b(60), -.10)
+    return p
+
+
+def kawakaze():
+    """wind along the river: washing on the lines, children on the bank, and nothing that cannot wait"""
+    p = Sheet('kawakaze', 198, beats=6, wet=1.05).key('A')
+    A = 'E5:2 A5:1 C#6:3 | B5:1 C#6 B5 A5:2 E5:1, | F#5:2 A5:1 D6:3 | C#6:1 B5:2 G#5:3, | E5:2 G#5:1 B5:3 | A5:1 B5 A5 F#5:3, | D5:1 F#5 B5 A5:2 B5:1 | A5:6, |'
+    B = 'C#6:3 A5:2 C#6:1 | B5:3 G#5, | A5:2 F#5:1 A5:2 D6:1 | C#6:6, | D6:2 C#6:1 B5:2 A5:1 | G#5:2 B5:1 E6:3, | F#5:1 A5 D6 F6:3 | E6:3 D6, |'
+    ha, hb = 'A | F#m7 | D | E | C#m7 | D | Bm7:3 E7sus4:3 | A', 'F#m | C#m7 | D | A/C# | Bm7 | C#m7 | D:3 Dm:3 | E7sus4:3 E7:3'
+    hu = 'B | G#m7 | E | F# | D#m7 | E | C#m7:3 F#7sus4:3 | B'
+    p.force((0, .26), (4, .38), (12, .48), (20, .50), (27.8, .62), (28, .66), (35, .60), (36, .44), (40, .46), (47, .48), (48, .32), (54, .14)); p.pace((0, .94), (4, 1.), (19.6, .96), (20, 1.), (27.6, .92), (28, 1.), (35.6, .92), (36, .98), (47.6, .90), (48, .94), (54, .66))
+    p.chords(0, 'Aadd9 | DM7/A | Aadd9 | E7sus4/A | ' + ' | '.join((ha, ha, hb, hu)) + ' | E | F#7sus4 | D | E7sus4:3 E7:3 | ' + ha + ' | D | Dm6 | A | DM7 | Dm6 | A | Aadd9')
+    W = '0 3 4 5 4 3'; p.arp('harp', 0, 52, W, 1, 40, e=.06); p.pad('vt vt', 0, 4, e=-.08, seats=[(73, 85), (64, 76)]); p.line('koto', 1, '-:3 C#6:1 B5 A5 | -:6 | -:3 B5:1 A5 E5 |', e=.18)
+    p.line('fl', 4, A, e=.22); p.pad('v2 va', 4, 12, e=-.10); p.bass('pb', 4, 48, e=.04, beat='3 2 1', fifth=True); p.line('cl', 7, '-:3 E4:1 G#4 B4 | G#4:6, | -:6 | -:6 | C#5:3 E4, |', e=.02)
+    p.line('ob vn:-12', 12, A, e=.12); p.line('fl', 13, '-:3 C#6:1 E6 A6 | F#6:6, | -:6 | -:3 G#5:1 B5 E6 | F#6:6, | -:6 | C#6:3 E6, |', e=.0); p.line('vc', 12, 'C#4:3 A3 | A3 F#3 | D4:6 | B3:3 E3 | G#3 C#4 | F#3 A3 | B3 D4 | C#4:6, |', e=.0); p.pad('v2 va', 12, 20, e=-.12); p.bass('cb', 12, 28, e=-.06); p.arp('koto', 12, 20, '4 . 5 6 . 5', 1, 52, e=.02, ring=1.2, hi=88); p.drums('wood', 12, 20, '........x...', e=-.24, grid=.5)
+    p.line('vn', 20, B, e=.14); p.line('v2:-12', 20, B, e=.06, take=8); p.line('hn', 20, 'A4:3 F#4 | G#4 E4 | F#4 A4 | E4:6 | F#4:3 D4 | E4 G#4 | A4 A4 | A4 G#4, |', e=.0); p.pad('va vc', 20, 28, e=-.08); p.line('fl', 23, '-:3 A5:1 C#6 E6 | F#6:6, |', e=.0); p.arp('koto', 20, 28, '3 4 5 6 5 4', 1, 52, e=.0, ring=1.2, hi=88); p.drums('taiko', 20, 28, 'x.....o.....', e=-.20, grid=.5); p.swell('swell', p.b(28), -.26); p.sweep('harp', p.b(27) + 3, 3, 52, 88, e=.0, scale={4, 6, 8, 11, 1})
+    U = 2; p.line('vn', 28, A, up=U, e=.08); p.line('v2:-12', 28, A, up=U, e=.04, take=8); p.line('fl:12', 28, A, up=U, e=-.10); p.line('ob', 28, A, up=U, e=-.02); p.line('hn', 28, 'F#4:3 D#4 | F#4:3 D#4 | E4 G#4 | C#5 A#4 | F#4 A#4 | G#4 B4 | G#4 B4 | B4:6, |', e=.0); p.line('vc', 28, 'D#4:3 B3 | B3 G#3 | E4:6 | C#4:3 F#3 | A#3 D#4 | G#3 B3 | C#4 E4 | D#4:6, |', e=-.02); p.pad('va', 28, 36, e=-.10); p.bass('cb', 28, 36, e=-.02); p.arp('koto', 28, 36, '3 4 5 6 5 4', 1, 54, e=.0, ring=1.2, hi=88); p.drums('taiko', 28, 36, 'x...o.x...o.', e=-.20, grid=.5); p.drums('tri', 28, 36, 'x...........', e=-.14, grid=.5); p.hit('crash', p.b(28), -.28)
+    p.line('ob', 36, 'B5:3 G#5 | F#5:3 B5 | A5:3 F#5:2 A5:1 | B5:3 G#5, |', e=.12); p.line('cl', 36, 'G#4:3 B4 | B4 C#5 | F#4 A4 | A4 G#4, |', e=.02); p.pad('v2 va vc', 36, 40, e=-.06)
+    p.line('solo', 40, A, e=.16); p.line('fl', 41, '-:3 C#6:1 E6 A6 | F#6:6, | -:6 | -:3 G#5:1 B5 E6 | F#6:6, |', e=.02); p.pad('v2 va vc', 40, 48, e=-.10); p.arp('koto', 40, 48, '4 . 5 6 . 5', 1, 52, e=.02, ring=1.4, hi=88)
+    p.line('koto', 48, 'F#5:3 D5 | F5 D5 | C#5:2 E5:1 A5:3~ | F#5:1 E5 C#5 A4:3 | D5:1 F5 A5 B5:3 | A5:6~ |', e=.20); p.line('fl', 50, '-:3 A5:1 C#6 E6 | C#6:6, |', e=.10); p.pad('v2 va vc', 48, 54, e=-.04); p.bass('cb', 48, 54, e=-.02); p.play('glock', p.b(53), 4, 88, .0); p.play('harp', p.b(53), 5, 45, .06)
+    return p
+
+
 # ---------------------------------------------------------------- a few seconds each, for something that has just come true. All begin with the notes of the theme: so do re mi
 def dekita():
     """a house stands"""
@@ -381,7 +538,7 @@ def sazukari():
     return p
 
 
-PIECES = dict(emaki=emaki, asa=asa, hiru=hiru, ichi=ichi, sato=sato, yu=yu, yoru=yoru, minato=minato, shiro=shiro, nanban=nanban, tojin=tojin, korai=korai, haru=haru, natsu=natsu, aki=aki, komori=komori, fuyu=fuyu)
+PIECES = dict(emaki=emaki, asa=asa, hiru=hiru, ichi=ichi, sato=sato, yu=yu, yoru=yoru, minato=minato, shiro=shiro, nanban=nanban, tojin=tojin, korai=korai, haru=haru, natsu=natsu, aki=aki, komori=komori, fuyu=fuyu, tabiji=tabiji, yomichi=yomichi, takibi=takibi, chaya=chaya, miya=miya, tsuchi=tsuchi, kawakaze=kawakaze)
 CALLS = dict(dekita=dekita, taisei=taisei, kippo=kippo, sazukari=sazukari)
 
 

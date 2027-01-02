@@ -36,6 +36,7 @@ function bootAppWithPayload(payload, passphrase = null) {
   state.healthAudit = (saved && saved.healthAudit) ? sanitizeHealthAuditData(saved.healthAudit) : null;
   state.localUpdatedAt = (saved && Number.isFinite(Number(saved.localUpdatedAt))) ? Number(saved.localUpdatedAt) : 0;
   state.deletedStoryIds = (saved && saved.deletedStoryIds && typeof saved.deletedStoryIds === 'object') ? saved.deletedStoryIds : {};
+  state.kept = soudanKeptOf(saved);
 
   document.getElementById('lang-label').textContent = state.langMode === 'bilingual' ? 'EN + JP' : 'EN Only';
   document.getElementById('lock-screen').classList.add('hidden');
@@ -118,6 +119,7 @@ document.getElementById('vault-sync-keep-btn').addEventListener('click', () => {
 });
 
 document.getElementById('lock-now-btn').addEventListener('click', () => {
+  if (window.SB_DEMO) { location.reload(); return; }      // a visitor has no passphrase to come back with: the demo begins anew
   // P0 SECURITY & DATA-INTEGRITY INVARIANT: Wipe sync credentials & cancel timers BEFORE clearing state.stories!
   if (memoSaveTimer) { clearTimeout(memoSaveTimer); memoSaveTimer = null; }
   SB.runHooks('onLockPre');

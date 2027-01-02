@@ -20,7 +20,7 @@ const PAGE = `async o => {
 const server = await serve(ROOT), b = await launch({ w: 400, h: 300, dpr: 1 });
 try {
   await b.send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/tools/castle/blank.html` }); await new Promise(r => setTimeout(r, 300));
-  await b.js(`var state = { castleTown: { soundOn: true, volume: .7, plots: {} } }; var castleIsFestival = () => false;`); await b.js(fs.readFileSync(path.join(ROOT, 'js/21-castle-sound.js'), 'utf8').replace(/^const /gm, 'var '));
+  await b.js(`var state = { castleTown: { soundOn: true, volume: .7, plots: {} } }; var castleIsFestival = () => false; var castleFile = name => '/assets/castle/' + name;`); await b.js(fs.readFileSync(path.join(ROOT, 'js/21-castle-sound.js'), 'utf8').replace(/^const /gm, 'var '));
   await b.js(`castleAudio.base = '/assets/castle/sound/'`);
   for (const j of jobs) {
     const o = JSON.parse(j), name = o.name || o.piece || o.fx || o.hit || o.band || 'air', r = await b.js(`(${PAGE})(${j})`), parts = [];
