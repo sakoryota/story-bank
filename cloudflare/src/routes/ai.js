@@ -5,6 +5,8 @@ import {
   GEMINI_BUSY,
   MIN_TRY_MS,
   CHAT_MODELS,
+  chatLine,
+  CHAT_JOIN_MS,
   CHAT_TOKENS,
   CHAT_WORD_MS,
   CHAT_STILL_MS,
@@ -479,45 +481,14 @@ function whyNot(status, said) {
   return status >= 500 ? 'busy' : 'refused';
 }
 
-const tooLate = () => Object.assign(new Error('late'), { late: true });
-/** What a promise gives, or an error with `late` when it has not come within so many ms */
+/** What a promise gives, or an error when it has not come within so many ms */
 function within(promise, ms) {
   let timer;
-  const late = new Promise((_, no) => { timer = setTimeout(() => no(tooLate()), ms); });
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('late')), ms); });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
 const TOO_LATE = 'Gemini API timed out. Please retry.';
-
-/** Ask one after another until somebody takes the question: { res, who, why, until }, why being the reason it is not the first, until when its first word is due. When nobody does: { said, retryable } */
-async function firstToSpeak(list, bodyFor, env, stop, why, patience) {
-  let told = null;
-  for (const who of list) {
-    const until = Date.now() + patience;
-    const late = new AbortController();
-    const timer = setTimeout(() => late.abort(), patience);
-    let not = 'busy';
-    let said = '';
-    try {
-      const res = await postGemini(who.model, 'streamGenerateContent?alt=sse', JSON.stringify(bodyFor(who)), env, AbortSignal.any([stop.signal, late.signal]));
-      if (res.ok && res.body) return { res, who, why, until };
-      const text = await res.text();
-      not = whyNot(res.status, text);
-      try { said = JSON.parse(text).error.message; } catch (e) { said = `Gemini API returned HTTP ${res.status}.`; }
-    } catch (error) {
-      if (stop.signal.aborted) throw error;
-      if (late.signal.aborted) not = 'slow';
-      said = late.signal.aborted ? TOO_LATE : 'Could not connect to Gemini API.';
-    } finally {
-      clearTimeout(timer);
-    }
-    why ||= not;
-    const retryable = ['quota', 'busy', 'slow'].includes(not);
-    if (!told || (retryable && !told.retryable)) told = { said, retryable };
-    if (/api key/i.test(said)) break; // the same key opens every door
-  }
-  return told;
-}
 
 /** patience(): how many ms the next piece may take */
 async function* dataLines(body, patience) {
@@ -526,9 +497,7 @@ async function* dataLines(body, patience) {
   let rest = '';
   try {
     for (;;) {
-      const left = patience();
-      if (left <= 0) throw tooLate(); // whoever goes on thinking has something new to say at any time, and is late all the same
-      const { value, done } = await within(reader.read(), left);
+      const { value, done } = await within(reader.read(), patience());
       const lines = (rest + (done ? decoder.decode() : decoder.decode(value, { stream: true }))).split(/\r?\n/);
       rest = done ? '' : lines.pop();
       for (const line of lines) if (line.startsWith('data:')) yield line.slice(5).trim();
@@ -539,63 +508,137 @@ async function* dataLines(body, patience) {
   }
 }
 
-/** The answer while it is written. The page hears who answers, what they are thinking about, the words, and what it took; and something every few seconds, because a browser hangs up on silence */
-function streamChat(list, bodyFor, env, corsHeaders, patience) {
+/**
+ * The answer while it is written. The page hears who answers, what they are thinking about, the words, and what it took; and something every few seconds, because a browser hangs up on silence.
+ * The first in the list is asked at once. While no word has come the next one is asked as well, every `join` ms, or at once when somebody cannot answer. Whoever says the first word has the floor, and the others are let go.
+ * most: when nobody at all has said a word after so many ms, the page is told.
+ */
+function streamChat(list, bodyFor, env, corsHeaders, { join, most }) {
   const stop = new AbortController();
   const encoder = new TextEncoder();
+  const asked = new Set(); // everybody who is at it: { who, hang, thoughts, from }
+  const tried = []; // who said nothing, why, and after how many seconds
   let out;
+  let floor = null; // who has said the first word
+  let shown = null; // whose thoughts the page sees
+  let told = null; // what the page is told when nobody answers
+  let why = ''; // what kept the one who was chosen from answering
   const write = text => { if (!stop.signal.aborted) out.enqueue(encoder.encode(text)); };
   const tell = event => write(`data: ${JSON.stringify(event)}\n\n`);
+  const without = (line, reason) => tried.push(`${line.who.id || line.who.model} ${reason} ${((Date.now() - line.from) / 1000).toFixed(1)}`);
 
-  /** What one of them says, word by word. Who breaks off before the first word, or only thinks until it is too late, has said nothing yet: then the reason comes back, and the next one is asked */
-  const pass = async ({ res, who, why, until }) => {
-    tell({ model: who.name, by: who.id, why });
-    const cut = { said: 'Stream interrupted. Please retry.', retryable: true, why: 'busy' };
-    let begun = false;
+  const show = line => {
+    if (shown === line) return;
+    shown = line;
+    tell({ model: line.who.name, by: line.who.id, why: line.who === list[0] ? '' : why || 'slow' });
+    for (const thought of line.thoughts) tell({ thought });
+  };
+  const take = line => {
+    if (floor) return;
+    floor = line;
+    for (const other of asked) if (other !== line) { without(other, 'slow'); other.hang.abort(); }
+    show(line);
+  };
+
+  /** One of them, from the question to the last word. Gives nothing when that one had the floor, or why there was no answer */
+  const work = async line => {
+    const { who } = line;
+    const signal = AbortSignal.any([stop.signal, line.hang.signal]);
+    const cut = { said: 'Stream interrupted. Please retry.', why: 'busy', retryable: true };
+    let res;
+    try {
+      res = await postGemini(who.model, 'streamGenerateContent?alt=sse', JSON.stringify(bodyFor(who)), env, signal);
+    } catch (error) {
+      if (signal.aborted) throw error;
+      return { ...cut, said: 'Could not connect to Gemini API.' };
+    }
+    if (!res.ok || !res.body) {
+      const text = await res.text();
+      const not = whyNot(res.status, text);
+      let said;
+      try { said = JSON.parse(text).error.message; } catch (e) { /* not in Google's words */ }
+      return { said: said || `Gemini API returned HTTP ${res.status}.`, why: not, retryable: ['quota', 'busy'].includes(not) };
+    }
     let end = '';
     let took = null;
     try {
-      for await (const line of dataLines(res.body, () => begun ? CHAT_STILL_MS : until - Date.now())) {
+      for await (const data of dataLines(res.body, () => floor === line ? CHAT_STILL_MS : most)) {
+        if (floor && floor !== line) return;
         let chunk;
-        try { chunk = JSON.parse(line); } catch (e) { continue; }
+        try { chunk = JSON.parse(data); } catch (e) { continue; }
         if (chunk.error) {
           const broke = { ...cut, said: chunk.error.message || cut.said, retryable: GEMINI_BUSY.has(chunk.error.code) };
-          return broke.retryable && !begun ? broke : tell({ error: broke.said, retryable: broke.retryable });
+          if (broke.retryable && !floor) return broke;
+          take(line);
+          return tell({ error: broke.said, retryable: broke.retryable });
         }
-        if (chunk.promptFeedback?.blockReason) return tell({ error: `Gemini blocked the prompt (${chunk.promptFeedback.blockReason}).`, retryable: false });
+        if (chunk.promptFeedback?.blockReason) {
+          take(line);
+          return tell({ error: `Gemini blocked the prompt (${chunk.promptFeedback.blockReason}).`, retryable: false });
+        }
         const candidate = chunk.candidates?.[0];
         if (candidate?.finishReason) end = String(candidate.finishReason);
         if (chunk.usageMetadata) took = chunk.usageMetadata;
         for (const part of candidate?.content?.parts || []) {
           if (!part || typeof part.text !== 'string' || !part.text) continue;
-          begun ||= !part.thought;
+          if (part.thought && floor !== line) {
+            if (shown && shown !== line) { line.thoughts.push(part.text); continue; }
+            show(line);
+          }
+          if (!part.thought) take(line);
           tell(part.thought ? { thought: part.text } : { delta: part.text });
         }
       }
     } catch (error) {
-      if (begun || stop.signal.aborted) throw error;
-      return error.late ? { said: TOO_LATE, retryable: true, why: 'slow' } : cut;
+      if (floor === line || signal.aborted) throw error;
+      return cut;
     }
-    if (!begun && !end) return cut;
+    if (floor !== line && !end) return cut;
+    take(line);
     if (['MAX_TOKENS', 'SAFETY', 'RECITATION'].includes(end)) tell({ finishReason: end });
-    if (took) tell({ tokens: { read: took.promptTokenCount || 0, known: took.cachedContentTokenCount || 0, thought: took.thoughtsTokenCount || 0, said: took.candidatesTokenCount || 0 } });
+    if (took) tell({ tokens: { read: took.promptTokenCount || 0, known: took.cachedContentTokenCount || 0, thought: took.thoughtsTokenCount || 0, said: took.candidatesTokenCount || 0 }, tried });
   };
 
-  const speak = async () => {
-    let rest = list;
-    let why = '';
-    let told = null;
-    while (rest.length) {
-      const first = await firstToSpeak(rest, bodyFor, env, stop, why, patience);
-      if (!first.res) { told ||= first; break; }
-      const broke = await pass(first);
-      if (!broke) return;
-      told ||= broke;
-      why = first.why || broke.why;
-      rest = rest.slice(rest.indexOf(first.who) + 1);
-    }
-    tell({ error: told.said, retryable: told.retryable });
-  };
+  const speak = () => new Promise((done, broke) => {
+    let next = 0;
+    let timer;
+    const rest = () => {
+      clearTimeout(timer);
+      clearTimeout(end);
+    };
+    const nobody = not => {
+      rest();
+      for (const line of asked) { without(line, 'slow'); line.hang.abort(); }
+      tell({ error: not.said, retryable: not.retryable, tried });
+      done();
+    };
+    const end = setTimeout(() => { if (!floor) nobody({ said: TOO_LATE, retryable: false }); }, most);
+    const more = () => {
+      clearTimeout(timer);
+      if (floor || stop.signal.aborted || next === list.length) return;
+      const line = { who: list[next++], hang: new AbortController(), thoughts: [], from: Date.now() };
+      asked.add(line);
+      if (next < list.length) timer = setTimeout(more, join);
+      work(line).then(not => {
+        asked.delete(line);
+        if (floor === line) { rest(); done(); }
+        if (floor || !not) return;
+        without(line, not.why);
+        if (shown === line) shown = null;
+        if (line.who === list[0]) why = not.why;
+        if (!told || (not.retryable && !told.retryable)) told = not;
+        if (/api key/i.test(not.said)) next = list.length; // the same key opens every door
+        if (next < list.length) more();
+        else if (!asked.size) nobody(told);
+      }).catch(error => {
+        asked.delete(line);
+        if (floor !== line && !stop.signal.aborted) return; // let go
+        rest();
+        broke(error);
+      });
+    };
+    more();
+  });
 
   const readable = new ReadableStream({
     start(controller) {
@@ -655,11 +698,12 @@ export async function handleChat(payload, env, corsHeaders) {
     // A page from before the models could be chosen names none, and is answered as it always was
     const at = CHAT_MODELS.findIndex(m => m.id && m.id === payload.model);
     const how = payload.quick === true ? 'quick' : payload.deep === true ? 'deep' : 'plain';
-    if (at < 0) return streamChat(GEMINI_MODELS.map(model => ({ id: '', name: model, model })), () => bodyWith({}), env, corsHeaders, CHAT_WORD_MS.plain);
-    return streamChat(CHAT_MODELS.slice(at), who => bodyWith({
+    const pace = { join: CHAT_JOIN_MS[how], most: CHAT_WORD_MS[how] };
+    if (at < 0) return streamChat(GEMINI_MODELS.map(model => ({ id: '', name: model, model })), () => bodyWith({}), env, corsHeaders, pace);
+    return streamChat(chatLine(CHAT_MODELS[at]), who => bodyWith({
       maxOutputTokens: CHAT_TOKENS[how],
       thinkingConfig: { includeThoughts: true, thinkingLevel: who[how] }
-    }), env, corsHeaders, CHAT_WORD_MS[how]);
+    }), env, corsHeaders, pace);
   }
 
   const geminiRequestBody = bodyWith({});

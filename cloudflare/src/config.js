@@ -5,21 +5,30 @@ export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 
 export const GEMINI_BUSY = new Set([429, 500, 503, 504]);
 export const MIN_TRY_MS = 6000;
 
-// Who can answer in the coach's chat and at the writing desk, the strongest first. The page offers the first four by their id (AI_MODELS in js/38-ai-models.js).
+// Who can answer in the coach's chat and at the writing desk, the strongest first. The page offers those that have an id (AI_MODELS in js/38-ai-models.js).
 // How hard a model thinks belongs to the question: `quick` when one line is mended and somebody waits for it, `plain` for the coach, `deep` when that was asked for.
 // At `high` Helium thinks for one to one and a half minutes before its first word (59 and 96 s, measured), so that is for `deep` alone.
-// When a model cannot answer, the next in the list does: never one that costs more.
+// price: dollars for a million tokens written. When the chosen model is slow or cannot answer, the others that cost no more stand in, the strongest first, but never a `light` one: its advice is not worth having. Those answer only whoever chose them.
 export const CHAT_MODELS = [
-  { id: 'carbon', name: 'Gemini Carbon', model: 'gemini-4-carbon', quick: 'low', plain: 'medium', deep: 'high' },
-  { id: 'neon', name: 'Gemini Neon', model: 'gemini-4-neon', quick: 'low', plain: 'medium', deep: 'high' },
-  { id: 'helium', name: 'Gemini Helium', model: 'gemini-helium', quick: 'minimal', plain: 'medium', deep: 'high' },
-  { id: 'lite', name: 'Gemini 3.5 Flash-Lite', model: 'gemini-3.5-flash-lite', quick: 'minimal', plain: 'minimal', deep: 'high' },
-  { id: '', name: 'Gemini 3.1 Flash-Lite', model: 'gemini-3.1-flash-lite', quick: 'minimal', plain: 'minimal', deep: 'high' }
+  { id: 'carbon', name: 'Gemini Carbon', model: 'gemini-4-carbon', price: 20, quick: 'low', plain: 'medium', deep: 'high' },
+  { id: 'neon', name: 'Gemini Neon', model: 'gemini-4-neon', price: 15, quick: 'low', plain: 'medium', deep: 'high' },
+  { id: 'helium', name: 'Gemini Helium', model: 'gemini-helium', price: 7.5, quick: 'minimal', plain: 'medium', deep: 'high' },
+  { id: 'hydrogen', name: 'Gemini Hydrogen', model: 'gemini-4-hydrogen', price: 7.5, quick: 'low', plain: 'medium', deep: 'high' },
+  { id: 'flash', name: 'Gemini 3.8 Flash', model: 'gemini-3.8-flash', price: 7.5, quick: 'low', plain: 'medium', deep: 'high' },
+  { id: 'lite', name: 'Gemini 3.5 Flash-Lite', model: 'gemini-3.5-flash-lite', price: 0, light: true, quick: 'minimal', plain: 'minimal', deep: 'high' },
+  { id: '', name: 'Gemini 3.1 Flash-Lite', model: 'gemini-3.1-flash-lite', price: 0, light: true, quick: 'minimal', plain: 'minimal', deep: 'high' }
 ];
+/** Whoever was chosen, and after them those who may stand in */
+export const chatLine = chosen => [chosen, ...CHAT_MODELS.filter(m => m !== chosen && m.price <= chosen.price && (!m.light || chosen.light))];
 // Thinking counts as writing, so there is room for both.
 export const CHAT_TOKENS = { quick: 32768, plain: 32768, deep: 65536 };
-// How long a model has for its first word before the next one is asked. Thoughts are not words: nobody can use them.
-export const CHAT_WORD_MS = { quick: 5000, plain: 25000, deep: 180000 };
+// Nobody is hung up on for being slow. While no word has come, one more model is asked as well after every so many ms, and whoever speaks first answers. Thoughts are not words: nobody can use them.
+// On the free tier the time until the first word is a lottery. Of three like questions sent to 3.8 Flash within one minute (2027-01-01) one was answered after 15 s, one after 47 s and one not within 60 s, and Helium took 5 s once and over 60 s another time, without thinking.
+// (`serviceTier: 'priority'`, which promises seconds, is taken on this key and then served as standard.)
+// On a good day Helium speaks within 5 s, and then nobody else is troubled.
+export const CHAT_JOIN_MS = { quick: 6000, plain: 15000, deep: 60000 };
+// When nobody at all has said a word by then, the page is told, and whoever waits decides whether to ask again. To hang up sooner and ask anew would be to go to the end of the queue: some first words came after 43 to 57 s.
+export const CHAT_WORD_MS = { quick: 90000, plain: 90000, deep: 240000 };
 // Once it has begun it may take as long as it needs, but not fall silent in the middle.
 export const CHAT_STILL_MS = 30000;
 // A sign of life while a model thinks: a browser hangs up on silence, and it is only by writing that we notice somebody has left and stop paying for the answer.

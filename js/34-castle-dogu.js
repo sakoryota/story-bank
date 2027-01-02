@@ -227,22 +227,26 @@ function castleSeekFrom(w, d) {
   const q = w.people.list.filter(p => p.sp > .01 && !M[p.m].horse).map(p => { const x = (p.a[0] + p.b[0]) / 2, z = (p.a[2] + p.b[2]) / 2; return [x, z, Math.hypot(x - d.x, z - d.z), Math.hypot(x - 20, z - 600) * .5 + castleHash(p.seed + ':' + n) % 70]; }).filter(p => p[2] > S.near && p[2] < S.far).sort((a, b) => a[3] - b[3]);
   for (let i = 0; i < 3 && i * 9 < q.length; i++) { const at = ok(q[i * 9][0], q[i * 9][1], 4); if (at) return at; } for (let i = 0; i < 12; i++) { const a = (n + i * 5) * .5236, r = i < 6 ? 130 : 80, at = ok(d.x + Math.sin(a) * r, d.z + Math.cos(a) * r, 16); if (at) return at; } return null;
 }
-/** go and look for somebody. run: set off at once, when one stands in the street already and has pressed the name over the roof */
-async function castleSeek(e, run = false) {
+/** Go to somebody. Whoever is on foot already, and not too far away, sets off at once; from the sky or from the other end of town one is first set down in a street some way off, with their name over the roof */
+async function castleSeek(e) {
   const V = castleView, w = V.world, it = w.town.items.get(castleErrandHouse(e.who)); if (!it || V.fading || V.replay) return false; const d = w.touch.doorOf(it, it.x, it.z); castleMapClose(true); if (V.talk) castleTalkEnd(); V.seek = null;
-  const p = w.walk && w.room && w.room.folk.find(q => castleWho(q).id === '@' + e.who); if (p) { castleTalkTo(p, e.done ? 'uketoru' : 'tanomi'); return true; }
-  if (w.walk && !w.walk.boat && Math.hypot(d.x - w.walk.x, d.z - w.walk.z) < CASTLE_SEEK.on) { if (w.inner) await castleLeaveRoom(); const s = w.walk; if (!s) return false; if (run && !w.room && s.lead(d.x, d.z)) V.seek = { who: e.who, it, d }; else s.turnTo(d.x, d.z, -7); castlePlaySound('fumi'); }
-  else { const at = castleSeekFrom(w, d); if (!await castleJump(at || [d.x, d.z, 0])) return false; if (!at) w.walk.turnTo(it.x, it.z); }
-  if (!run) castleCaption(e.name + 'は、この先', ensureCastleTownState().horse && !castleYubi() ? '名札を押すと、そちらへ走る　J で馬を呼ぶ' : '名札を押すと、そちらへ走る', 5200, 'high'); return true;
+  if (w.walk && !w.walk.boat && (w.inner && w.room.hide === it || Math.hypot(d.x - w.walk.x, d.z - w.walk.z) < CASTLE_SEEK.on)) { if (w.inner && w.room.hide !== it) await castleLeaveRoom(); if (!w.walk) return false; V.seek = { e, it, d, n: 0, step: e.done ? 'uketoru' : 'tanomi' }; castlePlaySound('fumi'); castleSeekOn(w); return true; }
+  const at = castleSeekFrom(w, d); if (!await castleJump(at || [d.x, d.z, 0])) return false; if (!at) w.walk.turnTo(it.x, it.z);
+  castleCaption(e.name + 'は、この先', ensureCastleTownState().horse && !castleYubi() ? '名札を押すと、そちらへ走る　J で馬を呼ぶ' : '名札を押すと、そちらへ走る', 5200, 'high'); return true;
 }
-/** led as far as the door, one goes on in where the front stands open, and turns to a door that is shut: that one waits for E. Whoever takes over the reins on the way is led no further */
-function castleSeekIn(w) {
-  const V = castleView, k = V.seek, s = w.walk; if (!k || s && s.goal) return; V.seek = null; if (!s || w.room || V.talk || V.fading || Math.hypot(k.d.x - s.x, k.d.z - s.z) > 2.6) return;
-  const L = [...w.rooms.homes.values()].filter(q => q.hide === k.it), h = L.find(q => q.folk.some(f => castleWho(f).id === '@' + k.who)) || L[0]; if (h) s.go(...w.rooms.way(h)); else { const a = k.it.rot || 0, q = w.touch.doorOf(k.it, s.x, s.z); s.turnTo(q.x - Math.sin(a) * 3, q.z - Math.cos(a) * 3); }
+/** Led all the way, one step after another from wherever one happens to be: out of a shop, along the street, in where the front stands open, and as soon as one is there they begin to talk. A door that is shut waits for E, and behind it the way goes on. A front that is still opening is waited for. Where no way leads, or something stands in it, one is set down nearer by, and in the end before them: whoever pressed the name always arrives. Whoever takes over the reins, or turns to something else, is led no further */
+function castleSeekOn(w) {
+  const V = castleView, k = V.seek, s = w.walk; if (!k || V.fading) return; if (!s || s.boat || s.glass || V.talk || V.michi || V.kata || V.skip || V.panel || V.pop || V.map && V.map.on || w.play || w.hawk.on || ['w', 'a', 's', 'd', 'arrowup', 'arrowdown'].some(q => w.keys.has(q))) { V.seek = null; return; } if (s.goal) return;
+  const N = w.room, them = q => q.folk.find(f => castleWho(f).id === '@' + k.e.who), p = N && them(N), meet = () => { V.seek = null; castleMeet(k.e.who, k.step); };
+  if (p) { if (!k.in) { const [x, y, z] = w.people.at(p); k.in = w.E.time; s.turnTo(x, z, Math.atan2(y + 1.2 - s.y - 1.5, Math.hypot(x - s.x, z - s.z)) * 180 / Math.PI); } if (w.E.time - k.in < .4) return; V.seek = null; castleTalkTo(p, k.step); return; }
+  if (w.inner) { if (N.hide === k.it) meet(); else V.seek = null; return; }   /* the watch stands at the top of the stairs */ const off = Math.hypot(k.d.x - s.x, k.d.z - s.z), h = [...w.rooms.homes.values()].find(q => q.hide === k.it && !q.going && them(q)); if (s.horse && (off < 9 || k.n > 1)) { s.dismount(); w.cast(); castlePlaySound('hidume'); }
+  const near = off < 2.6 || off < 4.6 && (h || k.n > 1);   /* goods may stand before the door */
+  if (N || h || !near) { if (++k.n > 6) { meet(); return; } if (N) { s.go(...w.rooms.way(N).reverse()); return; } if (near) { s.go(...w.rooms.way(h)); return; } if (k.n !== 3 && s.lead(k.d.x, k.d.z)) return; const at = k.hop ? null : castleSeekFrom(w, k.d); if (!at) { meet(); return; } k.hop = true; castleJump(at); V.seek = k; return; }
+  if (!k.at) { const a = k.it.rot || 0, q = w.touch.doorOf(k.it, s.x, s.z); k.at = w.E.time; s.turnTo(q.x - Math.sin(a) * 3, q.z - Math.cos(a) * 3); } if (V.reach && V.reach.it === k.it) k.door = true; if (!k.door && w.E.time - k.at > 1.6) meet();
 }
 /** the button that leads on: on foot to them, to what brings them to town, or, where there is no town to walk in, straight to the story */
-function castleErrandGo(k, run) {
-  const V = castleView, ct = ensureCastleTownState(), e = castleErrands(ct).find(q => q.k === k) || castleErrand(ct); if (!e) return; ct.oi = e.k; if (V.world) { if (e.here) castleSeek(e, run); else castleBringThem(e.who); return; }
+function castleErrandGo(k) {
+  const V = castleView, ct = ensureCastleTownState(), e = castleErrands(ct).find(q => q.k === k) || castleErrand(ct); if (!e) return; ct.oi = e.k; if (V.world) { if (e.here) castleSeek(e); else castleBringThem(e.who); return; }
   if (e.done) { const r = castleErrandTake(ct, e.k); castleSave(); renderCastleHud(); renderCastlePanel(); castlePlaySound('koto'); if (r) castleSay('「' + castleShinaJa(e) + '」を受けとった'); return; } const q = castleQuestionFrom({ id: '@' + e.who, lp: CASTLE_CAST[e.who][1] }, ct, typeof BLIND_PROMPTS === 'undefined' ? [] : BLIND_PROMPTS, state.stories, state.mastery); if (!q) return; castleErrandPromise(ct, e.k, q); castleSave(); startCastlePractice(q.storyId, q.id);
 }
 /** open the page of the building that would bring somebody here */
@@ -315,7 +319,7 @@ function castleHeld(k) { const C = castleEl('view-castle').classList, b = castle
 /** the flight is over, whoever ended it */
 function castlePerch() { castleHeld(''); castleNameOff(); castleShelf(); if (castleView.on) renderCastleHud(); }
 /** every picture: the screen follows what the town is doing, whoever began or ended it */
-function castleDoguFrame(w) { const C = castleEl('view-castle').classList, glass = Boolean(w.walk && w.walk.glass); if (C.contains('has-tsutsu') !== glass) { castleHeld(glass ? 'tomegane' : w.hawk.on ? 'taka' : ''); castleShelf(); } if (w.hawk.on) castleSoar(w); castleNagameFrame(w); castleSeekIn(w); castleSaki(w); }
+function castleDoguFrame(w) { const C = castleEl('view-castle').classList, glass = Boolean(w.walk && w.walk.glass); if (C.contains('has-tsutsu') !== glass) { castleHeld(glass ? 'tomegane' : w.hawk.on ? 'taka' : ''); castleShelf(); } if (w.hawk.on) castleSoar(w); castleNagameFrame(w); castleSeekOn(w); castleSaki(w); }
 /** every frame of a flight: the name of what lies below */
 function castleSoar(w) { const V = castleView, now = performance.now(); if (now - (V.whereAt || 0) < 500) return; V.whereAt = now; const t = castleWhere(w.hawk.x, w.hawk.z, ensureCastleTownState()); if (!t || t === V.place) return; V.place = t; if (now - ((V.named ||= {})[t] ?? -1e9) > 9e4) castleName(t); }
 /** keys for what is carried; true when one was used */

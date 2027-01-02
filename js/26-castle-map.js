@@ -22,7 +22,7 @@ const castleMapSea = (w, x, z) => z > 780 && w.town.works.floor(x, z) < -.55;
 function castleLetGo() { const V = castleView, w = V.world; if (!w || !w.walk) return; if (w.play) w.curtain(); if (V.talk) castleTalkEnd(); if (w.room) { w.rooms.shut(); castleRoomTone(true); } if (w.walk.boat) w.sail.leave(w.walk, true); }
 /** a blink of the eyes, and you are standing there. to: a named place, a plot or [x, z, yaw] */
 async function castleJump(to, { name: as = '', dark = null, kago = false } = {}) {
-  const V = castleView, w = V.world, f = castleEl('castle-fade'); if (!w || V.fading || V.replay) return false; V.fading = true; f.classList.add('is-on'); const at0 = Array.isArray(to) ? to : null; if (at0 && castleMapSea(w, at0[0], at0[1])) kago = false; castlePlaySound(kago ? 'kago' : 'tobu'); const name = as || castleNameOf(to); castleName(name, true); await castleWait(kago ? 2700 : 230); let ok = false;
+  const V = castleView, w = V.world, f = castleEl('castle-fade'); if (!w || V.fading || V.replay) return false; V.fading = true; V.seek = null; f.classList.add('is-on'); const at0 = Array.isArray(to) ? to : null; if (at0 && castleMapSea(w, at0[0], at0[1])) kago = false; castlePlaySound(kago ? 'kago' : 'tobu'); const name = as || castleNameOf(to); castleName(name, true); await castleWait(kago ? 2700 : 230); let ok = false;
   try {
     castleMapClose(true); castleLetGo(); const at = Array.isArray(to) ? to : null, sea = at && castleMapSea(w, at[0], at[1]);
     if (sea) { ok = castleWalk('minato'); if (ok) { w.walk.dismount(); w.sail.put(at[0], at[1]); w.sail.board(w.walk); w.walk.yaw = w.walk.gy; } } else { ok = castleWalk(at ? [at[0], at[1]] : to, at ? at[2] : undefined); }

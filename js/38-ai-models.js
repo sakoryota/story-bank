@@ -7,6 +7,8 @@ const AI_MODELS = [
   { id: 'carbon', name: 'Carbon', paid: true, en: 'The strongest. Thinks hard before it answers', ja: 'いちばん賢い。答えるまでによく考える' },
   { id: 'neon', name: 'Neon', paid: true, en: 'Nearly as strong, and quicker', ja: 'Carbonに次ぐ賢さで、もう少し速い' },
   { id: 'helium', name: 'Helium', en: 'Clever and quick', ja: '賢さと速さの両立' },
+  { id: 'hydrogen', name: 'Hydrogen', en: 'A little lighter than Helium', ja: 'Heliumより少し軽い' },
+  { id: 'flash', name: '3.8 Flash', en: 'The best of the generation before', ja: 'ひとつ前の世代で、いちばん賢い' },
   { id: 'lite', name: 'Flash-Lite', en: 'The quickest, for light questions', ja: 'いちばん速い。軽い質問に' }
 ];
 const AI_BILLING = 'https://aistudio.google.com/billing';
@@ -76,15 +78,16 @@ function aiThoughtTitle(thought) {
 
 const aiSeconds = ms => { const s = Math.round(ms / 1000); return s < 60 ? aiSays(`${s}s`, `${s}秒`) : aiSays(`${Math.floor(s / 60)}m ${s % 60}s`, `${Math.floor(s / 60)}分${s % 60}秒`); };
 
-/** after so many ms one is told that nobody waits for ever: the server passes the question on (CHAT_WORD_MS in cloudflare/src/config.js) */
-const AI_LONG_MS = 7000;
-const aiLongLine = () => aiSays('If it takes too long, another model answers.', '返事が遅ければ、ほかのモデルが代わって答える');
+/** what one is told after so many ms: that nobody is waited for alone (CHAT_JOIN_MS in cloudflare/src/config.js), and then that it may last */
+const AI_LONG_MS = [7000, 20000];
+const aiLongLine = ms => ms > AI_LONG_MS[1] ? aiSays('It is crowded now. It can take more than a minute.', 'いまは混んでいる。1分を超えることもある') : ms > AI_LONG_MS[0] ? aiSays('If it is slow, others are asked too. Whoever speaks first answers.', '遅ければ、ほかのモデルにも聞く。先に話したほうが答える') : '';
 /** The line that stands in for the answer until its first word. Gives a handle: who(name), about(thought), stop() */
 function aiThinking(el) {
   const from = performance.now(), chosen = aiModelNow().name;
   el.innerHTML = '<p class="ai-wait"><span class="ai-wait-dot"></span><span class="ai-wait-who"></span><span class="ai-wait-secs" data-raw></span></p><p class="ai-wait-about"></p>';
   const [who, secs, about] = ['who', 'secs', 'about'].map(k => el.querySelector('.ai-wait-' + k));
-  const tick = () => { if (!secs.isConnected) { clearInterval(timer); return; } const ms = performance.now() - from; secs.textContent = aiSeconds(ms); if (ms > AI_LONG_MS && !about.textContent) about.textContent = aiLongLine(); };
+  let told = '';   // a title of its thoughts is worth more, and stays
+  const tick = () => { if (!secs.isConnected) { clearInterval(timer); return; } const ms = performance.now() - from; secs.textContent = aiSeconds(ms); if (about.textContent === told) about.textContent = told = aiLongLine(ms); };
   const timer = setInterval(tick, 1000);
   who.textContent = aiSays(`Asking ${chosen}`, `${chosen}に聞いている`); tick();
   return {

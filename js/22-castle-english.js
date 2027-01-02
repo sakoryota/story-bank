@@ -642,7 +642,8 @@ const CASTLE_PHRASES = `
 「{=0}」の採点は{#1}点 | “{=0}” scored {#1} points
 {=0}に聞いている | Asking {=0}
 {=0}が考えている | {=0} is thinking
-返事が遅ければ、ほかのモデルが代わって答える | If it takes too long, another model answers
+遅ければ、ほかのモデルにも聞く。先に話したほうが答える | If it is slow, others are asked too. Whoever speaks first answers
+いまは混んでいる。1分を超えることもある | It is crowded now. It can take more than a minute
 AIが混雑中。{#0}秒後にもう一度（{#1}回中{#2}回目） | The AI is busy. Trying again in {#0} s ({#2} of {#1})
 つながらない。{#0}秒後にもう一度（{#1}回中{#2}回目） | No connection. Trying again in {#0} s ({#2} of {#1})
 通し稽古（{#0}点） | Full rehearsal ({#0} points)

@@ -238,7 +238,8 @@ export class World {
   }
   zoomAt(f, px, py) { const g = this.g, d0 = g.dist, d1 = clamp(d0 * f, 20, 3800), p = f < 1 ? this.ground(px, py) : null; if (p && p.distanceTo(this.T) < d0 * 1.6) { const k = 1 - d1 / d0; g.x += (p.x - g.x) * k; g.z += (p.z - g.z) * k; } const cur = d => lerp(8.5, 34, smooth(Math.log(40), Math.log(2600), Math.log(d))); g.pitch = clamp(g.pitch + (cur(d1) - cur(d0)) * .8, 2.5, 80); g.dist = d1; g.lift = lerp(2.5, 14, smooth(60, 600, d1)); this.tie(g); }
   // ---------------------------------------------------------------- loop
-  start() { if (this.running) return; this.running = true; this.lastT = 0; this.ft = []; this.settle = 3; const f = t => { if (!this.running) return; this.raf = requestAnimationFrame(f); this.step(t); }; this.raf = requestAnimationFrame(f); }
+  /** One step for every picture. A step that fails is said once; when a whole second of them has failed nothing moves any more, and whoever plays would only see a town that stands still: `ill` tells the page, which draws the town anew */
+  start() { if (this.running) return; this.running = true; this.lastT = 0; this.ft = []; this.settle = 3; let bad = 0; const f = t => { if (!this.running) return; this.raf = requestAnimationFrame(f); try { this.step(t); bad = 0; } catch (e) { if (!bad++) console.error('castle step:', e); if (bad === 60) this.emit('ill', e); } }; this.raf = requestAnimationFrame(f); }
   stop() { this.running = false; cancelAnimationFrame(this.raf); this.keys.clear(); }
   /** how finely the picture is drawn. The canvas has as many points as the screen, so that nothing is stretched afterwards; the scene is drawn with as many as the machine can bear, and with more when one face fills it. No point of the canvas is ever made of less than a quarter of one that was drawn: a machine that has grown hot gets a smaller canvas */
   fit() {
