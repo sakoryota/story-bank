@@ -568,7 +568,7 @@ async function streamNeuralTtsRealtime(opts) {
   try {
     const wav = await fetchVoice({
       text: cleanText, voice: getTtsVoiceMeta(voiceId).id, model: TTS_BEST_MODEL, signal, tries,
-      onWait: (seconds, n, of) => { if (scriptTts.runId === runId) showToast(aiWaitLine(seconds, n, of)); },
+      onWait: (...w) => { if (scriptTts.runId === runId) showToast(aiWaitLine(...w)); },
       onSamples: (samples, sampleRate) => {
         if (scriptTts.runId !== runId) return;
         player ||= scriptPlayer(ctx, sampleRate, runId, { onFirstAudio, onProgress, onComplete });

@@ -640,6 +640,11 @@ const CASTLE_PHRASES = `
 通し稽古の受け答え | An answer in the rehearsal
 {#0}点の採点が届いた | The score is in: {#0} points
 「{=0}」の採点は{#1}点 | “{=0}” scored {#1} points
+{=0}に聞いている | Asking {=0}
+{=0}が考えている | {=0} is thinking
+返事が遅ければ、ほかのモデルが代わって答える | If it takes too long, another model answers
+AIが混雑中。{#0}秒後にもう一度（{#1}回中{#2}回目） | The AI is busy. Trying again in {#0} s ({#2} of {#1})
+つながらない。{#0}秒後にもう一度（{#1}回中{#2}回目） | No connection. Trying again in {#0} s ({#2} of {#1})
 通し稽古（{#0}点） | Full rehearsal ({#0} points)
 話の見直し | Story review
 原稿の手直し | Work on a script

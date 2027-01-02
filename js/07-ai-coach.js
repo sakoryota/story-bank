@@ -1258,7 +1258,7 @@ document.getElementById('ai-chat-form').addEventListener('submit', async (e) => 
         { role: 'user', parts: [{ text: chosenStoryNote(targetId) + userMessage }] }
       ]
     }, controller.signal, {
-      wait: (s, n, of) => { if (requestId === aiChatRequestId) status.textContent = aiWaitLine(s, n, of); },
+      wait: (...w) => { if (requestId === aiChatRequestId) status.textContent = aiWaitLine(...w); },
       model: name => { if (requestId === aiChatRequestId) status.textContent = ''; thinking.who(name); },
       thought: all => thinking.about(all),
       text: all => {
@@ -1650,7 +1650,7 @@ async function toggleAiChatVoiceInput() {
             audioBase64,
             mimeType: normalizeRecordedMime(blob.type || rec.mimeType || mime),
             langHint: langMeta.id
-        }, { signal: ctrl.signal, tries: 4, onWait: (s, n, of) => { if (status) status.textContent = aiWaitLine(s, n, of); } });
+        }, { signal: ctrl.signal, tries: 4, onWait: (...w) => { if (status) status.textContent = aiWaitLine(...w); } });
         if (aiChatMic.sessionId !== mySession) return;
         const data = await res.json().catch(() => null);
         if (!res.ok || !data || !data.text) throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));

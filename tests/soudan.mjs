@@ -117,8 +117,15 @@ async function waiting() {
   const n = street(); assert(!n.X.holdAnswer(), 'Nobody is speaking'); assert(!n.X.soudanPause()); return 'An answer waits while a line is mended, and goes on from there';
 }
 
+/** while one waits: in the language of the place, without long thoughts, and never without knowing what comes next */
+async function hurry() {
+  const r = desk(() => answer(200, { text: '@@see\nok' })), { X, S, bodies } = r; X.soudanOpen({ story: S.stories[1].id, path: 'script.open', at: 0 }); r.press('ask'); await until(() => bodies.length === 1, 'the line is asked about'); await until(() => !r.now().busy, 'and answered'); r.press('survey'); await until(() => bodies.length === 2, 'the whole story is asked about'); assert(bodies.every(b => b.quick === true && b.stream === true), 'Somebody waits at this desk, so nobody thinks for minutes'); X.soudanClose(true);
+  S.langMode = 'en'; assert.equal(X.aiLongLine(), 'If it takes too long, another model answers.'); r.live(6); S.view = 'castle'; X.castleView.on = true; try { for (const [lang, ja] of [['ja', true], ['both', true], ['en', false]]) { S.castleTown.lang = lang; for (const t of [X.aiLongLine(), X.aiWaitLine(5, 2, 4), X.aiWaitLine(5, 2, 4, true)]) { assert.equal(JA.test(t), ja, `The town speaks ${lang}, and the desk says “${t}”`); if (ja) assert(X.castleEn(t) && !JA.test(X.castleEn(t)), `Nobody can read “${t}” in English`); } } } finally { X.castleView.on = false; }
+  return 'Whoever waits at the desk is not kept long, and is told so in the language of the place';
+}
+
 export default async function soudan() {
-  const T = tally(); await T.check('The words of the desk', words); await T.check('Reading an answer', reading); await T.check('Exchanging a line', exchanging); await T.check('Asking', asking); await T.check('One’s own words', keeping); await T.check('An answer that waits', waiting);
+  const T = tally(); await T.check('The words of the desk', words); await T.check('Reading an answer', reading); await T.check('Exchanging a line', exchanging); await T.check('Asking', asking); await T.check('Waiting for an answer', hurry); await T.check('One’s own words', keeping); await T.check('An answer that waits', waiting);
   return T.bad;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const bad = await soudan(); process.exit(bad.length ? 1 : 0); }

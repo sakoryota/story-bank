@@ -5,19 +5,23 @@ export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 
 export const GEMINI_BUSY = new Set([429, 500, 503, 504]);
 export const MIN_TRY_MS = 6000;
 
-// Who can answer in the coach's chat, the strongest first. The page offers the first four by their id (AI_MODELS in js/38-ai-models.js).
-// A model thinks at `plain`, or at `deep` when that is asked for. When it cannot answer, the next in the list does: never one that costs more.
+// Who can answer in the coach's chat and at the writing desk, the strongest first. The page offers the first four by their id (AI_MODELS in js/38-ai-models.js).
+// How hard a model thinks belongs to the question: `quick` when one line is mended and somebody waits for it, `plain` for the coach, `deep` when that was asked for.
+// At `high` Helium thinks for one to one and a half minutes before its first word (59 and 96 s, measured), so that is for `deep` alone.
+// When a model cannot answer, the next in the list does: never one that costs more.
 export const CHAT_MODELS = [
-  { id: 'carbon', name: 'Gemini Carbon', model: 'gemini-4-carbon', plain: 'medium', deep: 'high' },
-  { id: 'neon', name: 'Gemini Neon', model: 'gemini-4-neon', plain: 'high', deep: 'xhigh' },
-  { id: 'helium', name: 'Gemini Helium', model: 'gemini-helium', plain: 'high', deep: 'xhigh' },
-  { id: 'lite', name: 'Gemini 3.5 Flash-Lite', model: 'gemini-3.5-flash-lite', plain: 'minimal', deep: 'high' },
-  { id: '', name: 'Gemini 3.1 Flash-Lite', model: 'gemini-3.1-flash-lite', plain: 'minimal', deep: 'high' }
+  { id: 'carbon', name: 'Gemini Carbon', model: 'gemini-4-carbon', quick: 'low', plain: 'medium', deep: 'high' },
+  { id: 'neon', name: 'Gemini Neon', model: 'gemini-4-neon', quick: 'low', plain: 'medium', deep: 'high' },
+  { id: 'helium', name: 'Gemini Helium', model: 'gemini-helium', quick: 'minimal', plain: 'medium', deep: 'high' },
+  { id: 'lite', name: 'Gemini 3.5 Flash-Lite', model: 'gemini-3.5-flash-lite', quick: 'minimal', plain: 'minimal', deep: 'high' },
+  { id: '', name: 'Gemini 3.1 Flash-Lite', model: 'gemini-3.1-flash-lite', quick: 'minimal', plain: 'minimal', deep: 'high' }
 ];
 // Thinking counts as writing, so there is room for both.
-export const CHAT_TOKENS = { plain: 32768, deep: 65536 };
-// How long a model may stay silent before the next one is asked. Once it has begun it may take as long as it needs.
-export const CHAT_SILENCE_MS = { first: 120000, next: 40000 };
+export const CHAT_TOKENS = { quick: 32768, plain: 32768, deep: 65536 };
+// How long a model has for its first word before the next one is asked. Thoughts are not words: nobody can use them.
+export const CHAT_WORD_MS = { quick: 5000, plain: 25000, deep: 180000 };
+// Once it has begun it may take as long as it needs, but not fall silent in the middle.
+export const CHAT_STILL_MS = 30000;
 // A sign of life while a model thinks: a browser hangs up on silence, and it is only by writing that we notice somebody has left and stop paying for the answer.
 export const CHAT_BEAT_MS = 4000;
 

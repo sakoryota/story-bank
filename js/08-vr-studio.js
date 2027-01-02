@@ -1719,9 +1719,9 @@ function finishMockRecording() {
 }
 
 /** the line under the interviewer's name while the AI is busy */
-function sayMockWait(seconds, n, tries) {
+function sayMockWait(...wait) {
   const el = document.getElementById('vr-state-text');
-  if (el) el.textContent = aiWaitLine(seconds, n, tries);
+  if (el) el.textContent = aiWaitLine(...wait);
 }
 
 /** the turn could not be sent: keep what was said, and offer to send the same answer once more */

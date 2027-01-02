@@ -343,8 +343,8 @@ async function soudanAsk(say = '', survey = false) {
   const wait = soudanEl('soudan').querySelector('.sd-wait'), status = soudanEl('soudan').querySelector('.sd-status'), thinking = aiThinking(wait), wanted = aiModelNow().name; let took = 0;
   const hear = all => { if (!alive()) return; took ||= thinking.stop(); D.read = soudanRead(all); soudanReply(); };
   try {
-    const r = await (window.SB_DEMO ? demoEditor(survey ? 'survey' : D.path + '#' + (D.at + 1), hear) : askCoach({ systemInstruction: { parts: [{ text: craft }] }, contents: turns.map(t => ({ role: t.role, parts: [{ text: t.text }] })) }, ctrl.signal, {
-      wait: (s, n, of) => { if (alive()) status.textContent = aiWaitLine(s, n, of); }, model: name => { if (alive()) status.textContent = ''; thinking.who(name); }, thought: t => thinking.about(t), text: hear
+    const r = await (window.SB_DEMO ? demoEditor(survey ? 'survey' : D.path + '#' + (D.at + 1), hear) : askCoach({ quick: true, systemInstruction: { parts: [{ text: craft }] }, contents: turns.map(t => ({ role: t.role, parts: [{ text: t.text }] })) }, ctrl.signal, {
+      wait: (...w) => { if (alive()) status.textContent = aiWaitLine(...w); }, model: name => { if (alive()) status.textContent = ''; thinking.who(name); }, thought: t => { if (!soudanJa()) thinking.about(t); /* they think in English */ }, text: hear
     })); if (!alive()) return; if (!r.text.trim()) throw new Error(r.error || aiSays('The answer was empty.', '返事が空だった。'));
     D.cut = Boolean(r.cut); D.read = soudanRead(r.text, D.cut); D.by = aiByline(r, wanted, took);
     if (survey) { const known = new Map(soudanParts(D.id).map(p => [p.path, soudanLines(p.text).length])); D.said = D.read.see; D.marks = D.read.spots.filter(s => known.get(s.path) > s.at).slice(0, 3); D.read = null; D.by = null; if (D.marks.length) D.sheet = soudanPart(D.id, D.marks[0].path).sheet; D.side = 'paper'; } else D.turns = [...turns, { role: 'model', text: r.text }];

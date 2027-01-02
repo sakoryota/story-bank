@@ -1,4 +1,4 @@
-const CACHE_NAME = 'story-bank-pwa-v33';
+const CACHE_NAME = 'story-bank-pwa-v34';
 // The castle town's models, textures and sound are large and change rarely: fetched when that view opens, then served from here.
 // Each is asked for by an address that says what it holds (js/36-castle-files.js), so this cache outlives a release and still never mixes two of them.
 const CASTLE_CACHE = 'story-bank-castle-3';

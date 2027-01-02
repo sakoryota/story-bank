@@ -34,13 +34,13 @@ async function aiErrorOf(res) {
 }
 
 /** Ask the AI worker, and while it is busy wait and ask again. Gives the last answer, good or bad.
- *  each: ms that one try may take. onWait(seconds, next try, tries) lets a screen say what is going on. */
+ *  each: ms that one try may take. onWait(seconds, next try, tries, lost) lets a screen say what is going on; lost: nobody answered at all. */
 async function askAi(path, body, { signal, tries = 3, each = 45000, onWait } = {}) {
   if (window.SB_DEMO) return demoRefusal();
   const text = JSON.stringify(body);
   for (let n = 1; ; n++) {
     const ctrl = new AbortController(), stop = () => ctrl.abort();
-    let late = false, why = '';
+    let late = false, why = '', lost = false;
     if (signal) {
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
       signal.addEventListener('abort', stop, { once: true });
@@ -54,19 +54,21 @@ async function askAi(path, body, { signal, tries = 3, each = 45000, onWait } = {
       why = (error && error.message) || '';
     } catch (err) {
       if (signal && signal.aborted) throw err;
-      if (n >= tries) throw late ? new Error(aiSays('The AI did not answer in time.', 'AIからの返事が、時間内に届かなかった。')) : err;
+      if (n >= tries) throw new Error(late ? aiSays('The AI did not answer in time.', 'AIからの返事が、時間内に届かなかった。') : aiSays('There is no connection to the AI. Check the network and ask again.', 'AIにつながらない。通信を確かめて、もう一度。'));
+      lost = true;
     } finally {
       clearTimeout(timer);
     }
     const seconds = aiWaitSeconds(n, why);
-    if (onWait) onWait(Math.ceil(seconds), n + 1, tries);
+    if (onWait) onWait(Math.ceil(seconds), n + 1, tries, lost);
     await aiSleep(seconds, signal);
   }
 }
 
-const aiSays = (en, ja) => state.langMode === 'en' ? en : ja;
+/** in the language of the place one is in: the town has a choice of its own */
+const aiSays = (en, ja) => (state.view === 'castle' && typeof castleView !== 'undefined' && castleView.on ? castleLang() : state.langMode) === 'en' ? en : ja;
 /** one line for any screen that waits on the AI */
-const aiWaitLine = (seconds, n, tries) => aiSays(`The AI is busy. Trying again in ${seconds}s (${n} of ${tries})…`, `AIが混雑中。${seconds}秒後にもう一度（${tries}回中${n}回目）`);
+const aiWaitLine = (seconds, n, tries, lost = false) => lost ? aiSays(`No connection. Trying again in ${seconds}s (${n} of ${tries})…`, `つながらない。${seconds}秒後にもう一度（${tries}回中${n}回目）`) : aiSays(`The AI is busy. Trying again in ${seconds}s (${n} of ${tries})…`, `AIが混雑中。${seconds}秒後にもう一度（${tries}回中${n}回目）`);
 
 // ==================== ANSWERS WAITING FOR A SCORE ====================
 /** list: oldest first. A take is { id, ts, key, mode, storyId, targetLp, question, durationSec, mimeType, blob, audioUrl, tries, dueAt, scoring, kept } */

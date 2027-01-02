@@ -1,6 +1,6 @@
-// Do the words fit? Every page of the town, everything that can be asked of anybody in it, every question about a story, the telling and all that can come of it, the meeting, and the seven roads, in three languages and on six sizes of screen. It names letters that are cut, that lie on other letters or stand out of their button, words that go on in the next line, and buttons that lie on each other. Nothing is drawn of the town, so it needs no graphics card. One size in one language takes about 45 seconds.
+// Do the words fit? Every page of the town, everything that can be asked of anybody in it, every question about a story, the telling and all that can come of it, the meeting, the writing desk, and the seven roads, in three languages and on six sizes of screen. It names letters that are cut, that lie on other letters or stand out of their button, words that go on in the next line, and buttons that lie on each other. Nothing is drawn of the town, so it needs no graphics card. One size in one language takes about 45 seconds.
 //   node tools/castle/fits.mjs [1440x820,390x844] [ja,both,en] [town]
-// PAGE=toi looks at one kind of page only: sky new walk place michi:mikoshi cho:mikoshi play herald talk guest toi kata yo kai tabi, or a tab such as fushin/kinds.
+// PAGE=toi looks at one kind of page only: sky new walk place michi:mikoshi cho:mikoshi desk play herald talk guest toi kata yo kai tabi, or a tab such as fushin/kinds.
 // SHOT=file.jpg PAGE='kata score 2' keeps a picture of one page, by the name it is listed under (the first size and language).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -87,6 +87,18 @@ async function pages(only, stay, out, been) {
         V.world = { keys: new Set(), canvas: { focus() {} } }; castleMichiCho(true); if (await see('cho:' + k, castleEl('castle-mc-cho'))) return out; castleMichiCho(false); V.world = real;
       }
       V.michi = null; ct.michi = {}; ct.tachi = was; root.classList.remove('has-michi'); act.hidden = true; for (const id of ['castle-mc', 'castle-mc-kake', 'castle-mc-e']) castleEl(id).hidden = true;
+    }
+    /* the writing desk, called in the middle of a telling on a journey: the signs of the road are all up when it opens */
+    if (!only || /^desk/.test(only)) {
+      const k = Object.keys(CASTLE_YOKAI).find(k => castleYoStory(ct, k)), desk = castleEl('soudan'), part = { story: 'D6', path: 'script.open', at: 0 }, lay = async (name, more, then) => { Object.assign(soudan, { busy: false, read: null, by: null, error: '', done: null, steps: [], own: null, side: 'desk' }, more); soudanDraw(); if (then) then(); await nap(0); await nap(0); const page = 'desk ' + name; if (only === 'desk') { for (const f of faults(root)) out.push([page, ...f]); return false; } return see(page, root); };
+      root.classList.add('has-michi', 'has-walk'); castleMichiUp('町へ帰る'); Object.assign(castleMichiVow(ct, k, castleYoStory(ct, k)), { at: 4, got: 11, kit: { meshi: 2, mamori: 1 }, arts: 1 }); V.michi = { k }; castleMichiHud(true); await nap(0); castleMichiTall();
+      for (const back of [{ path: part.path, at: 0, go() {} }, null]) {
+        if (!soudanOpen({ ...part, back })) { out.push(['desk', 'error', '', 'it does not open']); break; } const tongue = soudanJa() ? '' : ' en', ways = soudanRead(DEMO_EDITOR['D6 script.open#1' + tongue]), by = why => aiByline({ by: 'lite', model: 'Gemini 3.5 Flash-Lite', why, thought: '', tokens: null }, 'Helium', 16400);
+        if (await lay('line') || await lay('wait', { busy: 'line' }, () => { aiThinking(desk.querySelector('.sd-wait')).who('Gemini 3.5 Flash-Lite'); desk.querySelector('.ai-wait-about').textContent = aiLongLine(); desk.querySelector('.sd-status').textContent = aiWaitLine(34, 2, 4, !back); })) return out;
+        if (await lay('ways', { read: ways, by: by('slow') }) || await lay('cut', { read: ways, by: by('busy'), cut: true }) || await lay('none', { error: aiSays('There is no connection to the AI. Check the network and ask again.', 'AIにつながらない。通信を確かめて、もう一度。') })) return out;
+        const step = { path: part.path, at: 0, n: 1, was: '', now: '', gold: 1234 }; if (await lay('own', { own: soudan.hand }) || await lay('done', { done: step, steps: [step], marks: [{ path: 'script.action', at: 0, why: '' }] }) || await lay('sheet', { side: 'paper' })) return out; soudanClose(true);
+      }
+      V.michi = null; ct.michi = {}; root.classList.remove('has-michi'); for (const id of ['castle-mc', 'castle-mc-kake', 'castle-mc-e']) castleEl(id).hidden = true;
     }
     /* the plays, and the messenger on his horse */
     root.classList.add('is-story', 'has-play'); await line('play', 'low', L(/^play\.(?!cast|shout)/).map(([k, t]) => [k, t, castleLines('play.cast')[0]])); await line('play', '', L(/^play\.shout/)); root.classList.remove('has-play', 'has-walk'); castleEl('castle-walk').hidden = true; root.classList.add('is-herald'); await line('herald', '', [['', '吉報の早馬', '「三つのチームを一つの目標にまとめた話」　自己ベスト 62 → 74']]); root.classList.remove('is-story', 'is-herald'); root.classList.add('has-walk');

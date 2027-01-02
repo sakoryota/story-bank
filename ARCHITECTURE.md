@@ -61,7 +61,7 @@
 | `cloudflare/src/schemas.js` | Gemini JSON response schemas + defensive normalizers (`normalizeEvaluation`, `normalizeMockTurn`, `normalizeMockDebrief`, `normalizeHealthAudit`). |
 | `cloudflare/src/routes/sync.js` | Zero-Knowledge E2E Sync (`GET`/`PUT`/`DELETE /sync`, CAS `409`, constant-time `SHA-256(X-Sync-Auth)`, `Cache-Control: no-store`). |
 | `cloudflare/src/routes/tts.js` | Neural TTS (`/tts-stream` raw PCM SSE pipe & `/tts` WAV fallback). |
-| `cloudflare/src/routes/ai.js` | AI endpoints (`/chat` incl. SSE: `{model, by, why}`, then `{thought}` and `{delta}`, then `{tokens}`; a failure comes as `{error, retryable}` inside the stream; `/transcribe`, `/evaluate-speech`, `/mock-interview`, `/health-audit`). An error carries `retryable`: whether the page may ask again by itself. |
+| `cloudflare/src/routes/ai.js` | AI endpoints (`/chat` incl. SSE: `{model, by, why}`, then `{thought}` and `{delta}`, then `{tokens}`; a failure comes as `{error, retryable}` inside the stream; `/transcribe`, `/evaluate-speech`, `/mock-interview`, `/health-audit`). An error carries `retryable`: whether the page may ask again by itself. `/chat` takes `quick` (somebody waits at the story desk), nothing (the coach) or `deep`: how hard the model thinks, and how long it may take for its first word before the next model is asked (`CHAT_WORD_MS` in config.js; thoughts are not words). Gemini Helium on the free tier was measured on 2027-01-01 at 38 s and at over 60 s before its first word without any thinking, so nobody is ever waited for without an end. |
 
 ---
 

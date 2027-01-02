@@ -6,7 +6,8 @@ import {
   MIN_TRY_MS,
   CHAT_MODELS,
   CHAT_TOKENS,
-  CHAT_SILENCE_MS,
+  CHAT_WORD_MS,
+  CHAT_STILL_MS,
   CHAT_BEAT_MS,
   MAX_TEXT_CHARS,
   MAX_MESSAGES,
@@ -478,24 +479,35 @@ function whyNot(status, said) {
   return status >= 500 ? 'busy' : 'refused';
 }
 
-/** Ask one after another until somebody begins to answer: { res, who, why }, why being the reason it is not the first. When nobody does: { said, retryable } */
-async function firstToSpeak(list, bodyFor, env, stop, why) {
+const tooLate = () => Object.assign(new Error('late'), { late: true });
+/** What a promise gives, or an error with `late` when it has not come within so many ms */
+function within(promise, ms) {
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(tooLate()), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+const TOO_LATE = 'Gemini API timed out. Please retry.';
+
+/** Ask one after another until somebody takes the question: { res, who, why, until }, why being the reason it is not the first, until when its first word is due. When nobody does: { said, retryable } */
+async function firstToSpeak(list, bodyFor, env, stop, why, patience) {
   let told = null;
   for (const who of list) {
+    const until = Date.now() + patience;
     const late = new AbortController();
-    const timer = setTimeout(() => late.abort(), why ? CHAT_SILENCE_MS.next : CHAT_SILENCE_MS.first);
+    const timer = setTimeout(() => late.abort(), patience);
     let not = 'busy';
     let said = '';
     try {
       const res = await postGemini(who.model, 'streamGenerateContent?alt=sse', JSON.stringify(bodyFor(who)), env, AbortSignal.any([stop.signal, late.signal]));
-      if (res.ok && res.body) return { res, who, why };
+      if (res.ok && res.body) return { res, who, why, until };
       const text = await res.text();
       not = whyNot(res.status, text);
       try { said = JSON.parse(text).error.message; } catch (e) { said = `Gemini API returned HTTP ${res.status}.`; }
     } catch (error) {
       if (stop.signal.aborted) throw error;
       if (late.signal.aborted) not = 'slow';
-      said = late.signal.aborted ? 'Gemini API timed out. Please retry.' : 'Could not connect to Gemini API.';
+      said = late.signal.aborted ? TOO_LATE : 'Could not connect to Gemini API.';
     } finally {
       clearTimeout(timer);
     }
@@ -507,13 +519,16 @@ async function firstToSpeak(list, bodyFor, env, stop, why) {
   return told;
 }
 
-async function* dataLines(body) {
+/** patience(): how many ms the next piece may take */
+async function* dataLines(body, patience) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let rest = '';
   try {
     for (;;) {
-      const { value, done } = await reader.read();
+      const left = patience();
+      if (left <= 0) throw tooLate(); // whoever goes on thinking has something new to say at any time, and is late all the same
+      const { value, done } = await within(reader.read(), left);
       const lines = (rest + (done ? decoder.decode() : decoder.decode(value, { stream: true }))).split(/\r?\n/);
       rest = done ? '' : lines.pop();
       for (const line of lines) if (line.startsWith('data:')) yield line.slice(5).trim();
@@ -525,26 +540,26 @@ async function* dataLines(body) {
 }
 
 /** The answer while it is written. The page hears who answers, what they are thinking about, the words, and what it took; and something every few seconds, because a browser hangs up on silence */
-function streamChat(list, bodyFor, env, corsHeaders) {
+function streamChat(list, bodyFor, env, corsHeaders, patience) {
   const stop = new AbortController();
   const encoder = new TextEncoder();
   let out;
   const write = text => { if (!stop.signal.aborted) out.enqueue(encoder.encode(text)); };
   const tell = event => write(`data: ${JSON.stringify(event)}\n\n`);
 
-  /** What one of them says, word by word. Who breaks off before the first word has said nothing yet: then the reason comes back, and the next one is asked */
-  const pass = async ({ res, who, why }) => {
+  /** What one of them says, word by word. Who breaks off before the first word, or only thinks until it is too late, has said nothing yet: then the reason comes back, and the next one is asked */
+  const pass = async ({ res, who, why, until }) => {
     tell({ model: who.name, by: who.id, why });
-    const cut = { said: 'Stream interrupted. Please retry.', retryable: true };
+    const cut = { said: 'Stream interrupted. Please retry.', retryable: true, why: 'busy' };
     let begun = false;
     let end = '';
     let took = null;
     try {
-      for await (const line of dataLines(res.body)) {
+      for await (const line of dataLines(res.body, () => begun ? CHAT_STILL_MS : until - Date.now())) {
         let chunk;
         try { chunk = JSON.parse(line); } catch (e) { continue; }
         if (chunk.error) {
-          const broke = { said: chunk.error.message || cut.said, retryable: GEMINI_BUSY.has(chunk.error.code) };
+          const broke = { ...cut, said: chunk.error.message || cut.said, retryable: GEMINI_BUSY.has(chunk.error.code) };
           return broke.retryable && !begun ? broke : tell({ error: broke.said, retryable: broke.retryable });
         }
         if (chunk.promptFeedback?.blockReason) return tell({ error: `Gemini blocked the prompt (${chunk.promptFeedback.blockReason}).`, retryable: false });
@@ -559,7 +574,7 @@ function streamChat(list, bodyFor, env, corsHeaders) {
       }
     } catch (error) {
       if (begun || stop.signal.aborted) throw error;
-      return cut;
+      return error.late ? { said: TOO_LATE, retryable: true, why: 'slow' } : cut;
     }
     if (!begun && !end) return cut;
     if (['MAX_TOKENS', 'SAFETY', 'RECITATION'].includes(end)) tell({ finishReason: end });
@@ -571,12 +586,12 @@ function streamChat(list, bodyFor, env, corsHeaders) {
     let why = '';
     let told = null;
     while (rest.length) {
-      const first = await firstToSpeak(rest, bodyFor, env, stop, why);
+      const first = await firstToSpeak(rest, bodyFor, env, stop, why, patience);
       if (!first.res) { told ||= first; break; }
       const broke = await pass(first);
       if (!broke) return;
       told ||= broke;
-      why = first.why || 'busy';
+      why = first.why || broke.why;
       rest = rest.slice(rest.indexOf(first.who) + 1);
     }
     tell({ error: told.said, retryable: told.retryable });
@@ -639,12 +654,12 @@ export async function handleChat(payload, env, corsHeaders) {
   if (payload.stream === true) {
     // A page from before the models could be chosen names none, and is answered as it always was
     const at = CHAT_MODELS.findIndex(m => m.id && m.id === payload.model);
-    const how = payload.deep === true ? 'deep' : 'plain';
-    if (at < 0) return streamChat(GEMINI_MODELS.map(model => ({ id: '', name: model, model })), () => bodyWith({}), env, corsHeaders);
+    const how = payload.quick === true ? 'quick' : payload.deep === true ? 'deep' : 'plain';
+    if (at < 0) return streamChat(GEMINI_MODELS.map(model => ({ id: '', name: model, model })), () => bodyWith({}), env, corsHeaders, CHAT_WORD_MS.plain);
     return streamChat(CHAT_MODELS.slice(at), who => bodyWith({
       maxOutputTokens: CHAT_TOKENS[how],
       thinkingConfig: { includeThoughts: true, thinkingLevel: who[how] }
-    }), env, corsHeaders);
+    }), env, corsHeaders, CHAT_WORD_MS[how]);
   }
 
   const geminiRequestBody = bodyWith({});

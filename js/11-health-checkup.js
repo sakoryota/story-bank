@@ -513,7 +513,7 @@ async function runAiHealthCheckup() {
     const res = await askAi('/health-audit', {
         langMode: state.langMode,
         stories: projectedStories
-    }, { signal: ctrl.signal, tries: 5, each: 60000, onWait: (s, n, of) => { if (statusEl) statusEl.textContent = aiWaitLine(s, n, of); } });
+    }, { signal: ctrl.signal, tries: 5, each: 60000, onWait: (...w) => { if (statusEl) statusEl.textContent = aiWaitLine(...w); } });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));

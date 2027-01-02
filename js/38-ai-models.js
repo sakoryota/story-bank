@@ -17,9 +17,17 @@ const aiModelOf = saved => saved && AI_MODELS.some(m => m.id === saved.aiModel) 
 const aiModelNow = () => AI_MODELS.find(m => m.id === aiModelOf(state));
 
 // ==================== ASKING ====================
+/** The server gives a sign of life every four seconds (CHAT_BEAT_MS in cloudflare/src/config.js). When five of them are missing the line is dead, and nobody would ever say so */
+const AI_HUSH_MS = 20000;
+/** the next piece of an answer. Gives null when the line is dead; who presses Stop is no dead line */
+async function aiPiece(reader) {
+  let timer; const hush = new Promise(done => { timer = setTimeout(() => done(null), AI_HUSH_MS); });
+  try { const got = await Promise.race([reader.read(), hush]); if (!got) reader.cancel().catch(() => {}); return got; } catch (e) { if (e.name === 'AbortError') throw e; return null; } finally { clearTimeout(timer); }
+}
+
 /** Read one answer while it is written. on.model(name), on.thought(all of it so far), on.text(all of it so far). `by` stays null when the server is one from before the models could be chosen */
 async function readCoach(res, on) {
-  const r = { text: '', thought: '', by: null, model: '', why: '', end: '', error: '', retryable: false, tokens: null, cut: false }; let whole = false;   // cut: it broke off, for whatever reason
+  const r = { text: '', thought: '', by: null, model: '', why: '', end: '', error: '', retryable: false, lost: false, tokens: null, cut: false }; let whole = false;   // cut: it broke off, for whatever reason; lost: because the line went dead
   if (!/text\/event-stream/i.test(res.headers.get('Content-Type') || '') || !res.body) {
     const raw = await res.text();
     try { r.text = JSON.parse(raw).text || ''; } catch (e) { r.text = raw; }
@@ -27,7 +35,8 @@ async function readCoach(res, on) {
   }
   const reader = res.body.getReader(), decoder = new TextDecoder();
   for (let rest = '', over = false; !over;) {
-    const { value, done } = await reader.read();
+    const got = await aiPiece(reader); if (!got) { r.error = aiSays('The connection broke off.', '通信が途切れた。'); r.retryable = r.lost = true; break; }
+    const { value, done } = got;
     const lines = (rest + (done ? decoder.decode() : decoder.decode(value, { stream: true }))).split(/\r?\n/);
     over = done; rest = done ? '' : lines.pop();
     for (const line of lines) {
@@ -45,15 +54,15 @@ async function readCoach(res, on) {
   r.cut = !whole || Boolean(r.error) || Boolean(r.end); return r;
 }
 
-/** Ask the coach with the model that is chosen. While everybody is busy it asks again; an answer that has begun is never asked for twice */
+/** Ask the coach with the model that is chosen. body.quick: somebody waits for one line, so the model is not to think long. While everybody is busy it asks again; an answer that has begun is never asked for twice */
 async function askCoach(body, signal, on) {
   for (let n = 1, tries = 3; ; n++) {
-    const res = await askAi('/chat', { ...body, plainText: true, stream: true, model: state.aiModel, deep: state.aiDeep }, { signal, tries: 4, each: 60000, onWait: on.wait });
+    const res = await askAi('/chat', { ...body, plainText: true, stream: true, model: state.aiModel, deep: state.aiDeep }, { signal, tries: 4, each: 20000, onWait: on.wait });
     if (!res.ok) { const error = await aiErrorOf(res); throw new Error((error && error.message) || 'HTTP ' + res.status); }
     const r = await readCoach(res, on);
     if (r.text.trim() || !r.retryable || n >= tries) return r;
     const seconds = aiWaitSeconds(n, r.error);
-    on.wait(Math.ceil(seconds), n + 1, tries);
+    on.wait(Math.ceil(seconds), n + 1, tries, r.lost);
     await aiSleep(seconds, signal);
   }
 }
@@ -67,17 +76,20 @@ function aiThoughtTitle(thought) {
 
 const aiSeconds = ms => { const s = Math.round(ms / 1000); return s < 60 ? aiSays(`${s}s`, `${s}秒`) : aiSays(`${Math.floor(s / 60)}m ${s % 60}s`, `${Math.floor(s / 60)}分${s % 60}秒`); };
 
+/** after so many ms one is told that nobody waits for ever: the server passes the question on (CHAT_WORD_MS in cloudflare/src/config.js) */
+const AI_LONG_MS = 7000;
+const aiLongLine = () => aiSays('If it takes too long, another model answers.', '返事が遅ければ、ほかのモデルが代わって答える');
 /** The line that stands in for the answer until its first word. Gives a handle: who(name), about(thought), stop() */
 function aiThinking(el) {
   const from = performance.now(), chosen = aiModelNow().name;
-  el.innerHTML = '<p class="ai-wait"><span class="ai-wait-dot"></span><span class="ai-wait-who"></span><span class="ai-wait-secs"></span></p><p class="ai-wait-about"></p>';
+  el.innerHTML = '<p class="ai-wait"><span class="ai-wait-dot"></span><span class="ai-wait-who"></span><span class="ai-wait-secs" data-raw></span></p><p class="ai-wait-about"></p>';
   const [who, secs, about] = ['who', 'secs', 'about'].map(k => el.querySelector('.ai-wait-' + k));
-  const tick = () => { if (secs.isConnected) secs.textContent = aiSeconds(performance.now() - from); else clearInterval(timer); };
+  const tick = () => { if (!secs.isConnected) { clearInterval(timer); return; } const ms = performance.now() - from; secs.textContent = aiSeconds(ms); if (ms > AI_LONG_MS && !about.textContent) about.textContent = aiLongLine(); };
   const timer = setInterval(tick, 1000);
   who.textContent = aiSays(`Asking ${chosen}`, `${chosen}に聞いている`); tick();
   return {
     who(name) { who.textContent = aiSays(`${name} is thinking`, `${name}が考えている`); },
-    about(thought) { about.textContent = aiThoughtTitle(thought); },
+    about(thought) { const t = aiThoughtTitle(thought); if (t) about.textContent = t; },
     stop() { clearInterval(timer); return performance.now() - from; }
   };
 }
