@@ -6,17 +6,17 @@
 // ==================== THE MUSIC ====================
 /** every piece is a file in assets/castle/sound/kyoku/. old: a tune that was there before us. from: where it begins under the picture scroll, in seconds */
 const CASTLE_SCORES = {
-  emaki: { ja: '城下絵巻', from: 85.5 }, asa: { ja: '朝の庭' }, hiru: { ja: '町づくり' }, ichi: { ja: '市のにぎわい' }, sato: { ja: '里の風' }, yu: { ja: '夕映え' }, yoru: { ja: '月の庭' }, minato: { ja: '船出' }, shiro: { ja: '天守' }, nanban: { ja: '南蛮の風' },
+  emaki: { ja: '城下絵巻', from: 85.5 }, asa: { ja: '朝の庭' }, ichi: { ja: '市のにぎわい' }, sato: { ja: '里の風' }, yu: { ja: '夕映え' }, yoru: { ja: '月の庭' }, minato: { ja: '船出' }, nanban: { ja: '南蛮の風' },
   tojin: { ja: '茉莉花', old: 1 }, korai: { ja: 'アリラン', old: 1 }, haru: { ja: 'さくらさくら', old: 1 }, natsu: { ja: 'お江戸日本橋', old: 1 }, aki: { ja: 'うさぎ', old: 1 }, fuyu: { ja: '雪あかり' }, komori: { ja: '江戸子守唄', old: 1 },
-  tsuchi: { ja: '槌の音' }, kawakaze: { ja: '川風' }, tabiji: { ja: '旅路' }, yomichi: { ja: '夜道' }, takibi: { ja: '火のそば' }, chaya: { ja: '峠の茶屋' }, miya: { ja: '言霊の宮' }
+  hanagasumi: { ja: '花霞' }, oji: { ja: '大路' }, yoimachi: { ja: '宵の町' }, honmaru: { ja: '本丸' }, shioji: { ja: '潮路' }, nohara: { ja: '野を行く' }, yamaji: { ja: '山路' }, yoji: { ja: '夜をゆく' }, takibi: { ja: '火のそば' }, chanoka: { ja: '茶の香' }, miya: { ja: '言霊の宮' }
 };
 /** what each place and hour has on its stand. '*' is the tune of the season, '~' whatever the hour would play. The day grows with the town: a list for each castleGrowLevel, from fields to a full market */
 const CASTLE_PROGRAM = {
-  asa: ['asa', '*', 'kawakaze'], hiru: [['sato', '*', 'kawakaze', 'hiru'], ['hiru', 'kawakaze', '*', 'tsuchi', 'sato'], ['hiru', 'tsuchi', '*', 'ichi', 'kawakaze', 'emaki'], ['ichi', 'kawakaze', '*', 'tsuchi', 'hiru', 'emaki']], yu: ['yu', '*'], yoru: ['yoru', 'komori', '*'],
-  sato: ['sato', '~'], minato: ['minato', '~'], shiro: ['shiro', '~', 'emaki'], nanban: ['nanban', '~'], tojin: ['tojin', '~'], korai: ['korai', '~'], emaki: ['emaki'], matsuri: ['ichi', 'natsu', 'hiru']
+  asa: ['asa', 'hanagasumi', '*'], hiru: [['hanagasumi', 'sato', '*'], ['hanagasumi', '*', 'oji', 'sato'], ['oji', 'hanagasumi', '*', 'emaki'], ['oji', '*', 'hanagasumi', 'emaki']], yu: ['yu', 'yoimachi', '*'], yoru: ['yoimachi', 'yoru', '*', 'komori'],
+  sato: ['sato', '~'], minato: ['shioji', '~', 'minato'], shiro: ['honmaru', '~', 'emaki'], nanban: ['nanban', '~'], tojin: ['tojin', '~'], korai: ['korai', '~'], emaki: ['emaki'], matsuri: ['ichi', 'natsu', 'oji']
 };
-/** The stands away from the town: the road by day and by night, the fire and the tea house on the way, the shrine in the mountains, daybreak. The first piece of each belongs to the place and is what one hears on coming there; it does not wait for the town to finish */
-const CASTLE_AFIELD = { tabi: ['tabiji', 'minato'], yomichi: ['yomichi', 'yoru'], takibi: ['takibi', 'komori'], chaya: ['chaya', 'sato'], miya: ['miya', 'yoru'], yoake: ['asa'] };
+/** The stands away from the town: the road by day, in the mountains and by night, the fire and the tea house on the way, the shrine in the mountains, daybreak. The first piece of each belongs to the place and is what one hears on coming there; it does not wait for the town to finish */
+const CASTLE_AFIELD = { tabi: ['nohara', 'yamaji'], yama: ['yamaji', 'nohara'], yomichi: ['yoji', 'yoru'], takibi: ['takibi', 'komori'], chaya: ['chanoka', 'sato'], miya: ['miya', 'yoru'], yoake: ['asa'] };
 /** and the houses in the town where one sits down and is at peace: after a moment inside they have a piece of their own, and the street goes on with its own afterwards */
 const CASTLE_RESTS = { cha: 'chaya', kashi: 'chaya', yado: 'takibi', minka: 'takibi', tera: 'miya', jinja: 'miya' };
 
@@ -141,8 +141,8 @@ const castleBeyond = (x, z) => Math.max(Math.abs(x) - 780, -720 - z);
 /** the stand away from the town that one is at, or ''. now: seconds on the clock of the music */
 function castleAfield(e, now) {
   const A = castleAudio, V = typeof castleView === 'object' && castleView, s = V && V.world && V.world.walk, M = s && V.michi; let k = ''; if (s && !s.boat) {
-    const ct = ensureCastleTownState(), road = (M ? (ct.michi[M.k] || {}).at > 3 : e.night > .5) ? 'yomichi' : 'tabi' /* on a journey the night begins at the fire */, holy = V.world.holy(s.x, s.z); if (!A.room) A.inAt = 0; else if (!A.inAt || A.inRoom !== A.room) { A.inAt = now; A.inRoom = A.room; }
-    if (M) k = M.over ? 'yoake' : M.camp ? (ct.chaya[M.k] ? 'chaya' : 'takibi') : road; else if (A.room) k = CASTLE_RESTS[A.room] && (A.field === CASTLE_RESTS[A.room] || A.hop || now - A.inAt > 4) ? CASTLE_RESTS[A.room] : ''; else if (holy && !(e.festival && /^(yashiro|sando)$/.test(holy))) k = 'miya' /* before any god and before the great pagoda it is quiet; only the feast of the town has its own drums there */; else if (!holy && (castleMichiBy(s.x, s.z) || castleBeyond(s.x, s.z) > (/^(tabi|yomichi)$/.test(A.field) ? -60 : 0))) k = road;
+    const ct = ensureCastleTownState(), road = (M ? (ct.michi[M.k] || {}).at > 3 : e.night > .5) ? 'yomichi' : s.z < (A.field === 'yama' ? -900 : -1000) ? 'yama' : 'tabi' /* on a journey the night begins at the fire */, holy = V.world.holy(s.x, s.z); if (!A.room) A.inAt = 0; else if (!A.inAt || A.inRoom !== A.room) { A.inAt = now; A.inRoom = A.room; }
+    if (M) k = M.over ? 'yoake' : M.camp ? (ct.chaya[M.k] ? 'chaya' : 'takibi') : road; else if (A.room) k = CASTLE_RESTS[A.room] && (A.field === CASTLE_RESTS[A.room] || A.hop || now - A.inAt > 4) ? CASTLE_RESTS[A.room] : ''; else if (holy && !(e.festival && /^(yashiro|sando)$/.test(holy))) k = 'miya' /* before any god and before the great pagoda it is quiet; only the feast of the town has its own drums there */; else if (!holy && (castleMichiBy(s.x, s.z) || castleBeyond(s.x, s.z) > (/^(tabi|yama|yomichi)$/.test(A.field) ? -60 : 0))) k = road;
   } return A.field = k;
 }
 /** which stand of music fits what is on screen */
@@ -211,11 +211,11 @@ const castleHayashiEnd = now => { castleAudio.hayashi = Math.min(castleAudio.hay
 const castleHayashiDue = (e, now) => Boolean(e && e.festival && now - castleAudio.hayashi > CASTLE_HAYASHI.every && castleAirMix({ ...e, hayashi: 1 }).hayashi[0] > .16);
 /** whose turn it is at every stand is kept on this device, so that somebody who drops in ten times a day does not hear the same beginning ten times */
 const CASTLE_TURNS_KEY = 'castle_tunes';
-/** what is played next at a stand. The first piece of a day in the open town is its own theme */
+/** what is played next at a stand */
 function castleNextPiece(e, scene) {
-  const A = castleAudio, own = CASTLE_AFIELD[scene], grow = castleGrowLevel(e ? e.grow : 400), hour = castleScene(e ? { ...e, festival: false, port: false, dist: 2000, sea: false, z: 0 } : null, ''), season = ['haru', 'natsu', 'aki', 'fuyu'][Math.floor((e ? e.stage : 0) / 3)], day = castleDayKey(); if (!A.turn) try { A.turn = JSON.parse(localStorage.getItem(CASTLE_TURNS_KEY)); } catch (x) { /* a device that keeps nothing begins anew */ } if (!A.turn || typeof A.turn !== 'object') A.turn = {};
+  const A = castleAudio, own = CASTLE_AFIELD[scene], grow = castleGrowLevel(e ? e.grow : 400), hour = castleScene(e ? { ...e, festival: false, port: false, dist: 2000, sea: false, z: 0 } : null, ''), season = ['haru', 'natsu', 'aki', 'fuyu'][Math.floor((e ? e.stage : 0) / 3)]; if (!A.turn) try { A.turn = JSON.parse(localStorage.getItem(CASTLE_TURNS_KEY)); } catch (x) { /* a device that keeps nothing begins anew */ } if (!A.turn || typeof A.turn !== 'object') A.turn = {};
   const take = k => { const P = CASTLE_AFIELD[k] || CASTLE_PROGRAM[k] || CASTLE_PROGRAM.hiru, L = Array.isArray(P[0]) ? P[grow] : P, n = L[(A.turn[k] = (Number(A.turn[k] ?? -1) + 1) % 5040) % L.length]; return n === '~' ? take(hour) : n === '*' ? season : n; };
-  if (own && A.came !== scene) { A.came = scene; A.turn[scene] = -1; } else if (!own) A.came = ''; let n = ''; if (!A.theme && A.turn.day !== day && ['asa', 'hiru', 'yu'].includes(scene)) { A.turn.day = day; n = 'emaki'; } else { n = take(scene); if (n === A.turn.last) n = take(scene); } A.turn.last = n; try { localStorage.setItem(CASTLE_TURNS_KEY, JSON.stringify(A.turn)); } catch (x) { /* nor is this one kept */ } return n;
+  if (own && A.came !== scene) { A.came = scene; A.turn[scene] = -1; } else if (!own) A.came = ''; let n = take(scene); if (n === A.turn.last) n = take(scene); A.turn.last = n; try { localStorage.setItem(CASTLE_TURNS_KEY, JSON.stringify(A.turn)); } catch (x) { /* nor is this one kept */ } return n;
 }
 /** a piece that was cut short goes on from there, if one is back soon and in the same place */
 function castleKeepPlace(P) { const s = P.deck.el.currentTime || 0; if (P.t0 && !P.show && !CASTLE_AFIELD[P.scene]) castleAudio.kept = { name: P.name, scene: P.scene, at: s, left: (P.deck.el.duration || 0) - s, when: Date.now() }; }

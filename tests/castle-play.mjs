@@ -112,7 +112,7 @@ function shown(p) {
   none([...new Set(files)].filter(f => !fs.existsSync(path.join(REPO, f || '.'))), 'The page points to what is not there'); assert(files.length > 15, `Only ${files.length} files were found on the page`);
   const pairs = [...html.matchAll(/<span lang="en">(.*?)<\/span><span lang="ja">(.*?)<\/span>/g)]; assert.equal(pairs.length, html.split('<span lang="').slice(1).length / 2, 'A line of the page is there in one language only'); none(pairs.filter(([, en, ja]) => JA.test(en) || !JA.test(ja)).map(m => m[1]), 'A line of the page in the wrong language');
   for (const t of JSON.parse(/id="towns">(.*?)<\/script>/.exec(html)[1])) { p.town(t.told); assert.deepEqual({ told: t.told, houses: p.count.houses, people: p.count.pop }, t, `The page has another town after ${t.told} answers than the game`); }
-  const { X } = p, quiet = +/quiet: (\d+)/.exec(read('js/32-prompter.js'))[1]; assert.deepEqual([X.CASTLE_SPOKEN.step, quiet, Object.keys(X.CASTLE_SCORES).length], [10, 4, 24], 'The page still says ten seconds, four seconds and twenty-four pieces');
+  const { X } = p, quiet = +/quiet: (\d+)/.exec(read('js/32-prompter.js'))[1]; assert.deepEqual([X.CASTLE_SPOKEN.step, quiet, Object.keys(X.CASTLE_SCORES).length], [10, 4, 26], 'The page still says ten seconds, four seconds and twenty-six pieces');
   return `${pairs.length} lines in two languages, ${new Set(files).size} files and five towns are as the game has them`;
 }
 

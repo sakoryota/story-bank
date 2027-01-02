@@ -1,4 +1,4 @@
-const CACHE_NAME = 'story-bank-pwa-v36';
+const CACHE_NAME = 'story-bank-pwa-v37';
 // The castle town's models, textures and sound are large and change rarely: fetched when that view opens, then served from here.
 // Each is asked for by an address that says what it holds (js/36-castle-files.js), so this cache outlives a release and still never mixes two of them.
 const CASTLE_CACHE = 'story-bank-castle-3';
@@ -150,9 +150,10 @@ async function castleAsset(request) {
   return res;
 }
 
-/** up to v30 the town's files were kept by name alone, those of two releases side by side */
+/** up to v30 the town's files were kept by name alone, those of two releases side by side; and seven pieces of music left the town with v37 */
+const CASTLE_LEFT = /\/kyoku\/(hiru|tsuchi|kawakaze|tabiji|yomichi|chaya|shiro)\.m4a$/;
 async function dropUnstamped() {
   const cache = await caches.open(CASTLE_CACHE);
   const kept = await cache.keys();
-  await Promise.all(kept.filter((r) => !new URL(r.url).search).map((r) => cache.delete(r)));
+  await Promise.all(kept.filter((r) => !new URL(r.url).search || CASTLE_LEFT.test(new URL(r.url).pathname)).map((r) => cache.delete(r)));
 }

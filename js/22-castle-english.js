@@ -1483,7 +1483,6 @@ M でひらく・とじる | M to open or close
 伝わる唄 | Traditional tune
 祭りのお囃子 | Festival Flutes and Drums
 朝の庭 | Morning Garden
-町づくり | The Town Builders
 市のにぎわい | Market Day
 里の風 | Wind over the Fields
 夕映え | Evening Glow
@@ -1498,12 +1497,15 @@ M でひらく・とじる | M to open or close
 茉莉花 | Jasmine Flower
 アリラン | Arirang
 城下絵巻 | The Town on a Scroll
-槌の音 | The Sound of Hammers
-川風 | River Breeze
-旅路 | The Open Road
-夜道 | Night Road
+花霞 | Blossom Haze
+大路 | The Great Street
+宵の町 | Town at Nightfall
+潮路 | Sea Lanes
+野を行く | Across the Plain
+山路 | Mountain Road
+夜をゆく | Into the Night
 火のそば | By the Fire
-峠の茶屋 | The Teahouse on the Pass
+茶の香 | The Scent of Tea
 # the quarters one can walk through
 商人町 | Merchants’ Quarter
 日よけのれんの大店 | Great Shop with Long Awnings

@@ -1,7 +1,7 @@
 // Hear the castle town without speakers: render pieces, effects and the outdoors to WAV files through the page's own code.
 // usage: node tools/castle/listen.mjs <out dir> '<json job>' ...    jobs run in one headless Chrome
 //        node tools/castle/listen.mjs loud    how loud every effect is, and which are too loud
-//   {"piece":"hiru","from":0,"secs":60}   {"fx":"tsuchi"}   {"air":{...ear},"secs":20}   {"band":"shishi","d":4,"secs":16}: what a show or a stall sounds like d metres off   add "name" to choose the file name
+//   {"piece":"oji","from":0,"secs":60}   {"fx":"tsuchi"}   {"air":{...ear},"secs":20}   {"band":"shishi","d":4,"secs":16}: what a show or a stall sounds like d metres off   add "name" to choose the file name
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +26,7 @@ const MOST = [-17, -20.5], WEIGH = `async () => {
     h.type = 'highshelf'; h.frequency.value = 1682; h.gain.value = 4; l.type = 'highpass'; l.frequency.value = 38; l.Q.value = -6; s.connect(h); h.connect(l); l.connect(k.destination); s.start(); const r = await k.startRendering(), [L, R] = [0, 1].map(i => r.getChannelData(i)), S = new Float64Array(L.length + 1); for (let i = 0; i < L.length; i++) S[i + 1] = S[i] + L[i] * L[i] + R[i] * R[i];
     return [.1, .4, secs].map(d => { const n = Math.round(d * SR); let m = 0; for (let i = 0; i + n < S.length; i += 441) m = Math.max(m, S[i + n] - S[i]); return 10 * Math.log10(m / n + 1e-12) - .691; });
   };
-  const song = await new OfflineAudioContext(2, 1, SR).decodeAudioData(await (await fetch(A.base + 'kyoku/hiru.m4a')).arrayBuffer()), rows = [['(music)', ...await heard(60, (c, D) => { const s = c.createBufferSource(); s.buffer = song; s.connect(D.stand); s.start(0); })]], most = { tachi: { hard: true } };
+  const song = await new OfflineAudioContext(2, 1, SR).decodeAudioData(await (await fetch(A.base + 'kyoku/hanagasumi.m4a')).arrayBuffer()), rows = [['(music)', ...await heard(60, (c, D) => { const s = c.createBufferSource(); s.buffer = song; s.connect(D.stand); s.start(0); })]], most = { tachi: { hard: true } };
   for (const k of Object.keys(CASTLE_EFFECTS)) rows.push([k, ...await heard(9, (c, D) => castleEffect(D, k, .05, most[k])), CASTLE_SOFTER[k] ?? 1]); return rows;
 }`;
 const server = await serve(ROOT), b = await launch({ w: 400, h: 300, dpr: 1 });

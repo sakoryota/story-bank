@@ -24,11 +24,13 @@ STRUCK = {
 # the instruments of this country, from the recordings sound.py lists
 OWN = {'koto': (-3, -.26, .22, 3.2), 'shaku': (0, .10, .22, .16), 'fue': (-2, -.18, .35, .10), 'ro': (-1, .10, .28, .4)}
 # drums and metal: files in Percussion/ of VSCO (v: a list from soft to loud) or a name of sound.py's; loudness, seat, how far back, seconds, semitones up
+# what nobody recorded and is made here, a wave at a time: a low string that beats like a pulse, a deep bass that glides, a haze of many quiet voices, a great drum beyond the hill. Loudness, seat, how far back, seconds to let go
+MADE = {'myaku': (-4, .0, .25, .3), 'soko': (-3, .0, .2, .16), 'kasumi': (-9, .0, .7, 1.7), 'doon': (0, .0, .6, 3.4)}
 P = 'Percussion/'
 DRUMS = {
     'odaiko': ([P + f'BDrumNewhit_v{k}_rr{{}}_Sum' for k in (2, 3, 4, 5, 6, 7)], 0, 0, .55, 3.0, -3), 'taiko': ([P + f'BDrumNewhit_v{k}_rr{{}}_Sum' for k in (2, 3, 4, 5, 6)], -3, -.12, .5, 1.5, 3.5), 'oke': (['oke1', 'oke2'], -6, .22, .4, 1.1, 0), 'shime': (['shime1', 'shime2'], -10, -.22, .35, .7, 2), 'wood': (['wood1', 'wood2'], -14, .3, .4, .4, 0), 'hyo': (['clave1', 'clave2'], -13, .1, .4, .4, -2),
     'gong': ([P + 'gongHit_p', P + 'gongHit_mf', P + 'gongHit_f'], -4, .1, .8, 7., 0), 'crash': ([P + 'cymbal-crash1_pp_rr{}', P + 'cymbal-crash1_mp_rr{}', P + 'cymbal-crash1_mf_rr{}', P + 'cymbal-crash1_ff_rr{}'], -2, .1, .8, 3.6, 0), 'swell': ([P + 'susCymb1-cresc-Median_v1'], -6, .1, .8, 9., 0), 'swellong': ([P + 'susCymb1-cresc-Long_v1'], -6, .1, .8, 12., 0), 'tri': ([P + 'Triangle3-Hit_v1_rr{}_Sum', P + 'Triangle3-Hit_v2_rr{}_Sum'], -13, .3, .6, 3., 0), 'chin': (['chin'], -11, .2, .5, 3.4, 0), 'kane': (['397352'], -8, 0, .8, 12., 0) }
-ALL = {**{k: ('held', *v) for k, v in HELD.items()}, **{k: ('struck', *v) for k, v in STRUCK.items()}, **{k: ('own', *v) for k, v in OWN.items()}, **{k: ('drum', *v) for k, v in DRUMS.items()}}
+ALL = {**{k: ('held', *v) for k, v in HELD.items()}, **{k: ('struck', *v) for k, v in STRUCK.items()}, **{k: ('own', *v) for k, v in OWN.items()}, **{k: ('made', *v) for k, v in MADE.items()}, **{k: ('drum', *v) for k, v in DRUMS.items()}}
 
 
 # ---------------------------------------------------------------- the notes as they were recorded
@@ -145,6 +147,30 @@ class Part:
     def swell(s, t, v):
         """a cymbal that grows and is at its loudest at t"""
         path = ALL[s.name][1][0]; x = s.lib.audio(path); e, h = course(aweigh(x.mean(1))); top = int(e.argmax()) * h; a = max(0, top - int(3.2 * SR)); y = x[a:].copy(); f = ease(int(1.2 * SR)); y[:len(f)] *= f[:, None]; s.lay(t - (top - a) / SR, y * (db(-14 - 20 * np.log10(e.max())) * strength(v) * db(ALL[s.name][2])))
+    # ---- what is made here
+    def myaku(s, t, m, v):
+        """one beat of the pulse. Small speakers do not reach its lowest tone, so the next three are nearly as strong"""
+        n = int(.5 * SR); k = np.arange(n) / SR; y = wave(tuple(np.array([1, .85, .6, .36, .2, .1, .05]) * np.array([1, 1, 1, 1, .6, .4, .3]) ** (1.2 - v)), hz(m + s.rng.normal(0, .03)) * k) * np.exp(-k / .17) + wave((1, .5), hz(m) * k) * .35 * np.exp(-k / .3); y *= ease(int(.011 * SR))[np.minimum(np.arange(n), int(.011 * SR) - 1)]; y[-400:] *= np.linspace(1, 0, 400)
+        s.lay(t + s.rng.normal(0, .002), np.stack([y, y], 1).astype(np.float32) * (db(-15) * strength(v) * db(ALL['myaku'][1]))); s.n += 1
+    def deep(s, t, d, m, e, join=False):
+        """a bass whose string is pressed on a neck without frets: plucked, then it sings, and it slides into a note that follows at once"""
+        n = int((d + .5) * SR); k = np.arange(n) / SR; cents = (s.was - m) * np.exp(-k / .045) if join and getattr(s, 'was', None) is not None and abs(s.was - m) < 13 else -.35 * np.exp(-k / .02); cents = cents + .05 * np.sin(2 * np.pi * 4.6 * k) * unit((k - .5) / .8); ph = np.cumsum(hz(m + cents)) / SR
+        y = wave((1, .62, .34, .17, .08, .04), ph) * (.55 + .45 * np.exp(-k / .9)) + wave((.3, .8, .9, .7, .5, .35, .2, .12), ph) * .42 * np.exp(-k / .16) * (.35 if join else 1.); g = ease(int((.03 if join else .006) * SR)); y[:len(g)] *= g; z = int(d * SR); y[z:] *= np.exp(-np.arange(n - z) / (ALL['soko'][4] * .5 * SR)); y[-400:] *= np.linspace(1, 0, 400); s.was = m
+        s.lay(t, np.stack([y, y], 1).astype(np.float32) * (db(-16) * strength(float(np.mean(e))) * db(ALL['soko'][1]))); s.n += 1
+    def haze(s, t, d, m, e):
+        """many quiet voices on one note, none of them quite in time or in tune with the others"""
+        let = ALL['kasumi'][4]; n = int((d + let * 1.8) * SR); k = np.arange(n) / SR; E = np.atleast_1d(np.asarray(e, float)); y = np.zeros((n, 2), np.float32); bright = 620 + 1500 * float(E.mean()); f0 = hz(m); tab = tuple(j ** -1.15 / np.sqrt(1 + (j * f0 / bright) ** 4) for j in range(1, 13)); g = np.interp(k / max(d, .1), np.linspace(0, 1, len(E)), E)
+        for i in range(6):
+            slow = np.interp(k, np.arange(0, k[-1] + 1, .23), np.convolve(s.rng.normal(0, 1, int(k[-1] / .23) + 8), np.ones(3) / 1.9, 'same')[:len(np.arange(0, k[-1] + 1, .23))]); ph = np.cumsum(f0 * 2 ** (((-9, 8, -4, 4.5, -13, 12)[i] + 3.5 * slow) / 1200)) / SR + s.rng.uniform(0, 1); v = wave(tab, ph) * (1 + .22 * np.sin(2 * np.pi * (.11 + .035 * i) * k + i * 1.7)); p = (-.9, .9, -.4, .4, .75, -.75)[i]; y[:, 0] += v * np.sqrt((1 - p) / 2); y[:, 1] += v * np.sqrt((1 + p) / 2)
+        a = int(min(1.1, .25 + d * .3) * SR); z = int(d * SR); y *= strength(g).astype(np.float32)[:, None]; y[:a] *= ease(a)[:, None]; y[z:] *= np.exp(-(np.arange(n - z) / (let * .55 * SR)) ** 1.3)[:, None].astype(np.float32); y[-600:] *= np.linspace(1, 0, 600, dtype=np.float32)[:, None]; s.lay(t - .12, y * (db(-27) * db(ALL['kasumi'][1]))); s.n += 1
+    def doon(s, t, v, up=0.):
+        """the great drum from beyond the hill: the skin, and then the whole valley"""
+        n = int(4.6 * SR); k = np.arange(n) / SR; y = np.zeros((n, 2), np.float32); q = ALL['odaiko'][1]
+        for semis, gain, late in ((-7.5 + up, .7, 0.), (-2. + up, .5, .006), (-7. + up, .4, .034)):
+            x = s.lib.audio(q[min(len(q) - 1, int(2 + 4 * unit(v)))].format(1 + s.n % 2)); on = s.lib.note(q[min(len(q) - 1, int(2 + 4 * unit(v)))].format(1 + s.n % 2), False)[0]; r = 2 ** (semis / 12); c = int(min(n - late * SR, (len(x) - on - 8) / r)); w = read_at(x, on + np.arange(c) * r); w *= to(w, -15, 0) * gain; j = int(late * SR); y[j:j + c] += w * np.exp(-k[:c] / 1.1)[:, None]
+        N = s.rng.standard_normal((n, 2)); N = N * .8 + N.mean(1, keepdims=True) * .6; F = np.fft.rfft(N, axis=0); f = np.maximum(np.fft.rfftfreq(n, 1 / SR), 1); wash = np.zeros((n, 2))
+        for lo, hi, rt, g in ((42, 170, 4.2, 1.), (170, 420, 3.6, .74), (420, 1100, 2.3, .30), (1100, 3200, 1.2, .07)): w = np.fft.irfft(F * (f ** -.35 / np.sqrt((1 + (lo / f) ** 6) * (1 + (f / hi) ** 6)))[:, None], n, axis=0); w /= np.sqrt((w[:SR] ** 2).mean()); wash += w * (g * np.exp(-6.9 * k / rt))[:, None]
+        wash *= ((1 - np.exp(-k / .035)) * (.72 + .28 * np.sin(2 * np.pi * 1.7 * k + 1.) * np.exp(-k / 1.5)))[:, None]; y += (wash * db(-4.5) * (.5 + .7 * v)).astype(np.float32); y[-SR // 4:] *= np.linspace(1, 0, SR // 4)[:, None]; s.lay(t + s.rng.normal(0, .003), y * (strength(v) * db(ALL['doon'][1]))); s.n += 1
     # ---- the instruments of this country
     def koto(s, t, m, v, ring=None, press=0., yuri=0.):
         """one string. The zither's sixteen strings carry the whole range, and the two recordings of a real koto lie over them where they reach. press: semitones the left hand pushes the ringing string up. yuri: how much it shakes it"""
@@ -154,17 +180,24 @@ class Part:
             if gain < .08: continue
             on, _, loud, _, out = s.lib.note(path, False, a, 'string'); x = s.lib.audio(path); r = 2 ** ((m - a - out + bend) / 12) if press or yuri else np.full(n, 2 ** ((m - a - out) / 12)); p = on + np.concatenate([[0], np.cumsum(r[:-1])]); y += read_at(x, np.minimum(p, len(x) - 8)) * (gain * db(-16 - loud)) * (p < len(x) - 400)[:, None]
         y = soften(y, 1700 + 7000 * v, 1.); q = int(last * SR); y[q:] *= np.exp(-np.arange(n - q) / (.07 * SR))[:, None]; y[-300:] *= np.linspace(1, 0, 300)[:, None]; s.lay(t + s.rng.normal(0, .004), y * (to(y, -16, 0) * strength(v) * db(ALL['koto'][1]))); s.n += 1
-    def blown(s, t, d, m, e, join=False, swell=.12, grace=0):
+    def blown(s, t, d, m, e, join=False, swell=.12, grace=0, yuri=0.):
         """shakuhachi and bamboo flute: the breath before the tone stays, and a note may be slid into from below"""
         T = SHAKU if s.name == 'shaku' else FUE; a, key, t0, t1 = min(T, key=lambda q: abs(q[0] - m)); path = f'{key}'; x = s.lib.audio(path); x = x[int(t0 * SR):None if t1 is None else int(t1 * SR)]; note = s.lib.notes.get(f'{key}@{t0}')
         if not note: e0, h = course(aweigh(x.mean(1))); st = float(np.median(e0[12:70])); on = int(np.argmax(e0 > st * .12)); note = s.lib.notes[f'{key}@{t0}'] = [max(8, on * h), int(np.argmax(e0[on:] > st * .8)) * h, 20 * np.log10(st), int(len(e0) - np.argmax(e0[::-1] > st * .5)) * h, S.tune(x.mean(1)[on * h + int(.4 * SR):].astype(np.float64), a, .2, 1.4)]
         on, at, loud, off, true = note; let = ALL[s.name][4]; n = int((d + let * 2) * SR); r = np.full(n, 2 ** ((m - true) / 12))
         if grace: r *= 2 ** (-grace * np.exp(-np.arange(n) / (.045 * SR)) / 12)
+        if yuri: q = np.arange(n) / SR; r *= 2 ** (yuri * .17 * np.sin(2 * np.pi * (4.7 + .25 * np.sin(q)) * q) * unit((q - .45) / .9) / 12)
         p0 = on + (at * .9 + .05 * SR if join else 0); y = read_at(longer(x, note[:4], p0 + n * r.max() + 9), p0 + np.concatenate([[0], np.cumsum(r[:-1])])); y *= to(y, -20, d); u = np.arange(n) / (d * SR); g = strength(np.mean(e) * (1 + swell * np.sin(np.pi * unit(u)) * unit((d - .5) / 1.))).astype(np.float32)
         f = ease(int((.06 if join else .012) * SR)); g[:len(f)] *= f; z = int(d * SR); g[z:] *= np.exp(-np.arange(n - z) / (let * .45 * SR)).astype(np.float32); g[-300:] *= np.linspace(1, 0, 300, dtype=np.float32); s.lay(t - (.03 if join else 0) + s.rng.normal(0, .006), y * g[:, None] * db(ALL[s.name][1])); s.n += 1
     def breath(s, t, m, e):
         """a whole breath by a master, left as it was played, moved to the pitch that is wanted"""
         a, t0, t1 = min(RO, key=lambda q: abs(q[0] - m)); x = s.lib.audio('470651')[int(t0 * SR):int(t1 * SR)]; e0, h = course(aweigh(x.mean(1))); on = int(np.argmax(e0 > e0.max() * .05)) * h; r = 2 ** ((m - a) / 12); n = int((len(x) - on - 16) / r); y = read_at(x, on + np.arange(n) * r) * (db(-20 - 20 * np.log10(np.sort(e0)[int(len(e0) * .8)])) * strength(e) * db(ALL['ro'][1])); f = int(.7 * SR); y[-f:] *= ease(f)[::-1, None]; y[:500] *= np.linspace(0, 1, 500)[:, None]; s.lay(t, y); s.n += 1
+hz = lambda m: 440. * 2 ** ((m - 69) / 12)
+@functools.lru_cache(4000)
+def cycle(tab): k = np.arange(2048) / 2048; y = sum(a * np.sin(2 * np.pi * j * k + .7 * j * j) for j, a in enumerate(tab, 1)); return np.append(y, y[0]) / np.sqrt(sum(a * a for a in tab))
+def wave(tab, ph):
+    """one turn of a wave, tab: how strong each of its tones is, read along the turns ph"""
+    q = (ph % 1.) * 2048; i = q.astype(np.int64); f = q - i; c = cycle(tuple(float(a) for a in tab)); return c[i] * (1 - f) + c[np.minimum(i + 1, 2048)] * f
 hash_ = lambda s: functools.reduce(lambda a, c: (a * 131 + ord(c)) % 2147483647, s, 7)
 SOLOS = {'fl', 'ob', 'cl', 'bn', 'solo', 'hn', 'tp', 'tb', 'tu', 'cb'}
 at_once = lambda n: n in ('fl', 'ob', 'cl', 'bn', 'hn', 'tp', 'tb', 'tu')
@@ -173,16 +206,19 @@ ZITHER = [m for _, m in S.STRINGS]; REAL = [(60, '223958'), (67, '223956')]
 SHAKU = [(m, 159550, a, b) for m, a, b in ((56, .0, 8.8), (61, 8.95, 15.6), (65, 17.84, 27.0), (73, 33.5, 39.6), (77, 39.77, 45.8), (80, 52.04, 57.9), (83, 65.7, 72.6), (87, 80.88, 92.0))] + [(69, 268183, 0., None)]
 FUE = [(m, f'fue{m}', 0., None) for _, _, m in S.REC]
 RO = [(55, 106.7, 118.6), (60, 10.6, 18.6), (75, 55.6, 61.6), (74, 38.7, 46.9)]
+def smooth(n):
+    """the next length that is quick to take apart"""
+    return min(a * b * 2 ** max(0, int(np.ceil(np.log2(n / (a * b))))) for a in (1, 3, 9) for b in (1, 5, 25))
 def soften(y, fc, k=1.):
     """a plain slope from fc upward, as a finger's flesh takes the edge off a string"""
-    f = np.fft.rfftfreq(len(y), 1 / SR); return np.fft.irfft(np.fft.rfft(y, axis=0) / np.sqrt(1 + (f / fc) ** (2 * k))[:, None], len(y), axis=0).astype(np.float32)
+    n = smooth(len(y)); f = np.fft.rfftfreq(n, 1 / SR); return np.fft.irfft(np.fft.rfft(y, n, axis=0) / np.sqrt(1 + (f / fc) ** (2 * k))[:, None], n, axis=0)[:len(y)].astype(np.float32)
 
 
 # ---------------------------------------------------------------- the hall, and what is done to the whole
 @functools.lru_cache(2)
-def hall(rt=(2.7, 2.35, 1.75, .85), pre=.016, seed=5):
+def hall(rt=(2.7, 2.35, 1.75, .85), pre=.016, seed=5, secs=3.4):
     """how a hall answers a clap: a dozen walls one can tell apart, then a wash that loses its high notes first"""
-    n = int(3.4 * SR); rng = np.random.default_rng(seed); t = np.arange(n) / SR; F = np.fft.rfft(rng.standard_normal((n, 2)), axis=0); f = np.fft.rfftfreq(n, 1 / SR); edge = [0, 260, 1500, 5200, 1e9]; out = np.zeros((n, 2))
+    n = int(secs * SR); rng = np.random.default_rng(seed); t = np.arange(n) / SR; F = np.fft.rfft(rng.standard_normal((n, 2)), axis=0); f = np.fft.rfftfreq(n, 1 / SR); edge = [0, 260, 1500, 5200, 1e9]; out = np.zeros((n, 2))
     for k in range(4):
         lo = 1 / (1 + (edge[k] / np.maximum(f, 1)) ** 6) if k else 1.; hi = 1 / (1 + (np.maximum(f, 1) / edge[k + 1]) ** 6); out += np.fft.irfft(F * (lo * hi)[:, None], n, axis=0) * np.exp(-6.9 * t / rt[k])[:, None] * (.9, 1., .85, .5)[k]
     out *= (1 - np.exp(-t / .030))[:, None]; out /= np.sqrt((out ** 2).sum(0)).mean()
@@ -195,24 +231,34 @@ def seat(x, pan, far):
     mid, side = x.mean(1), (x[:, 0] - x[:, 1]) / 2 * .55; a = (pan + 1) * np.pi / 4; y = np.stack([mid * np.cos(a) * 1.414 + side, mid * np.sin(a) * 1.414 - side], 1); k = int(abs(pan) * .00042 * SR)
     if k: c = 1 if pan < 0 else 0; y[k:, c] = y[:-k, c].copy()
     return soften(y, 15000 - 9500 * far, 1.)
-def curve(x, f): F = np.fft.rfftfreq(len(x), 1 / SR); return np.fft.irfft(np.fft.rfft(x, axis=0) * f(np.maximum(F, 1))[:, None], len(x), axis=0).astype(np.float32)
+def curve(x, f): n = smooth(len(x)); F = np.fft.rfftfreq(n, 1 / SR); return np.fft.irfft(np.fft.rfft(x, n, axis=0) * f(np.maximum(F, 1))[:, None], n, axis=0)[:len(x)].astype(np.float32)
+def leap(x):
+    """how far the loudest stroke stands over the two seconds before it, in dB, and when; the ear makes little of what is under 60 Hz. Over 8 and somebody at night with earphones is startled"""
+    m = x.mean(1) if x.ndim > 1 else x; f = np.fft.rfftfreq(len(m), 1 / SR); m = np.fft.irfft(np.fft.rfft(m) * ((f / 60) ** 2 / (1 + (f / 60) ** 2) * (1 + .58 * (f / 1500) ** 2 / (1 + (f / 1500) ** 2))), len(m)); n = int(SR * .05); e = (m[:len(m) // n * n].reshape(-1, n) ** 2).mean(1)
+    L = 10 * np.log10(np.convolve(e, np.ones(4) / 4, 'valid') + 1e-9); over = L[80:-60] - np.median(np.lib.stride_tricks.sliding_window_view(L, 40)[38:38 + len(L) - 140], axis=1); return over.max(), (80 + over.argmax()) * .05
+
+
 def loudness(x):
     """LUFS, near enough: the ear's curve, then the mean of what is not silence"""
     y = curve(x, lambda f: np.sqrt(1 / (1 + (38 / f) ** 4)) * (1 + .585 / (1 + (1500 / f) ** 4))); k = int(.4 * SR); p = (y.astype(np.float64) ** 2).sum(1); c = np.concatenate([[0], np.cumsum(p)]); b = (c[k::k // 4] - c[:-k:k // 4][:len(c[k::k // 4])]) / k; b = b[b > 1e-7]; g = b[b > b.mean() * .1]; return -.691 + 10 * np.log10(g.mean())
 def limited(x, top=.84):
     """no peak above top, and no click where one is held down"""
-    k = int(.005 * SR); p = np.abs(x).max(1); p = np.lib.stride_tricks.sliding_window_view(np.pad(p, (k, k), 'edge'), 2 * k + 1).max(1); g = np.minimum(1, top / np.maximum(p, 1e-9)); w = np.hanning(2 * k + 1); w /= w.sum(); g = np.convolve(np.pad(g, k, 'edge'), w, 'valid'); r = np.empty_like(g); q = 1.; back = 1 - np.exp(-1 / (.12 * SR)); G = g
+    n = len(x); B = 64; p = np.abs(x).max(1); p = np.pad(p, (0, -n % B)).reshape(-1, B).max(1); near = lambda q, r, how: how.reduce([np.pad(q, 4, 'edge')[4 + i:len(q) + 4 + i] for i in range(-r, r + 1)]); g = np.minimum(1, top / np.maximum(near(p, 4, np.maximum), 1e-9)); w = np.hanning(11)[1:-1]; g = np.convolve(np.pad(g, 4, 'edge'), w / w.sum(), 'valid')      # by the block of 64: what holds one down has been seen four blocks ahead
+    g = np.interp(np.arange(n), np.arange(len(g)) * B + B / 2, g); r = np.empty_like(g); q = 1.; back = 1 - np.exp(-1 / (.12 * SR)); G = g
     for i in range(0, len(g), 256): m = G[i:i + 256].min(); q = min(m, q + (1 - q) * (1 - (1 - back) ** 256)); r[i:i + 256] = q
     r = np.minimum(np.convolve(np.pad(r, 256, 'edge'), np.hanning(513) / np.hanning(513).sum(), 'valid'), g); return x * r[:, None].astype(np.float32)
 def even(x, over=-25., ratio=1.6):
     """a hand on the faders: what is loud is taken back a little, slowly"""
-    y = curve(x, lambda f: 1 / np.sqrt(1 + (110 / f) ** 4)); k = int(.05 * SR); e = np.sqrt(np.convolve((y ** 2).mean(1), np.ones(k) / k, 'same') + 1e-12)[::k]; L = 20 * np.log10(e); g = -np.maximum(0, L - over) * (1 - 1 / ratio); q = g[0]; out = []
+    y = curve(x, lambda f: 1 / np.sqrt(1 + (110 / f) ** 4)); k = int(.05 * SR); c = np.concatenate([[0], np.cumsum((y.astype(np.float64) ** 2).mean(1))]); i = np.arange(0, len(y), k); e = np.sqrt((c[np.minimum(i + k // 2, len(y))] - c[np.maximum(i - k // 2, 0)]) / k + 1e-12); L = 20 * np.log10(e); g = -np.maximum(0, L - over) * (1 - 1 / ratio); q = g[0]; out = []
     for v in g: q += (v - q) * (.35 if v < q else .07); out.append(q)
     return x * db(np.interp(np.arange(len(x)), np.arange(len(out)) * k, out)).astype(np.float32)[:, None]
-def staged(parts, wet=1.):
-    """parts: {name: Part}. Everybody in their seat, and the hall around them"""
-    n = max(len(p.out) for p in parts.values()); dry, sent = np.zeros((n, 2), np.float32), np.zeros((n, 2), np.float32)
-    for k, p in parts.items(): kind = ALL[k][0]; pan, far = {'held': (4, 5), 'struck': (4, 5), 'own': (2, 3), 'drum': (3, 4)}[kind]; pan, far = ALL[k][pan], ALL[k][far]; y = seat(p.out, pan, far); dry += y * (1 - .35 * far); sent += y * (.22 + .50 * far)
-    return dry + convolve(curve(sent, lambda f: 1 / np.sqrt(1 + (140 / f) ** 4)), hall()) * wet
+OPEN = dict(rt=(4.6, 4., 2.7, 1.2), pre=.038, seed=9, secs=5.2)
+def seated(k, y):
+    kind = ALL[k][0]; pan, far = {'held': (4, 5), 'struck': (4, 5), 'own': (2, 3), 'made': (2, 3), 'drum': (3, 4)}[kind]; return seat(y, ALL[k][pan], ALL[k][far]), ALL[k][far]
+def staged(seats, wet=1., open=False):
+    """seats: {name: (what is heard from that seat, how far back it is)}, and the hall around them. open: no hall, but hills a long way off"""
+    n = max(len(y) for y, _ in seats.values()); dry, sent = np.zeros((n, 2), np.float32), np.zeros((n, 2), np.float32)
+    for y, far in seats.values(): dry[:len(y)] += y * (1 - .35 * far); sent[:len(y)] += y * (.22 + .50 * far)
+    return dry + convolve(curve(sent, lambda f: 1 / np.sqrt(1 + ((55 if open else 140) / f) ** 4)), hall(**(OPEN if open else {}))) * wet
 def finished(x, lufs=-20.):
     x = curve(x, lambda f: up(f, 2600, 7.5) * down(f, 120, -2.) / np.sqrt(1 + (30 / f) ** 6)); x = even(x); return limited(x * db(lufs - loudness(x)))

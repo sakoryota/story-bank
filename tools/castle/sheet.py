@@ -11,8 +11,8 @@ KIND = {'': (0, 4, 7), 'm': (0, 3, 7), '7': (0, 4, 7, 10), 'M7': (0, 4, 7, 11), 
         '9sus4': (0, 5, 7, 10, 2), 'dim': (0, 3, 6), 'dim7': (0, 3, 6, 9), 'm7b5': (0, 3, 6, 10), 'aug': (0, 4, 8), '5': (0, 7), '7b9': (0, 4, 7, 10, 1), '69': (0, 4, 7, 9, 2), '7b5': (0, 4, 6, 10), '7#5': (0, 4, 8, 10)}
 # where each instrument sits when it fills a chord
 SITS = dict(vn=(67, 84), v2=(60, 76), va=(55, 69), vc=(45, 62), cb=(29, 45), hn=(50, 67), tp=(60, 77), tb=(46, 62), tu=(31, 46), fl=(72, 90), ob=(65, 82), cl=(57, 76), bn=(43, 60), vt=(62, 79), ct=(43, 62), solo=(67, 88), pz=(62, 81), pa=(55, 72), pc=(43, 60), pb=(29, 45), sp=(62, 81), sa=(55, 72), sc=(43, 62), sb=(29, 45), fs=(72, 91), os=(65, 82), cs=(57, 77), bs=(43, 60), hs=(50, 67), ts=(60, 77), bbs=(46, 62), koto=(50, 81), harp=(36, 88))
-SPAN = dict(vn=(55, 93), v2=(55, 90), va=(48, 84), vc=(36, 79), cb=(28, 57), vt=(55, 90), ct=(36, 77), solo=(55, 98), hn=(38, 78), tp=(54, 84), tb=(36, 70), tu=(28, 58), fl=(60, 98), ob=(58, 91), cl=(50, 90), bn=(38, 72), pz=(55, 91), pa=(48, 84), pc=(36, 77), pb=(28, 60), sp=(55, 91), sa=(48, 84), sc=(36, 77), sb=(28, 60), harp=(24, 103), glock=(77, 108), fs=(67, 98), os=(58, 91), cs=(50, 91), bs=(34, 72), hs=(38, 78), ts=(53, 84), bbs=(34, 68), timp=(38, 58), koto=(43, 88), shaku=(53, 90), fue=(58, 90), ro=(50, 80))
-GOES = {'harp', 'koto', 'glock', 'timp', 'pz', 'pa', 'pc', 'pb', 'sp', 'sa', 'sc', 'sb', 'fs', 'os', 'cs', 'bs', 'hs', 'ts', 'bbs'}      # struck, plucked, short
+SPAN = dict(vn=(55, 93), v2=(55, 90), va=(48, 84), vc=(36, 79), cb=(28, 57), vt=(55, 90), ct=(36, 77), solo=(55, 98), hn=(38, 78), tp=(54, 84), tb=(36, 70), tu=(28, 58), fl=(60, 98), ob=(58, 91), cl=(50, 90), bn=(38, 72), pz=(55, 91), pa=(48, 84), pc=(36, 77), pb=(28, 60), sp=(55, 91), sa=(48, 84), sc=(36, 77), sb=(28, 60), harp=(24, 103), glock=(77, 108), fs=(67, 98), os=(58, 91), cs=(50, 91), bs=(34, 72), hs=(38, 78), ts=(53, 84), bbs=(34, 68), timp=(38, 58), koto=(43, 88), shaku=(53, 90), fue=(58, 96), ro=(50, 80), myaku=(24, 60), soko=(24, 57), kasumi=(36, 96))
+GOES = {'harp', 'koto', 'glock', 'timp', 'pz', 'pa', 'pc', 'pb', 'sp', 'sa', 'sc', 'sb', 'fs', 'os', 'cs', 'bs', 'hs', 'ts', 'bbs', 'myaku'}      # struck, plucked, short
 SHORT = dict(vn='sp', v2='sp', va='sa', vc='sc', cb='sb', fl='fs', ob='os', cl='cs', bn='bs', hn='hs', tp='ts', tb='bbs')
 
 
@@ -22,7 +22,7 @@ def tones(c): r, k, b = c; return [(r + i) % 12 for i in k]
 
 
 class Sheet:
-    def __init__(s, name, bpm, beats=4, wet=1., mix=None, seed=0): s.name, s.bpm, s.beats, s.wet, s.mix, s.seed = name, bpm, beats, wet, mix or {}, seed; s.ev, s.harm, s.forces, s.tempi, s.trouble = [], [], [(0, .5)], [(0, 1.)], []; s.lines = {}
+    def __init__(s, name, bpm, beats=4, wet=1., mix=None, seed=0, open=False): s.name, s.bpm, s.beats, s.wet, s.mix, s.seed, s.open = name, bpm, beats, wet, mix or {}, seed, open; s.ev, s.harm, s.forces, s.tempi, s.trouble = [], [], [(0, .5)], [(0, 1.)], []; s.lines = {}
     # ---- time and strength
     def b(s, bar): return bar * s.beats
     def force(s, *pts): s.forces = sorted([p for p in s.forces if p[0] not in dict(pts)] + list(pts)); return s
@@ -192,9 +192,13 @@ class Sheet:
             if f == 'swell': p.swell(t0, base + v['e']); continue
             x = np.clip(base + v['e'] + rng.normal(0, .012), .06, 1.08)
             if n in O.DRUMS: p.drum(t0, x, None, v['m'])
+            elif n == 'doon': p.doon(t0, x, v['m'])
+            elif n == 'myaku': p.myaku(t0, v['m'], x)
+            elif n == 'soko': p.deep(t0, d, v['m'], x, v['join'])
+            elif n == 'kasumi': p.haze(t0, d, v['m'], np.clip(s.at(np.linspace(v['t'], v['t'] + v['d'], 6)) + v['e'], .06, 1.08))
             elif n == 'koto': p.koto(t0, v['m'], x, max(.5, d * 1.6), press=1. if '^' in f else 0., yuri=1. if '~' in f else 0.)
             elif n == 'ro': p.breath(t0, v['m'], x)
-            elif n in ('shaku', 'fue'): p.blown(t0, d * (.5 if "'" in f else 1), v['m'], x, v['join'], grace=.9 if '^' in f else 0)
+            elif n in ('shaku', 'fue'): p.blown(t0, d * (.5 if "'" in f else 1), v['m'], x, v['join'], grace=.9 if '^' in f else 0, yuri=1. if '~' in f else 0.)
             elif n in GOES: p.struck(t0, v['m'], x, max(.25, d))
             elif "'" in f and n in SHORT: part(SHORT[n]).struck(t0, v['m'], x + .03, .35)
             else: p.held(t0, d, v['m'], np.clip(s.at(np.linspace(v['t'], v['t'] + v['d'], 6)) + v['e'], .06, 1.08) if d > 1.2 else x, v['join'], swell=.09 if v['tune'] else .05, take=v['take'])
