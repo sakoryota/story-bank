@@ -123,6 +123,11 @@ function soudanParts(id) {
   });
 }
 const soudanPart = (id, path) => soudanParts(id).find(p => p.path === path);
+/** what a part is called, by its path alone. '' where there is no such part */
+function soudanCalled(path) { const [top, i, k] = String(path).split('.'), p = SOUDAN_PARTS.find(q => q[1] === path || top === 'beats' && q[1] === top), a = top === 'lps' && SOUDAN_ANGLE.find(q => q[0] === k); return p && p[2] ? sd(p[2], Number(i) + 1 || '') : a ? sd(a[1]) : ''; }
+const soudanQuoted = name => soudanJa() ? '「' + name + '」' : '“' + name + '”';
+/** A label such as [probes.iLine] is for the editor alone. Where one slips into what is said to the reader, the name of the part stands there, and one that is still being written waits */
+const soudanUnlabel = t => t.replace(/[[［]\s*([a-z]\w*(?:\.\w+)*)\s*(?:#\s*\d+\s*)?[\]］]|\b((?:script|probes|beats|lps)\.\w+(?:\.\w+)?)(?:\s*#\s*\d+)?/g, (m, a, b) => { const n = soudanCalled(a || b); return n ? soudanQuoted(n) : m; }).replace(/「「([^「」]*)」」/g, '「$1」').replace(/[[［]\w*(?:\.\w*)*$/, '').trim();
 /** the sentences of a part, and where each of them stands in it */
 function soudanLines(text) {
   let from = 0; return splitScriptSentences(text).map(s => s.text.trim()).filter(Boolean).map(t => { const at = text.indexOf(t, from), a = at < 0 ? from : at; from = a + t.length; return { text: t, a, b: from }; });
@@ -213,6 +218,7 @@ THE LINES YOU GIVE
 - Three lines that aim at different things, not three wordings of one idea. For example: the shortest that still says it; one that begins with the decision or the number; one that lets the listener see the moment. Choose the aims this line needs, and put the one you would take first.
 - If the line is already good, say so and give one alternative or none. Never change a line for the sake of changing it.
 - Say plainly and exactly what is weak. No praise to open with, nothing to round it off.
+- Call a part of the story by the name in quotes beside its label. The label in square brackets is for you alone: never say it.
 
 ANSWER IN EXACTLY THIS FORM. Every mark begins its own line, nothing stands before the first mark, no markdown.
 @@see
@@ -235,7 +241,7 @@ ANSWER IN EXACTLY THIS FORM. Every mark begins its own line, nothing stands befo
 @@see
 Two sentences in ${talk}: what stays with the listener, and what is in the way.
 @@spot the path of the part, #, and the number of the sentence, exactly as they stand in the story below, for example: script.action#3
-One sentence in ${talk}: what is weak there, and which way to go.`;
+One sentence in ${talk}: what is weak there, and which way to go. Call a part by the name in quotes beside its label, never by the label itself.`;
 }
 
 /** the story as the editor reads it: every part by its path, every sentence by its number; then how the person really speaks, and what was said about the last telling */
@@ -244,7 +250,7 @@ function soudanBrief(id) {
   const last = ['drill:', 'drawer:', 'tmay:'].map(k => speechCoach.lastResultByKey[k + (id || 'TMAY')]).find(r => r && r.evalData), said = last && String(last.evalData.transcript || '').trim();
   return [
     s ? `THE STORY${q ? `, told when somebody asks: ${q}` : ''}` : 'THE INTRODUCTION, told when somebody says: "Tell me about yourself."',
-    ...P.map(p => `[${p.path}]${p.head ? ` (for ${p.head})` : ''}\n` + soudanLines(p.text).map((l, i) => `#${i + 1} ${l.text}`).join('\n')),
+    ...P.map(p => `[${p.path}]${p.own || !p.name ? '' : ' ' + soudanQuoted(sd(p.name, p.n))}${p.head ? ` (for ${p.head})` : ''}\n` + soudanLines(p.text).map((l, i) => `#${i + 1} ${l.text}`).join('\n')),
     said ? `HOW THIS PERSON SAID IT THE LAST TIME (a recording, with its slips; it shows which words come easily):\n${said.slice(0, 1600)}` : '',
     H && (H.nextAction || H.topFix) ? `WHAT WAS SAID ABOUT THAT TELLING:\n${[H.topFix, H.nextAction].filter(Boolean).join('\n')}` : ''
   ].filter(Boolean).join('\n\n');
@@ -276,7 +282,7 @@ function soudanRead(all, cut = false) {
     else if (rest) put(rest);
   }
   const clean = t => t.replace(/\*\*/g, '').trim(), bare = t => clean(t).replace(/^(?:[-•]\s+|\d[.)]\s+)/, '').replace(/^["“「『]([^"“”「」『』]*)["”」』]$/, '$1').trim();
-  R.see = clean(R.see); R.ask = clean(R.ask); for (const t of R.tries) { t.text = bare(t.text); t.means = bare(t.means); t.why = clean(t.why); } for (const s of R.spots) s.why = clean(s.why);
+  const say = t => soudanUnlabel(clean(t)); R.see = say(R.see); R.ask = say(R.ask); for (const t of R.tries) { t.name = soudanUnlabel(t.name); t.text = bare(t.text); t.means = bare(t.means); t.why = say(t.why); } for (const s of R.spots) s.why = say(s.why);
   if (cut && at === 'try' && R.tries.length) last(R.tries).cut = true; return R;
 }
 

@@ -743,8 +743,10 @@ const CASTLE_SCRIPT = `
 {0}が、「{=1}」を待ちかねておりまする。お聞かせになれば、金 {#2} ほどにはなりましょう。 | Word is that {~0} can hardly wait to hear “{=1}”. Tell it, my lord, and it should bring in about {#2} gold.
 [goal.karo.yokai]
 山には、まだ「{0}」がおりまする。鎮められるのは、殿のお声だけにござりまする。 | {0} is still out there in the hills. Nothing but your voice will put it to rest, my lord.
-[goal.karo.ship]
-あと{#1}話お語りになれば、{0}からの船が戻りまする。金 {#2} ほどは積んでおりましょう。 | {#1|more story|more stories}, my lord, and the ship from {0} is home. It should be carrying about {#2} gold.
+[goal.karo.trust]
+あと{#1}話お語りになれば、{0}とは「{2}」と呼べる間柄にござりまする。船が、よう働いておりますゆえ。 | {#1|more story|more stories}, my lord, and {0} will count us among its {_2}. Our ship is doing fine work.
+[goal.karo.deal]
+「{1}」が、湊で遊んでおりまする。{0}と契約を結ばれてはいかがか。あとは、ひとりでに通いましょう。 | The {1} lies idle in the harbor, my lord. Why not sign a contract with {0}? After that it will come and go by itself.
 [goal.karo.honban]
 大切な面接まで、あと{#0}日にござりまする。声に出したぶんだけ、舌が道を覚えましょう。 | {#0|day|days} to your interview, my lord. Every time you say it aloud, your tongue learns the way a little better.
 [goal.karo.build]
@@ -761,8 +763,14 @@ const CASTLE_SCRIPT = `
 {0}が、「{=1}」を聞きたがってるってさ。うらやましいねえ。 | I hear {~0} wants to be told “{=1}”. Lucky them.
 [goal.machi.yokai]
 山には、まだ「{0}」が出るんだってね。日が暮れたら、もう出歩けやしない。 | They say {0} still haunts the hills. Nobody goes out there after dark.
-[goal.machi.ship]
-{0}からの船が、もうじき戻るってさ。浜が、またにぎやかになるよ。 | The ship from {0} is due back any day now. The waterfront will be busy again.
+[goal.machi.trust]
+{0}の人らとは、ずいぶん親しくなったねえ。船が、しょっちゅう行き来してるもの。 | We've grown close with the people of {0}, haven't we? Our ship is there and back all the time.
+[goal.karo.mawasu]
+「{1}」の通う先とは、もはや兄弟も同じ。次は{0}へまわされてはいかがか。新しい縁が生まれましょう。 | Where the {1} sails now, they are like brothers to us, my lord. Why not send it to {0} next? We would make new friends.
+[goal.machi.mawasu]
+「{1}」の行く先とは、もう身内みたいなものさ。今度は{0}へまわしてごらんよ。 | They're like family to us where the {1} goes. Try sending it to {0} next.
+[goal.machi.deal]
+「{1}」が、つながれたままだよ。{0}へでも通わせてやればいいのに。 | The {1} just sits there on its ropes. Why not send it to and fro to {0}?
 [goal.machi.honban]
 殿さまの大事な日まで、あと{#0}日だってさ。みんな、うまくいくと思ってるよ。 | Only {#0|day|days} until the lord's big day, they say. Everyone here thinks it will go well.
 [goal.machi.build]

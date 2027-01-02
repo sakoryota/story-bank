@@ -95,6 +95,17 @@ Gold pays for everything. Beside it stand six powers (`CASTLE_POWERS` in js/17).
 - Works and ports that were open before there were powers stay open. `castleKept` notes them once, when a town without `ct.kept` is read.
 - After changing a price or a number, run `node tools/castle/pace.mjs`. It plays 220 stories in three ways and prints when each work gets done and what the others wait for.
 
+## Trade: contracts and trust
+
+- Nobody sends ships by hand. A contract (`signCastleDeal`) gives one ship to one port, and `castleSetSail` sends it out again whenever it is home. Ships still move one leg per practice and by nothing else, so a town that is left alone stays as it was.
+- `ct.deals` is `{ at, of: { ship: port } }`. `at` is the time of the last change made by hand, and of two devices the later one stands. One ship has one contract, and one port has one ship. A ship that serves another port can be signed over in one go: it brings home what it carries first, then it sails for the new port.
+- Ending a contract takes nothing away. What is at sea comes home with its goods and its gold. A far port that was signed once stays open (`ct.kept`), even when the building that opened it is pulled down.
+- The cargo and the escort are the best there are (`bestCastleCargo`, `bestCastleGuard`). The page shows them and does not ask.
+- Every ship that comes home deepens the trust of its port (`ct.bonds`, 0 to 100) by `castleTrustGain`: a long trip brings more than a short one. `CASTLE_TRUST` holds the five steps and what each of them does, and every step adds `CASTLE_TRUST_POWER` to the power its port gives. The rules, the page and the goals read this one table. Trust never falls.
+- Only a ship with something new gets a scene (`castleShipNews`): a treasure, a step of trust, the first one from a port. All others are a word under the gold of the day, because five ships at sea would otherwise hold the player up after every story.
+- Friends call in turn. `castleFleetList` lays up to four ships of ports with the first step in the harbor, and other ones after every story. At the fifth step the flag of the port goes up along the water (`st.hata` in `plan.js`).
+- In a save from before contracts, the ships that were at sea keep their ports as contracts.
+
 ## The great works
 
 `CASTLE_WORKS` in js/17 is the only list of them. Each has steps, and a step holds its name, its price, what must stand before it, the powers it asks for, a sentence about it and the view from which it is shown. They carry the game after the town itself has been built: in a long run at three stories a day the last one, the golden keep, was paid for between the 155th and the 175th story.
@@ -205,6 +216,7 @@ The owner found the fights too plain: one was set down in front of a yokai, spok
 - The card of the companions is a list while one walks. Before a question, and face to face with one of them, it is a row at the head of the picture with what each of them can do (`is-kake`), because in two languages the list lay on the question.
 - Strength (`hp`) belongs to the journey and to nothing else. A wrong answer costs 20 to 30 of it, and silence before the yokai drains it, but never the last of it. At nothing one wakes by the last fire with all of it back. Gold, pieces, strokes, stories and the town are never touched. Nobody can lose a journey, only walk a part of it again.
 - The companions are two people who have the same trouble with words, and two more who join at the ends of two roads (`CASTLE_TOMO`). Each of them has one art: to cross out two wrong answers, to take a blow, to give strength back, to read the English aloud. The first three can be used once between two fires.
+- When the lord stops, each companion is given one place (`Tomo.settle`), goes there, and stays where they are as soon as they come no nearer to it. They used to choose again in every picture, and whoever had been held up by a post for a moment turned on the spot for good. `node tests/tabi.mjs rest` puts posts and walls in their way.
 - A road that has been gone to its end can be gone again. Gold builds a tea house at its resting place, and the next journey may begin there (`ct.chaya`).
 - A journey is kept stop by stop in `ct.michi[k]`, so one can go home at any moment and come back to the same place. `ct.michiTo[k]` counts how often a road was gone to its end. Of two devices the one that went on last is right (`castleMichiLater`), and a journey that has ended elsewhere is dropped (`castleMichiClean`).
 - `V.michi` is what is on the stage while one is out there. It is null the moment one goes home, and that can happen during any `await`. Ask for `V.michi === M` after every one. `castleMichiDark` gives back whether one is still on the same journey when the eyes open.
@@ -479,6 +491,8 @@ The owner wants what the great historical strategy games have: an orchestra with
 - Nothing that comes round may hold a word. A stranger's "please step back" in a festival recording was all anyone heard. After changing a loop in `sound.py`, run `tools/castle/hear.swift` over the shipped file, in Japanese and in English. `hushed()` takes voices out of a flute and drums, `crowd()` turns talk into a murmur.
 - The recorded band on the festival floats takes one turn between two pieces, then rests (`CASTLE_HAYASHI`). It never plays over the koto and never round and round. `tests/castle.mjs` plays twenty minutes to make sure.
 - Things that sound by themselves are found where they stand: `castleMills` listens for the mills near the walker, `w.gyo.heard` for the procession.
+- Nothing leaps at the ear. `castleMix` alone decides what is heard: nothing while the microphone is open, less while a voice speaks. Afterwards what the lord does is heard at once, and the music and the air take three seconds to come back (`castleLevel`). No sound that is made in between hurries them. The owner was startled by exactly this: a sword stroke 20 dB over the music, right after a minute of silence.
+- No effect is louder than the music gets. `CASTLE_SOFTER` holds back those that would be, and `node tools/castle/listen.mjs loud` weighs all of them in ten seconds. Run it after a change to an effect. Voices arrive at different loudness, and `castleVoice` brings each to `CASTLE_VOICE`.
 - Loudness is compared by numbers. `node tools/castle/listen.mjs <dir> '{"band":"suisha","d":4,"secs":8,"name":"m4"}' '{"fx":"te","secs":3,"name":"te"}'` writes a street sound from four metres away and the sound of a press, each alone.
 
 ## The door for visitors

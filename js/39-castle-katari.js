@@ -86,7 +86,7 @@ function castleKataDone() {
 function castleKataPaid(r) {
   const V = castleView, K = V.kata, T = V.talk, w = V.world, ct = ensureCastleTownState(); if (K.queue) { K.queue.push(r); return; } const cut = K.foe && r.yo; if (cut) { K.hold = true; r.lines = r.lines.filter(l => l !== castleYoLine(r.yo)); } K.pay.push({ gold: r.totalGain, lines: r.lines, best: r.best, aside: r.aside }); if (K.step === 'katari') { if (!K.began || (K.voice ? speechCoach.recording : state.drillPhase === 'speak')) return; castleKataDone(); }
   if (cut) { T.kata = true; castleYoBlow(K, r); return; }
-  if (!r.aside && !K.thanks) { const who = T.who; K.thanks = castleThanksLine(who, ct); T.kata = true; castleKnow(ct, who, who.lead ? 1 : .6); ct.asked = null; castlePlaySound('koto'); w.nod(.35); if (who.role === 'stage') { castlePlaySound('kassai'); castlePlaySound('matsuri'); } else if (w.hearers.on.length) castlePlaySound('kassai', { soft: 1 }); castleSave(); castleKataDraw(); castleAloud(K.thanks, T.q.m, T.q.seed); } else { castlePlaySound(r.best ? 'koto' : 'kane'); castleKataKohyo(); }
+  if (!r.aside && !K.thanks) { const who = T.who; K.thanks = castleThanksLine(who, ct); T.kata = true; castleKnow(ct, who, who.lead ? 1 : .6); ct.asked = null; w.nod(.35); if (who.role === 'stage') { castlePlaySound('kassai'); castlePlaySound('matsuri'); } else { castlePlaySound('koto'); if (w.hearers.on.length) castlePlaySound('kassai', { soft: 1 }); } castleSave(); castleKataDraw(); castleAloud(K.thanks, T.q.m, T.q.seed); } else { castlePlaySound(r.best ? 'koto' : 'kane'); castleKataKohyo(); }
   castleKataGold(r.totalGain); renderCastleHud();
 }
 /** the gold comes over from whoever listened, to the line where it is counted */

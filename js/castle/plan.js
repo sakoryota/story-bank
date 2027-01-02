@@ -411,6 +411,8 @@ export class Plan {
       else if (t < .87) { put('takigi', -3.6, .9); put('takigi', -.4, .8); if (h1(i, 22) < .5) put('takigi', -2.0, -.5); put('makiwari', 3.0, -.6); put('cart', 6.6, -.4, -.4); }
       else { put('tsunagi', 0, -1.2, PI); put('cargo_c', -5.2, .6); put('cargo_a', 5.6, .8); put('cargo_a', 5.6, -1.6); }
     }
+    // the flags of ports that have become brothers, in a row along the water's edge, beginning at the landing
+    { const D = [['navy', 'white'], ['persim', 'cream'], ['plum', 'white'], ['tea', 'cream'], ['indigo', 'white'], ['green', 'cream'], ['ochre', 'navy'], ['sky', 'white'], ['deepred', 'ochre'], ['white', 'indigo'], ['red', 'cream'], ['moss', 'white'], ['gold', 'deepred'], ['black', 'gold']]; (st.hata || []).forEach((i, n) => P('hata' + i, 'hata', OTE - 8.6 - 4.8 * n, 847.3, 0, 1.5, undefined, C(...D[i]))); }
     // the quay as it is worked: posts to tie up to, sheds that keep the rain off, the light at the landing, and in every gap the gear of somebody's trade
     if (hb) {
       const clear = (x, w) => Math.abs(x - 45) > 6.5 + w && !piers.some(p => Math.abs(p[0] - x) < 3 + w), dry = [[-4.6, 834.6], [62, 834.2], [-41, 834.6], [104, 834.4], [-98, 834.8], [172, 834.2], [-206, 834.6], [232, 834.6], [-292, 834.4], [338, 834.4]];

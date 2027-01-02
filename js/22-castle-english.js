@@ -624,8 +624,6 @@ const CASTLE_PHRASES = `
 語ると 金 +{#0} | +{#0} gold when you tell it
 {#0}秒話すと、稽古1回になる | Speak for {#0} seconds and it counts as a practice
 つぎに語る日が決まった | Your next practice day is set
-{0}からの船、あと1話で帰港 | The ship from {0} is one story from home
-{1}からの船、あと{#0}話で帰港 | The ship from {1} is {#0|story|stories} from home
 見込み 金 +{#0} | about +{#0} gold
 「{0}」を建てる | Build this: {0}
 「{0}」を築く | Build this: {0}
@@ -907,10 +905,8 @@ AIが混雑中。{#0}秒後にもう一度（{#1}回中{#2}回目） | The AI is
 造る | Build
 縁 | Friendship
 喜ぶ | liked
-とくに喜ぶ | loved
 とくに | above all
 ほかに | also
-海の上の船 | Ships at sea
 失礼する | Say goodbye
 着物をえらぶ | Choose a kimono
 手持ち　金 {#0} | You have {#0} gold
@@ -918,7 +914,6 @@ AIが混雑中。{#0}秒後にもう一度（{#1}回中{#2}回目） | The AI is
 普請 | Build
 町づくり | build the town
 建設可能 | ready to build
-出航可能 | ready to sail
 来訪中 | a guest is here
 船と交易 | ships and trade
 もてなし | welcome them
@@ -1132,6 +1127,8 @@ M でひらく・とじる | M to open or close
 家が{#0}軒、建った | {#0|new house has|new houses have} gone up
 城下に活気がみちる | The town is full of life
 {#0}話の稽古で　金 +{#1} | +{#1} gold for {#0|story|stories}
+{#0}話の稽古で　金 +{#1}　船から +{#2} | +{#1} gold for {#0|story|stories}, and +{#2} from the ships
+金 +{#0}　船から +{#1} | +{#0} gold, and +{#1} from the ships
 春、花のころ | Spring, and the cherry trees are in bloom
 夏、青葉のころ | Summer, and the leaves are green
 秋、山が色づくころ | Autumn, and the mountains are turning red
@@ -1155,9 +1152,7 @@ M でひらく・とじる | M to open or close
 {0}で待っている | Waiting at {~0}
 「{0}」が建った | You built the {0}!
 {0}を船に積めるようになった | Your ships can now carry {_0}
-「{0}」、{1}へ船出 | The {0} has set sail for {1}
 {#0}話で戻る | Back after {#0|story|stories}
-次の稽古で戻る | Back after your next practice
 祭りがはじまった | The festival has begun
 祭りの夜 | It’s festival night
 次の稽古がすむまで、灯がともる | The lanterns stay lit until your next practice
@@ -1269,10 +1264,71 @@ M でひらく・とじる | M to open or close
 「{0}」まで、名声があと{#1} | {#1} more Fame until {0}
 名声の上がる施設をくらべる | Compare the buildings that raise Fame
 # the harbor
+契約を結べば、船はひとりでに行き来する | Sign a contract, and the ship comes and goes by itself
+船が戻るたび、仲が深まる | Every ship that comes home brings you closer
+信頼 | Trust
+信頼 {#0} | Trust {#0} of 5
+これから | not yet begun
+顔なじみ | Acquaintances
+得意先 | Valued partners
+心やすい仲 | Good friends
+盟友 | Firm allies
+兄弟の湊 | Brother ports
+あちらの船も、この湊に泊まる | Their ships anchor in your harbor too
+持ち帰る品が、1つ増える | Your ship brings home one more of everything
+水先の舟がつき、海が荒れない | Pilot boats lead the way, and the sea stays calm
+船のもうけが、2割増える | Ships earn 20% more
+岸に、あちらの旗がひるがえる | Their flag flies on your quay
+秘蔵の品も届く | and they give you something rare
+あと{#0}往復 | {#0|more trip|more trips}
+一段ごとに、{0} +{#1} | Each step: {0} +{#1}
+次は「{0}」 | Next: “{0}”
+契約 | Contract
+「{0}」は、{1}との契約を終えて、こちらへまわる。 | The {0} ends its contract with {1} and sails here instead.
+この海には、もっと大きな船がいる。 | This sea needs a bigger ship.
+一往復（{#0}話）で | Every round trip of {#0|story|stories}
+一話ごとに | With every story
+「{0}」が通う | The {0} sails there
+{0}がつく | escorted by the {0}
+「{0}」にかえる（荷{#1}つ） | Switch to the {0} ({#1|cargo|cargoes})
+契約を解く | End the contract
+通う船 | Ship
+契約を結ぶ | Sign the contract
+いつでも解ける。荒れても、船と人はかならず帰る。 | You can end it at any time. Even in a storm, the ship and crew always come home.
+契約なし | No contract
+往復{#0}話 | round trip in {#0|story|stories}
+{0}へ通う | Serving {0}
+あと{#0}話で戻る | Back in {#0|story|stories}
+空いている | Free
+契約へ | Find a contract
+契約可能 | a ship is free
+{0}から来た船 | Ship from {0}
+空いている船がない | No ship is free
+{0}と契約を結ぶ | Sign a contract with {0}
+「{0}」が空いている | The {0} is free
+「{0}」をまわせる | The {0} can be sent there
+{0}と「{1}」になるまで、あと{#2}話 | {#2|more story|more stories} until you and {0} are “{1}”
+あと{#0}話で、{1}と「{2}」になる | {#0|more story|more stories}, and you and {1} are “{2}”
+{0}と「{1}」になった | You and {0} are now “{1}”
+船が{#0}隻戻った +{#1} | {#0|ship|ships} came home, +{#1}
+{0}と契約を結んだ | You have signed a contract with {0}
+「{0}」、船出。{#1}話で戻り、また出ていく | The {0} sets sail. It is back after {#1|story|stories}, and goes again
+「{0}」、船出。語るたびに行き来する | The {0} sets sail, and comes and goes with every story
+荷を積みかえて、また{0}へ向かう | It loads again and heads back to {0}
+契約があるあいだ、語るたびに行き来する | For as long as the contract stands, it moves with every story
+「{0}」が戻りしだい、「{1}」が発つ | The {1} leaves as soon as the {0} is back
+「{0}」が戻りしだい、{1}へ発つ | Once it is back, the {0} leaves for {1}
+「{0}」は、いまの荷を届けて湊に戻る | The {0} brings its cargo home and stays
+「{0}」は、湊に残る | The {0} stays in the harbor
+{0}へ通う船を、「{1}」にかえた | The {1} now sails to {0}
+「{0}」を、{1}から{2}へまわした | The {0} moved from {1} to {2}
+{0}と契約を結んだ。通うのは「{1}」 | A contract with {0}. The {1} sails there
+{0}との契約を解いた | Ended the contract with {0}
+湊の信頼 | trust of the ports
+湊の信頼 {#0} | ports {#0}
 航路 | Routes
 船 | Ships
 水軍 | Navies
-一話語るたび、船が進む | Ships move one step with every practice
 持ち船 {#0}隻　湊には{#1}隻まで | You have {#0|ship|ships}, with room for {#1}
 盟約をむすぶと、海が静かになる | Make allies, and the seas grow calm
 {0}　往復{#1}話 | {0}, round trip in {#1|story|stories}
@@ -1283,25 +1339,18 @@ M でひらく・とじる | M to open or close
 南蛮の上がる施設をくらべる | Compare the buildings that raise Overseas
 まだ船を出せない | No ships there yet
 帆をあげて、沖へ出たところ。 | Sails up, and heading out to sea.
-「{0}」が航海中 | The {0} is at sea
 帰港まで | Time to return
 見込み | Expected
-船はみな海の上。一話語るたび、湊へ近づく。 | All your ships are at sea. Every practice brings them closer to home.
-この海には、もっと大きな船がいる。「船」で造れる。 | This sea needs a bigger ship. You can build one under Ships.
 おだやか | Calm
 ときどき荒れる | Sometimes rough
 荒れやすい | Often rough
 荷{#0}つ | {#0|cargo|cargoes}
 荷を{#0}つ積める | room for {#0|cargo|cargoes}
 買う | Buy
-この海に強い | Strong in these waters
-護衛 | Escort
 なし | None
 積荷 | Cargo
-帆をあげる | Set sail
 荒れても、船と人はかならず帰る。 | Even in a storm, the ship and crew always come home.
 {0}　あと{#1}話 | {0}, {#1|more story|more stories}
-湊に停泊 | In harbor
 湊はいっぱい。 | The harbor is full.
 湊はいっぱい。ひろげるたび、{#0}隻ずつ多く泊められる。 | The harbor is full. Each expansion makes room for {#0|more ship|more ships}.
 湊をひろげるには、金が{#0}足りない（あと{#1}話） | You need {#0} more gold to expand the harbor ({#1|more story|more stories})

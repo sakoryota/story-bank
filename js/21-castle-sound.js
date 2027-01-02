@@ -37,7 +37,7 @@ const CASTLE_BATON = .6;
 /** faders for one audio context, live or offline. The music and the town (what is heard in it, and what is done) each have their own under the main one. The pieces bring their hall with them; what the town says, the room answers */
 function castleDesk(ctx) {
   const G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }, lim = ctx.createDynamicsCompressor(); lim.threshold.value = -11; lim.knee.value = 10; lim.ratio.value = 6; lim.attack.value = .004; lim.release.value = .2; lim.connect(ctx.destination);
-  const master = G(1, lim), room = ctx.createConvolver(); room.buffer = castleRoom(ctx); room.connect(G(.9, master)); const tune = G(1, master), town = G(1, master), townWet = G(1, room), D = { ctx, master, faders: { musicVol: [tune], townVol: [town, townWet] }, send: G(1, townWet), street: G(1, tune), air: G(1, town), fx: G(1, town) }; D.music = G(1, D.street); D.stand = G(CASTLE_BATON, D.music); return D;
+  const master = G(1, lim), room = ctx.createConvolver(); room.buffer = castleRoom(ctx); room.connect(G(.9, master)); const tune = G(1, master), town = G(1, master), townWet = G(1, room), D = { ctx, master, faders: { musicVol: [tune], townVol: [town, townWet] }, send: G(1, townWet), street: G(1, tune), air: G(1, town), fx: G(1, town) }; D.music = G(1, D.street); D.stand = G(CASTLE_BATON, D.music); D.box = {}; return D;
 }
 /** a seat for one player: where they sit, how far into the room */
 function castleSeat(D, to, send, pan, wet, vol = 1) { const c = D.ctx, g = c.createGain(), p = c.createStereoPanner(), w = c.createGain(); g.gain.value = vol; p.pan.value = pan; w.gain.value = wet; g.connect(p); p.connect(to); p.connect(w); w.connect(send); g.seat = p; return g; }
@@ -78,8 +78,8 @@ function castleBlow(D, P, t, { m, d, v, first, last, prev }) {
 function castleHit(D, to, name, t, v, { rate = 1, cut = 0, secs = 0 } = {}) { const q = castleAudio.got[name]; if (!q) return null; const c = D.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = q.b; s.playbackRate.value = rate; g.gain.setValueAtTime(v, t); if (secs) g.gain.setTargetAtTime(0, t + secs, .12); if (cut) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = .2; s.connect(f); f.connect(g); } else s.connect(g); g.connect(to); s.start(t, q.at, q.d); return g; }
 /** two seconds of hiss kept on the desk; doors, oars, a horse's breath and clapping hands are shaped from it. beat: how fast it flutters */
 function castleHiss(D, to, t, { d = .3, f = 800, g = f, q = .8, v = .1, a = .01, beat = 0, slow = beat } = {}) {
-  const c = D.ctx; if (!D.hiss) { const n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), x = b.getChannelData(0), R = castleDice(11); for (let i = 0; i < n; i++) x[i] = R() * 2 - 1; D.hiss = b; }
-  const s = c.createBufferSource(), p = c.createBiquadFilter(), e = c.createGain(); s.buffer = D.hiss; s.loop = true; p.type = 'bandpass'; p.Q.value = q; p.frequency.setValueAtTime(f, t); p.frequency.exponentialRampToValueAtTime(g, t + d); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(v, t + a); e.gain.exponentialRampToValueAtTime(v * .01, t + d); s.connect(p); p.connect(e); let out = e;
+  const c = D.ctx; if (!D.box.hiss) { const n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), x = b.getChannelData(0), R = castleDice(11); for (let i = 0; i < n; i++) x[i] = R() * 2 - 1; D.box.hiss = b; }
+  const s = c.createBufferSource(), p = c.createBiquadFilter(), e = c.createGain(); s.buffer = D.box.hiss; s.loop = true; p.type = 'bandpass'; p.Q.value = q; p.frequency.setValueAtTime(f, t); p.frequency.exponentialRampToValueAtTime(g, t + d); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(v, t + a); e.gain.exponentialRampToValueAtTime(v * .01, t + d); s.connect(p); p.connect(e); let out = e;
   if (beat) { const o = c.createOscillator(), k = c.createGain(), m = c.createGain(); o.frequency.setValueAtTime(beat, t); o.frequency.linearRampToValueAtTime(slow, t + d); k.gain.value = .5; m.gain.value = .5; o.connect(k); k.connect(m.gain); e.connect(m); out = m; o.start(t); o.stop(t + d + .05); } out.connect(to); s.start(t, Math.random() * 1.6); s.stop(t + d + .05);
 }
 
@@ -99,14 +99,14 @@ function castlePerform(D, name, { scene = name, from = 0, blob = castleFetchPiec
   P.ready = (async () => {
     try {
       const b = await blob, g = d.out.gain; if (!mine()) return; d.url = URL.createObjectURL(b); d.el.src = d.url; g.cancelScheduledValues(0); g.value = from ? 0 : 1; await d.el.play(); if (!mine()) return;
-      if (from) { d.el.currentTime = from; g.setTargetAtTime(1, D.ctx.currentTime + .1, .3); } P.t0 = D.ctx.currentTime; if (document.hidden) d.el.pause(); castleTellPiece();
+      if (from) { d.el.currentTime = from; g.setTargetAtTime(1, D.ctx.currentTime + .1, 1); } P.t0 = D.ctx.currentTime; if (document.hidden) d.el.pause(); castleTellPiece();
     } catch (e) { if (!mine()) return; console.warn('castle sound:', e); castleClearDeck(d); if (A.piece === P) { A.piece = null; A.rest = D.ctx.currentTime + 25; } if (e && e.name === 'NotAllowedError') A.blessed = false; }
   })(); return P;
 }
 function castleClearDeck(d) { d.el.pause(); d.el.removeAttribute('src'); if (d.url) URL.revokeObjectURL(d.url); d.url = ''; d.piece = null; }
 function castleFadePiece(D, P, secs) { const t = D.ctx.currentTime, d = P.deck; P.over = true; d.out.gain.cancelScheduledValues(t); d.out.gain.setTargetAtTime(0, t, secs / 3.2); setTimeout(() => { if (d.piece === P) castleClearDeck(d); }, secs * 1000 + 500); }
 /** The orchestra has a word to say (music.py, CALLS), and whatever it was playing waits. False when the calls are not here yet */
-function castleCall(D, t, name) { const A = castleAudio, q = A.got[name], g = D.stand.gain; if (!q) return false; castleHit(D, D.fx, name, t, .8); A.calling = t + q.d; g.cancelScheduledValues(t); g.setTargetAtTime(CASTLE_BATON * .05, t, .06); g.setTargetAtTime(CASTLE_BATON, t + q.d - 1.2, .8); return true; }
+function castleCall(D, t, name) { const A = castleAudio, q = A.got[name], g = D.stand.gain; if (!q) return false; castleHit(D, D.fx, name, t, .8); A.calling = t + q.d; g.cancelScheduledValues(t); g.setTargetAtTime(CASTLE_BATON * .05, t, .06); g.setTargetAtTime(CASTLE_BATON, t + q.d - .8, 1.3); return true; }
 
 // ==================== WHERE THE CAMERA STANDS ====================
 const castleEase = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
@@ -393,24 +393,41 @@ const CASTLE_EFFECTS = {
 };
 /** a firework burst: seen first, heard a breath later */
 function castleBoom(delay, kind, r, x = 40, z = 1120) {
-  const A = castleAudio, D = A.desk, w = castleView.world; if (!D || !A.on || !w || A.vol <= 0) return; const p = w.E.cam.position, d = Math.hypot(x - p.x, z - p.z), a = w.c.yaw * Math.PI / 180, side = ((x - p.x) * Math.cos(a) - (z - p.z) * Math.sin(a)) / (d || 1), t = A.ctx.currentTime + Math.max(.01, delay + Math.min(.7, d / 1300)), v = .95 / (1 + d / 900), S = castleSeat(D, D.fx, D.send, side * .7, .8); setTimeout(() => S.seat.disconnect(), (delay + 9) * 1000);
+  const A = castleAudio, D = A.desk, w = castleView.world; if (!D || !A.on || !w || A.vol <= 0) return; const p = w.E.cam.position, d = Math.hypot(x - p.x, z - p.z), a = w.c.yaw * Math.PI / 180, side = ((x - p.x) * Math.cos(a) - (z - p.z) * Math.sin(a)) / (d || 1), t = A.ctx.currentTime + Math.max(.01, delay + Math.min(.7, d / 1300)), v = .6 / (1 + d / 900), S = castleSeat(D, D.fx, D.send, side * .7, .8); setTimeout(() => S.seat.disconnect(), (delay + 9) * 1000);
   castleHit(D, S, 'doon' + (1 + (Math.round(r) % 3)), t, v * (.8 + .3 * Math.random()), { rate: .86 + .2 * Math.random(), cut: 5200 - Math.min(3600, d * 2.4) }); if (kind > 1) castleHit(D, S, 'para', t + (kind === 3 ? .95 : .5), v * .34); if (delay > 1.5 && Math.random() < .4) castleHit(D, S, 'hyuu' + (Math.random() < .5 ? 1 : 2), t - 1.55, v * .16);
+}
+/** What is loud by nature is played softer, so that nothing one does is louder than the loudest the music gets. `node tools/castle/listen.mjs loud` measures them all */
+const CASTLE_SOFTER = { ozutsu: .33, tachi: .5, matsuri: .56, dekita: .57, taiko: .6, kippo: .63, sazukari: .65, kuchibue: .65, hayauma: .68, fune: .72, biwa: .74, koto: .75, misedokoro: .75, taisei: .61, ayakashi: .8, bonsho: .84, horagai: .86, itai: .88 };
+/** One effect on the desk, live or offline. What it gives takes it off again */
+function castleEffect(D, kind, t, o = {}) {
+  const k = CASTLE_SOFTER[kind] ?? 1, [fx, send] = [D.fx, D.send].map(to => { const g = D.ctx.createGain(); g.gain.value = k; g.connect(to); return g; }), E = Object.assign(Object.create(D), { fx, send });
+  CASTLE_EFFECTS[kind](E, t, o, (pan, wet) => castleSeat(E, fx, send, pan, wet)); return () => { fx.disconnect(); send.disconnect(); };
 }
 /** kind: a name from CASTLE_EFFECTS */
 async function castleSound(kind, o = {}) {
   const A = castleAudio, ct = state.castleTown; if (!ct || !ct.soundOn || !(ct.volume > 0) || !CASTLE_EFFECTS[kind] || typeof window === 'undefined' || !(window.AudioContext || window.webkitAudioContext)) return; castleOpenDesk(); castleSetVolume(ct); if (!CASTLE_AT_ONCE.has(kind) && !await castleBank('oto')) return; if (A.ctx.state !== 'running') { await Promise.race([A.ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 400))]); if (A.ctx.state !== 'running') return; }
-  if (CASTLE_GIVE_WAY.has(kind) && A.ctx.currentTime < (A.calling || 0)) return; const D = A.desk, seats = [], S = (pan, wet) => { const s = castleSeat(D, D.fx, D.send, pan, wet); seats.push(s); return s; }; CASTLE_EFFECTS[kind](D, A.ctx.currentTime + .02, o, S); setTimeout(() => { for (const s of seats) s.seat.disconnect(); if (!A.on) A.ctx.suspend(); }, 14000);
+  if (CASTLE_GIVE_WAY.has(kind) && A.ctx.currentTime < (A.calling || 0)) return; const off = castleEffect(A.desk, kind, A.ctx.currentTime + .02, o); setTimeout(() => { off(); if (!A.on) A.ctx.suspend(); }, 14000);
 }
 
 // ==================== ON AND OFF ====================
 function castleOpenDesk() {
   const A = castleAudio; if (A.desk) return; A.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'balanced' }); A.desk = castleDesk(A.ctx); A.desk.master.gain.value = 0;
   for (const k of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(k, () => { if (!A.on) return; castleBless(); if (A.ctx.state === 'suspended' && !document.hidden) A.ctx.resume(); }, { passive: true });
-  document.addEventListener('visibilitychange', () => { if (!A.on) return; const P = A.piece, el = P && P.t0 ? P.deck.el : null; if (document.hidden) { A.ctx.suspend(); if (el) el.pause(); } else { A.ctx.resume(); if (el) el.play().catch(() => {}); } });
+  document.addEventListener('visibilitychange', () => { if (!A.on) return; const P = A.piece, el = P && P.t0 ? P.deck.el : null; if (document.hidden) { A.ctx.suspend(); if (el) el.pause(); } else { castleMix(true); A.ctx.resume(); if (el) el.play().catch(() => {}); } });
 }
 /** a fader stands at .7 until it is moved, and there it changes nothing */
 const castleLoud = v => Math.pow(Math.min(1, Math.max(0, Number(v ?? .7) || 0)) / .7, 1.5);
-function castleSetVolume(ct) { const A = castleAudio, D = A.desk; A.vol = ct.soundOn ? castleLoud(ct.volume) * .88 : 0; if (D) { const to = (g, v) => g.gain.setTargetAtTime(v, A.ctx.currentTime, .08); to(D.master, A.still ? 0 : A.vol); for (const [k, L] of Object.entries(D.faders)) for (const g of L) to(g, castleLoud(ct[k])); } if (A.on && A.vol > 0 && !A.timer) startCastleMusic(ct); }
+/** A part of the desk goes to a loudness: down at once, up in two slow steps, first a whisper and after three seconds all of it. While it is on its way, nothing that sounds in between can hurry it. anew: from nothing */
+function castleLevel(g, v, t, anew = false) {
+  if (v === g.goal && !anew) return; const now = anew ? 0 : g.gain.value; g.goal = v; g.gain.cancelScheduledValues(t); if (anew) g.gain.setValueAtTime(0, t);
+  if (v <= now) g.gain.setTargetAtTime(v, t, .12); else { g.gain.setTargetAtTime(now + (v - now) * .2, t, .7); g.gain.setTargetAtTime(v, t + 1.2, 1); }
+}
+/** Who is heard now. While somebody speaks into the microphone (still) nothing is: it would be on the recording, and the AI would take it for words. While a voice of the town speaks (duck), the rest steps back. Afterwards what one does is heard at once, but the music and the air come back slowly: ears that have had a minute of silence are startled by anything else */
+function castleMix(anew = false) {
+  const A = castleAudio, D = A.desk; if (!D) return; const t = A.ctx.currentTime, off = A.still || A.gone, back = A.duck; D.master.gain.setTargetAtTime(off ? 0 : A.vol, t, off ? .1 : .06);
+  castleLevel(D.music, off ? 0 : back ? .4 : 1, t, anew); castleLevel(D.air, off ? 0 : back ? .5 : 1, t, anew); castleLevel(D.send, back ? .5 : 1, t);
+}
+function castleSetVolume(ct) { const A = castleAudio, D = A.desk; A.vol = ct.soundOn ? castleLoud(ct.volume) * .88 : 0; if (D) { castleMix(); for (const [k, L] of Object.entries(D.faders)) for (const g of L) g.gain.setTargetAtTime(castleLoud(ct[k]), A.ctx.currentTime, .08); } if (A.on && A.vol > 0 && !A.timer) startCastleMusic(ct); }
 async function startCastleMusic(ct) {
   const A = castleAudio; A.on = true; if (typeof window === 'undefined' || !(window.AudioContext || window.webkitAudioContext) || !ct.soundOn) return; castleOpenDesk(); const going = A.timer; A.timer ||= setInterval(castleConduct, 250); castleSetVolume(ct); A.ctx.resume().catch(() => {}); castleBless(); if (going) return; A.rest = A.ctx.currentTime + 1.2; A.want = ''; A.hayashi = Math.max(A.hayashi, A.ctx.currentTime + 60 - CASTLE_HAYASHI.every);
   if (!await castleBank('oto')) return; A.airReady = await castleBank('keshiki'); A.ready = await castleBank('gakki'); await castleBank('iwai');
@@ -418,18 +435,21 @@ async function startCastleMusic(ct) {
 function stopCastleMusic() {
   const A = castleAudio; A.on = false; A.theme = ''; A.room = ''; clearInterval(A.timer); A.timer = 0; if (!A.desk) return; const t = A.ctx.currentTime; if (A.piece) { castleKeepPlace(A.piece); castleFadePiece(A.desk, A.piece, .8); } A.piece = null; castleHayashiEnd(t); for (const n in A.loops) { const q = A.loops[n]; q.g.gain.setTargetAtTime(0, t, .2); setTimeout(() => { q.src.stop(); q.p.disconnect(); }, 1200); } A.loops = {}; A.calls = {}; if (A.street) { for (const q of A.street.seats.values()) { q.P.out.disconnect(); q.P.send.disconnect(); q.l.disconnect(); } A.street = null; A.desk.street.gain.setTargetAtTime(1, t, .1); } setTimeout(() => { if (!A.on) A.ctx.suspend(); }, 1600);
 }
-/** While somebody speaks into the microphone the town makes no sound at all: it would be on the recording, and the AI would take it for words */
-function castleShizuka(on) { const A = castleAudio; A.still = Boolean(on); if (A.desk) A.desk.master.gain.setTargetAtTime(A.still ? 0 : A.vol, A.ctx.currentTime, on ? .12 : .6); }
-/** Every sound goes out, for so many milliseconds, and comes back; not while somebody speaks, when it is out anyway */
-async function castleNoSound(ms) { const A = castleAudio; if (A.desk && !A.still) A.desk.master.gain.setTargetAtTime(0, A.ctx.currentTime, .09); await castleWait(ms); if (A.desk && !A.still) A.desk.master.gain.setTargetAtTime(A.vol, A.ctx.currentTime, .5); }
+/** the town makes no sound at all while somebody speaks */
+function castleShizuka(on) { castleAudio.still = Boolean(on); castleMix(); }
+/** every sound goes out, for so many milliseconds */
+async function castleNoSound(ms) { const A = castleAudio; A.gone = true; castleMix(); await castleWait(ms); A.gone = false; castleMix(); }
 /** 'emaki' while the picture scroll unrolls, '' to go back to the town */
 function castleTheme(name) { const A = castleAudio; A.theme = name || ''; A.want = ''; if (A.ctx) { castleHayashiEnd(A.ctx.currentTime); A.rest = Math.min(A.rest, A.ctx.currentTime + .6); } }
+/** how loud a voice of the town is: one arrives louder than the next, and each is brought to this by what has come of it so far */
+const CASTLE_VOICE = .085;
 /** Somebody speaks, in front of everything else, at the loudness of the town: a player (js/30) for the voice that is coming. A child's runs faster and higher */
 function castleVoice(sampleRate, child) {
   const A = castleAudio; castleOpenDesk(); if (A.ctx.state !== 'running') A.ctx.resume().catch(() => {}); castleQuiet(); const g = A.ctx.createGain(); g.gain.value = .95; g.connect(A.desk.faders.townVol[0]);
-  const P = voicePlayer({ ctx: A.ctx, out: g, sampleRate: Math.round(sampleRate * (child ? 1.16 : 1)), alive: () => A.voice === P, onFirstAudio: () => castleDuck(true), onComplete: () => { if (A.voice === P) castleQuiet(); } }); return A.voice = P;
+  const P = voicePlayer({ ctx: A.ctx, out: g, sampleRate: Math.round(sampleRate * (child ? 1.16 : 1)), alive: () => A.voice === P, onFirstAudio: () => castleDuck(true), onComplete: () => { if (A.voice === P) castleQuiet(); } }), push = P.push; let sum = 0, n = 0;
+  P.push = x => { for (let i = 0; i + 240 <= x.length; i += 240) { let s = 0; for (let k = i; k < i + 240; k++) s += x[k] * x[k]; if (s > .01) { sum += s; n += 240; } } if (n > 2400) g.gain.setTargetAtTime(Math.max(.2, Math.min(1.4, CASTLE_VOICE / Math.sqrt(sum / n))), A.ctx.currentTime, A.duck ? .4 : .01); push(x); }; return A.voice = P;
 }
 /** whoever speaks falls silent, and the music comes back */
 function castleQuiet() { const A = castleAudio, P = A.voice; A.voice = null; if (P) P.stop(); castleDuck(false); }
 /** step back while a voice reads English aloud */
-function castleDuck(on) { const A = castleAudio; if (!A.desk || A.duck === Boolean(on)) return; A.duck = Boolean(on); const t = A.ctx.currentTime; for (const [b, v] of [[A.desk.music, .28], [A.desk.air, .45], [A.desk.send, .4]]) b.gain.setTargetAtTime(on ? v : 1, t, on ? .12 : .6); }
+function castleDuck(on) { castleAudio.duck = Boolean(on); castleMix(); }
